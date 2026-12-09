@@ -1,0 +1,49 @@
+/* The comment composer (side panel, sticky-note float, phone sheet): a scrolling body and the Send row pinned below. */
+.composer { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.composer.is-drag-over { box-shadow: inset 0 0 0 2px var(--focus-ring); }
+.composer__body { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); overflow-y: auto; min-height: 0; flex: 1; }
+.composer__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 28px; }
+.composer__title { font-size: var(--text-md); font-weight: var(--weight-bold); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.composer__where { font-weight: var(--weight-regular); color: var(--text-muted); }
+.composer__target { margin: 0; font-size: var(--text-sm); color: var(--text-muted); }
+.composer__footer { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-top: 1px solid var(--border); flex-shrink: 0; }
+.composer__attach { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 7px; border: 0; background: transparent; color: var(--text-muted); cursor: pointer; }
+.composer__attach:hover { background: var(--surface-3); color: var(--text); }
+.composer__attach:focus-visible { outline: none; box-shadow: var(--focus-ring-shadow); }
+.composer__keys { margin-left: auto; display: inline-flex; }
+.composer__guest { margin: 0; font-size: var(--text-sm); color: var(--text-muted); }
+.composer__note { font-size: var(--text-sm); }
+
+/* The tool row: the annotate bar's buttons (annotate.css), flat in the composer. */
+.tool-row { display: flex; align-items: center; flex-wrap: nowrap; gap: 2px; min-width: 0; }
+.tool-row .board-draw-bar__tool, .tool-row .board-draw-bar__size { width: 28px; height: 28px; }
+.tool-row .board-draw-bar__tool:disabled { opacity: 0.4; cursor: default; background: transparent; }
+.tool-row .board-draw-bar__swatch { width: 16px; height: 16px; }
+.tool-row .board-draw-bar__sep { height: 18px; margin: 0 3px; }
+.tool-row__ink-dot { display: block; width: 16px; border-radius: 4px; }
+.tool-row__pop { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2); }
+.tool-row__pop-line { display: flex; align-items: center; gap: 6px; }
+.tool-row__pop .board-draw-bar__size { width: 28px; height: 28px; }
+
+/* The target's breadcrumbs: one line, the start cut first; Up, Down and the component menu on the right. */
+.crumbs { display: flex; align-items: center; gap: var(--space-1); min-height: 28px; min-width: 0; font-size: var(--text-sm); }
+.crumbs--loading { color: var(--text-muted); gap: 6px; }
+.crumbs__path { display: flex; align-items: center; min-width: 0; flex: 1; margin: 0; padding: 0; list-style: none; overflow: hidden; white-space: nowrap; }
+.crumbs__item { display: flex; align-items: center; min-width: 0; flex-shrink: 1; }
+.crumbs__item + .crumbs__item::before { content: "›"; padding: 0 3px; color: var(--text-subtle, var(--text-muted)); flex-shrink: 0; }
+.crumbs__item.is-current { flex-shrink: 0; max-width: 70%; }
+.crumbs__cut { color: var(--text-muted); padding-right: 3px; }
+.crumbs__crumb {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 4px; border-radius: 5px;
+  border: 0; background: transparent; color: var(--text-muted); font: inherit; font-family: var(--font-mono); font-size: var(--text-xs); cursor: pointer;
+}
+button.crumbs__crumb:hover, button.crumbs__crumb:focus-visible { background: var(--surface-3); color: var(--text); outline: none; }
+.crumbs__item.is-current .crumbs__crumb { color: var(--text); font-weight: var(--weight-semibold); cursor: default; }
+.crumbs__actions { display: flex; align-items: center; flex-shrink: 0; }
+.crumbs__wait { color: var(--text-muted); }
+
+/* The Comments tab in comment mode with no draft yet: the tools and one line on what to do. */
+.composer-panel { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border-bottom: 1px solid var(--border); }
+.composer-panel__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 28px; }
+.composer-panel__title { font-size: var(--text-md); font-weight: var(--weight-bold); }
+.composer-panel__hint { margin: 0; font-size: var(--text-sm); color: var(--text-muted); }

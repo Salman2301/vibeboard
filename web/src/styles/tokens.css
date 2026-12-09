@@ -1,0 +1,309 @@
+/*
+ * vibeboard design tokens
+ *
+ * Themes: light is the default. Every colour token is written once as
+ * light-dark(<light>, <dark>) and resolves through `color-scheme`:
+ *
+ *   :root                     light
+ *   [data-theme="light"]      light
+ *   [data-theme="dark"]       dark
+ *   [data-theme="system"]     follows prefers-color-scheme
+ *
+ * Text tokens meet WCAG AA (4.5:1) on bg / surface / surface-2 in both themes;
+ * --border-strong and board arrows meet 3:1 (non-text). See brand/README.md.
+ * --accent (lime) is a fill: never use it as text on a light surface; use --accent-text.
+ */
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+[data-theme="system"] {
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  [data-theme="system"] {
+    color-scheme: dark;
+  }
+}
+
+:root {
+  /* ── Brand primitives (theme-independent) ─────────────────────────── */
+  --brand-ink: #16161a;
+  --brand-lime: #c6f432;
+  --brand-indigo: #5b5bd6;
+  --brand-board: #f4f4f1;
+  --brand-white: #ffffff;
+
+  /* ── Neutrals ─────────────────────────────────────────────────────── */
+  --bg: light-dark(#f4f4f1, #0f0f12);
+  --surface: light-dark(#ffffff, #17171b);
+  --surface-2: light-dark(#f8f8f5, #1c1c21); /* raised / zebra / inputs */
+  --surface-3: light-dark(#f0f0ec, #24242a); /* hover, pressed, selected */
+  --border: light-dark(#d9d9d3, #2c2c33); /* dividers, card edges (decorative) */
+  --border-strong: light-dark(#8c8c94, #6c6c78); /* inputs, controls: ≥3:1 */
+  --text: light-dark(#16161a, #f4f4f1);
+  --text-muted: light-dark(#6b6b73, #a1a1aa);
+  --text-faint: light-dark(#9a9aa2, #6b6b73); /* disabled / decorative only, not AA */
+  --text-inverse: light-dark(#ffffff, #16161a);
+  --scrim: light-dark(rgb(22 22 26 / 0.32), rgb(0 0 0 / 0.5));
+  --scrim-strong: light-dark(rgb(22 22 26 / 0.55), rgb(0 0 0 / 0.7));
+
+  /* ── Accent & interaction ─────────────────────────────────────────── */
+  --accent: var(--brand-lime); /* brand fill: NEW, latest, fresh highlights */
+  --accent-hover: light-dark(#b8e621, #d3f85a);
+  --accent-fg: var(--brand-ink); /* text/icons on --accent */
+  --accent-subtle: light-dark(#ecfcc4, #222a0c);
+  --accent-text: light-dark(#4a6000, #c6f432); /* lime-family text, AA on bg/surface */
+
+  --primary-bg: light-dark(#16161a, #f4f4f1); /* primary buttons, active segments */
+  --primary-bg-hover: light-dark(#2a2a30, #ffffff);
+  --primary-fg: light-dark(#ffffff, #16161a);
+
+  --link: light-dark(#4f4fc9, #a5a6fb);
+  --link-hover: light-dark(#3c3ca8, #c4c5ff);
+  --focus-ring: light-dark(#5b5bd6, #9d9ef9);
+  --focus-ring-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--focus-ring);
+  --selection: light-dark(rgb(91 91 214 / 0.18), rgb(157 158 249 / 0.28));
+
+  /* ── Status ───────────────────────────────────────────────────────────
+     Each status has: -bg (tint), -fg (text on the tint, AA), -border,
+     -solid (filled badge / pin / ring) and -on-solid (text on the solid, AA). */
+
+  /* fresh / latest / NEW */
+  --status-fresh-bg: light-dark(#ecfcc4, #222a0c);
+  --status-fresh-fg: light-dark(#3f5400, #d4f56a);
+  --status-fresh-border: light-dark(#b5dc3a, #4d6114);
+  --status-fresh-solid: #c6f432;
+  --status-fresh-on-solid: #16161a;
+
+  /* agent / T3 working (Claude, Codex... any T3 thread) */
+  --status-agent-bg: light-dark(#eef0ff, #1f1f3d);
+  --status-agent-fg: light-dark(#3c3ca8, #b4b5ff);
+  --status-agent-border: light-dark(#c9c9f2, #3d3d85);
+  --status-agent-solid: light-dark(#5b5bd6, #8486f7);
+  --status-agent-on-solid: light-dark(#ffffff, #16161a);
+
+  /* needs you (T3 waiting on an answer / approval in T3) */
+  --status-needs-bg: light-dark(#fff1e5, #33200d);
+  --status-needs-fg: light-dark(#9a4a00, #ffb26b);
+  --status-needs-border: light-dark(#f7b47a, #7a4310);
+  --status-needs-solid: #f08a24;
+  --status-needs-on-solid: #16161a;
+
+  /* error / failed run / not sent */
+  --status-error-bg: light-dark(#fdecea, #3a1614);
+  --status-error-fg: light-dark(#a8231a, #ff9b91);
+  --status-error-border: light-dark(#f1a9a3, #7d2a24);
+  --status-error-solid: light-dark(#d93025, #ff6b5e);
+  --status-error-on-solid: light-dark(#ffffff, #16161a);
+
+  /* done / passed / free */
+  --status-done-bg: light-dark(#e7f6ec, #10291a);
+  --status-done-fg: light-dark(#1f7a3a, #7fdc9c);
+  --status-done-border: light-dark(#a3d9b4, #1f5c35);
+  --status-done-solid: light-dark(#1f7a3a, #4cc27a);
+  --status-done-on-solid: light-dark(#ffffff, #16161a);
+
+  /* uncommitted shot (amber, dashed) */
+  --status-uncommitted-bg: light-dark(#fff8e8, #2d2410);
+  --status-uncommitted-fg: light-dark(#855900, #f5c565);
+  --status-uncommitted-border: light-dark(#e3a63b, #8a6a1f);
+  --status-uncommitted-border-style: dashed;
+  --status-uncommitted-solid: #f5a524;
+  --status-uncommitted-on-solid: #16161a;
+
+  /* stale shot (grey stripes) */
+  --status-stale-bg: light-dark(#efefeb, #222227);
+  --status-stale-fg: light-dark(#5c5c64, #a8a8b2);
+  --status-stale-border: light-dark(#c9c9c4, #3a3a42);
+  --status-stale-stripe: light-dark(#e2e2dd, #2a2a30);
+  --status-stale-pattern: repeating-linear-gradient(
+    135deg,
+    var(--status-stale-bg) 0 6px,
+    var(--status-stale-stripe) 6px 12px
+  );
+  --status-stale-solid: light-dark(#6b6b73, #8a8a94);
+  --status-stale-on-solid: light-dark(#ffffff, #16161a);
+
+  /* pending approval (guest comment waiting for the owner) */
+  --status-pending-bg: light-dark(#fff4d6, #30260c);
+  --status-pending-fg: light-dark(#855900, #f7c948);
+  --status-pending-border: light-dark(#f2c55c, #806419);
+  --status-pending-solid: #f5a524;
+  --status-pending-on-solid: #16161a;
+
+  /* unexpected change (regression guard) */
+  --status-unexpected-bg: light-dark(#fdeaf6, #36122a);
+  --status-unexpected-fg: light-dark(#a3166f, #ff8fd2);
+  --status-unexpected-border: light-dark(#f2a7d6, #7a2560);
+  --status-unexpected-solid: light-dark(#c21f86, #f062b8);
+  --status-unexpected-on-solid: light-dark(#ffffff, #16161a);
+
+  /* iteration candidate (a task's vN not applied yet) */
+  --status-iteration-bg: light-dark(#f3edff, #261a40);
+  --status-iteration-fg: light-dark(#6d32d1, #c9adff);
+  --status-iteration-border: light-dark(#cdb8fb, #553199);
+  --status-iteration-solid: light-dark(#7c3aed, #a47cf8);
+  --status-iteration-on-solid: light-dark(#ffffff, #16161a);
+
+  /* ── Board ────────────────────────────────────────────────────────── */
+  --board-bg: var(--bg);
+  --board-dot: light-dark(#d4d4ce, #26262d);
+  --board-dot-size: 1px;
+  --board-dot-gap: 24px; /* world px: the grid moves and scales with the board */
+  --board-lane-band: light-dark(rgb(22 22 26 / 0.025), rgb(255 255 255 / 0.025));
+  --board-lane-rule: light-dark(#d9d9d3, #26262d);
+  --board-section-rule: var(--text);
+  --board-section-rule-width: 3px;
+  --board-arrow: light-dark(#8a8a94, #62626e); /* ≥3:1 on the board */
+  --board-arrow-width: 2px;
+  --board-arrow-label: light-dark(#3a3a42, #c4c4cc);
+  --board-arrow-cross: light-dark(#5b5bd6, #8486f7); /* cross-lane edges */
+  --board-arrow-cross-dash: 7 6;
+  --board-node-bg: var(--surface);
+  --board-node-border: var(--border);
+  --board-node-radius: var(--radius-xl);
+  --board-node-shadow: var(--shadow-md);
+  --board-shot-bg: #111111;
+  --board-shot-radius: 10px;
+
+  /* Comment pin: ink with a lime number, like the mark. State rings use status tokens. */
+  --pin-size: 28px;
+  --pin-radius: 50% 50% 50% 4px;
+  --pin-bg: var(--brand-ink);
+  --pin-fg: var(--brand-lime);
+  --pin-border: light-dark(#ffffff, #f4f4f1);
+  --pin-border-width: 2px;
+  --pin-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
+  --pin-ring-gap: 7px; /* working / needs-you ring offset */
+  --pin-resolved-bg: light-dark(#9a9aa2, #5c5c64);
+
+  /* Sticky note on the board */
+  --note-bg: light-dark(#fff3a8, #3a3416);
+  --note-fg: light-dark(#3d3510, #f5e9a8);
+  --note-meta: light-dark(#6e6219, #c9bb6a);
+  --note-radius: 4px 4px 14px 4px;
+
+  /* ── Radii ────────────────────────────────────────────────────────── */
+  --radius-xs: 4px; /* key tags */
+  --radius-sm: 6px; /* chips, mention chips */
+  --radius-md: 9px; /* buttons, inputs, segments */
+  --radius-lg: 12px; /* menus, popovers, floating tools */
+  --radius-xl: 16px; /* screen cards, viewer panel */
+  --radius-2xl: 18px; /* phone sheets (top corners) */
+  --radius-pill: 999px;
+
+  /* ── Shadows ──────────────────────────────────────────────────────── */
+  --shadow-sm: 0 1px 2px light-dark(rgb(22 22 26 / 0.06), rgb(0 0 0 / 0.5)),
+    0 1px 1px light-dark(rgb(22 22 26 / 0.04), rgb(0 0 0 / 0.3));
+  --shadow-md: 0 6px 24px light-dark(rgb(22 22 26 / 0.08), rgb(0 0 0 / 0.45)),
+    0 0 0 1px light-dark(transparent, rgb(255 255 255 / 0.04));
+  --shadow-lg: 0 12px 40px light-dark(rgb(22 22 26 / 0.16), rgb(0 0 0 / 0.6)),
+    0 0 0 1px light-dark(transparent, rgb(255 255 255 / 0.06));
+  --shadow-overlay: 0 20px 60px light-dark(rgb(22 22 26 / 0.3), rgb(0 0 0 / 0.7)),
+    0 0 0 1px light-dark(transparent, rgb(255 255 255 / 0.08));
+
+  /* ── Spacing (4px base) ───────────────────────────────────────────── */
+  --space-0: 0;
+  --space-px: 1px;
+  --space-0-5: 2px;
+  --space-1: 4px;
+  --space-1-5: 6px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+
+  /* ── Type ─────────────────────────────────────────────────────────── */
+  --font-sans: "Inter", "Inter Variable", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+
+  --text-2xs: 10px; /* NEW tag, screen id */
+  --text-xs: 11px; /* small caps labels, state words */
+  --text-sm: 12px; /* meta, chips */
+  --text-md: 13px; /* list body, node titles */
+  --text-base: 14px; /* UI default */
+  --text-lg: 15px; /* panel titles */
+  --text-xl: 18px;
+  --text-2xl: 22px;
+  --text-3xl: 26px; /* lane titles */
+  --text-4xl: 32px;
+  --text-5xl: 40px; /* section bands */
+
+  --leading-tight: 1.1;
+  --leading-snug: 1.3;
+  --leading-normal: 1.45;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --weight-heavy: 800;
+
+  --tracking-display: -0.025em; /* 26px and up */
+  --tracking-tight: -0.01em;
+  --tracking-caps: 0.08em; /* uppercase small labels */
+
+  /* ── Layers ───────────────────────────────────────────────────────── */
+  --z-board: 0;
+  --z-board-edges: 1;
+  --z-board-nodes: 2;
+  --z-board-pins: 3;
+  --z-tools: 10; /* floating tools, zoom, minimap */
+  --z-sidebar: 15;
+  --z-topbar: 20;
+  --z-scrim: 24;
+  --z-menu: 25;
+  --z-tabbar: 26;
+  --z-sheet: 27; /* phone menus over the tab bar */
+  --z-popover: 30; /* thread popover, composer */
+  --z-viewer: 35; /* version viewer */
+  --z-toast: 40;
+  --z-tooltip: 50;
+
+  /* ── Motion ───────────────────────────────────────────────────────── */
+  --duration-instant: 80ms;
+  --duration-fast: 160ms; /* menus, popovers */
+  --duration-base: 200ms; /* sidebar, viewer */
+  --duration-slow: 300ms; /* phone sheets */
+  --duration-camera: 360ms; /* board fly-to / fit */
+  --duration-spin: 900ms; /* working ring */
+  --duration-flow: 1200ms; /* working bar */
+  --duration-ping: 1600ms; /* needs-you ping */
+
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1); /* enter */
+  --ease-in: cubic-bezier(0.4, 0, 1, 1); /* exit */
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1); /* camera */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* pop-in chips */
+
+  /* ── Layout ───────────────────────────────────────────────────────── */
+  --topbar-h: 44px;
+  --sidebar-w: 360px;
+  --rail-w: 48px; /* project rail */
+  --tabbar-h: 58px; /* phone, plus safe-area */
+  --control-h-sm: 28px;
+  --control-h-md: 32px;
+  --control-h-lg: 40px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-instant: 0ms;
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+    --duration-slow: 0ms;
+    --duration-camera: 0ms;
+  }
+}

@@ -1,0 +1,324 @@
+/* The sidebar's Git tab (the checkout's head and sections, web/src/git, then a lazygit-style commit graph) and Files
+   tab (FilesBody narrowed to 360px). Graph rows are 28px tall with no gap between them: GitPanels.tsx draws each
+   row's lines to its edges. Action buttons are always visible (touch has no hover). */
+
+/* ---------------------------------------------------------------- head */
+
+.gtree-head { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.gtree-head__branch { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.gtree-head__branch .icon { flex: none; color: var(--text-muted); }
+.gtree-head__branch .mono { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-base); }
+.gtree .side-panel__sub { overflow-wrap: anywhere; }
+.gtree .side-panel__sub .mono { font-size: var(--text-xs); color: var(--text); }
+.gtree-head__chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.gtree-head__chips .badge { font-variant-numeric: tabular-nums; }
+/* A phone sheet hides panel heads (its own title says the panel); the branch line here is content. */
+.sheet .gtree > .side-panel__head { display: flex; }
+.gtree-head__sub { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
+.gtree-head__acts { flex: none; display: flex; gap: 2px; }
+
+/* The branch switcher's trigger reads as the title. */
+.gtree-branch-btn { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; margin-left: -6px; padding: 2px 6px; border-radius: var(--radius-sm); color: var(--text); font: inherit; }
+.gtree-branch-btn .icon { flex: none; color: var(--text-muted); }
+.gtree-branch-btn .mono { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-base); }
+.gtree-branch-btn:hover, .gtree-branch-btn.is-open { background: var(--surface-3); }
+.gtree-branch-btn:focus-visible { outline: none; box-shadow: var(--focus-ring-shadow); }
+
+.gtree-branches { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2); min-width: 0; }
+.gtree-branches__wait { padding: var(--space-2) 0; }
+.gtree-branches__body { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.gtree-branches__group .gtree-label { padding-left: 4px; padding-right: 4px; }
+.gtree-branches__list { list-style: none; margin: 0; padding: 0; }
+.gtree-branch { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 28px; padding: 0 6px 0 2px; border-radius: var(--radius-xs); text-align: left; color: var(--text); font-size: var(--text-sm); }
+.gtree-branch:hover:not(:disabled) { background: var(--surface-3); }
+.gtree-branch:focus-visible { outline: none; box-shadow: var(--focus-ring-shadow); }
+.gtree-branch:disabled { cursor: default; }
+.gtree-branch:disabled:not(.is-current) { color: var(--text-muted); }
+.gtree-branch.is-current { font-weight: var(--weight-semibold); }
+.gtree-branch__mark { flex: none; width: 14px; display: inline-flex; color: var(--status-done-fg); }
+.gtree-branch__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-xs); }
+.gtree-branch__track { flex: none; font: var(--weight-semibold) var(--text-2xs) / 1 var(--font-mono); color: var(--status-needs-fg); }
+.gtree-branch__track.is-gone { color: var(--text-muted); }
+.gtree-branch__where { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-2xs); color: var(--text-muted); }
+.gtree-branch__time { flex: none; font-size: var(--text-2xs); color: var(--text-muted); }
+.gtree-branches__new { display: flex; flex-direction: column; gap: 6px; padding: var(--space-2); border-radius: var(--radius-sm); background: var(--surface-2); font-size: var(--text-sm); }
+.gtree-branches__new p { margin: 0; overflow-wrap: anywhere; }
+.gtree-branches__new-acts { display: flex; flex-wrap: wrap; gap: 4px; }
+
+/* ---------------------------------------------------------------- sections */
+
+.gtree-sec__head { gap: 6px; }
+.gtree-sec__toggle { display: inline-flex; align-items: center; gap: 6px; min-width: 0; margin-left: -4px; padding: 2px 4px; border-radius: var(--radius-xs); color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; }
+.gtree-sec__toggle:hover { color: var(--text); }
+.gtree-sec__toggle:focus-visible { outline: none; box-shadow: var(--focus-ring-shadow); }
+.gtree-sec__toggle .icon { flex: none; }
+.gtree-sec__n { font-variant-numeric: tabular-nums; font-weight: var(--weight-regular); }
+.gtree-sec__sub { margin-left: auto; font-size: var(--text-xs); font-weight: var(--weight-regular); text-transform: none; letter-spacing: normal; }
+.gtree-sec__aside { margin-left: auto; display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px; text-transform: none; letter-spacing: normal; font-weight: var(--weight-regular); color: var(--text); }
+.gtree-sec__sub + .gtree-sec__aside { margin-left: 0; }
+.gtree-sec__body { display: flex; flex-direction: column; min-width: 0; }
+
+.gtree-note { margin: 0; padding: 2px var(--space-2) 4px; font-size: var(--text-xs); line-height: var(--leading-snug); color: var(--text-muted); overflow-wrap: anywhere; }
+.gtree-callout { margin: var(--space-2) var(--space-2) 0; }
+.gtree-work-wait { padding: var(--space-3) var(--space-2); }
+.gtree-nocheckout { padding-top: var(--space-2); }
+.gtree-danger { color: var(--status-error-fg); }
+
+/* git's output after an action (a failing hook, a refused switch, a push). */
+.gtree-out { margin: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); overflow: hidden; }
+.gtree-out.is-error { border-color: var(--status-error-border); }
+.gtree-out__head { display: flex; align-items: center; gap: 4px; padding: 2px 2px 2px 8px; background: var(--surface-2); font-size: var(--text-xs); }
+.gtree-out.is-error .gtree-out__head { background: var(--status-error-bg); color: var(--status-error-fg); }
+.gtree-out__head > .icon { flex: none; }
+.gtree-out__title { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 4px; padding: 2px; border-radius: var(--radius-xs); color: inherit; font: inherit; font-weight: var(--weight-semibold); text-align: left; }
+.gtree-out__title:focus-visible { outline: none; box-shadow: var(--focus-ring-shadow); }
+.gtree-out__text { margin: 0; max-height: 240px; overflow: auto; padding: 6px 8px; font: var(--text-xs) / 1.5 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+.gtree-out--top { margin-top: var(--space-2); }
+
+/* The screens a change makes stale. */
+.gtree-screens { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; min-width: 0; }
+.gtree-screens__label { font-size: var(--text-2xs); font-weight: var(--weight-semibold); color: var(--text-muted); margin-right: 2px; }
+.gtree-screen { max-width: 100%; height: 20px; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: var(--radius-xs); background: var(--status-stale-bg); color: var(--status-stale-fg); font-size: var(--text-2xs); font-weight: var(--weight-semibold); }
+button.gtree-screen:hover { background: color-mix(in srgb, var(--status-stale-bg) 70%, var(--text) 8%); }
+.gtree-screen:focus-visible { outline: none; box-shadow: var(--focus-ring-shadow); }
+.gtree-screen.is-off { background: var(--surface-3); color: var(--text-muted); }
+.gtree-screen--more { background: var(--surface-3); color: var(--text); }
+
+.gtree-error { display: flex; align-items: center; gap: 6px; margin: var(--space-2) var(--space-2) 0; padding: 4px 4px 4px 8px; border-radius: var(--radius-sm); background: var(--status-error-bg); color: var(--status-error-fg); font-size: var(--text-xs); }
+.gtree-error .icon { flex: none; }
+.gtree-error__text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+/* ---------------------------------------------------------------- working tree */
+
+.gtree-work + .gtree-work { margin-top: 2px; }
+.gtree-label { display: flex; align-items: center; gap: 6px; margin: 0; padding: 4px var(--space-2) 2px; font-size: var(--text-xs); font-weight: var(--weight-semibold); color: var(--text-muted); }
+.gtree-label__n { font-variant-numeric: tabular-nums; color: var(--text-muted); font-weight: var(--weight-regular); }
+.gtree-label--staged { color: var(--status-done-fg); }
+.gtree-label--unstaged { color: var(--status-error-fg); }
+.gtree-label--conflicted { color: var(--status-error-fg); font-weight: var(--weight-bold); }
+.gtree-files { list-style: none; margin: 0; padding: 0; }
+.gtree-file { display: flex; align-items: center; gap: 8px; min-height: 22px; padding: 0 var(--space-2); }
+.gtree-clean { margin: 0; padding: 2px var(--space-2) var(--space-2); font-size: var(--text-sm); color: var(--text-muted); }
+
+/* A status letter, coloured as lazygit does: by where (working tree) or by kind (a commit's files). */
+.gtree-st { flex: none; width: 12px; text-align: center; font: var(--weight-bold) var(--text-xs) / 1 var(--font-mono); color: var(--text-muted); }
+.gtree-st--staged, .gtree-st--added { color: var(--status-done-fg); }
+.gtree-st--unstaged, .gtree-st--deleted { color: var(--status-error-fg); }
+.gtree-st--modified { color: var(--status-pending-fg); }
+.gtree-st--renamed { color: var(--status-agent-fg); }
+.gtree-st--conflicted { color: var(--status-error-fg); }
+
+/* A working-tree file: the row (status, path, screens) opens its diff; its actions sit on the right. */
+.gtree-file--work { display: block; min-height: 0; padding: 0; border-radius: var(--radius-sm); }
+.gtree-file--work.is-open { background: var(--surface-2); }
+.gtree-file__row { display: flex; align-items: center; gap: 2px; min-height: 28px; padding-right: 2px; }
+.gtree-file__main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 4px 0 var(--space-2); border-radius: var(--radius-sm); color: var(--text); text-align: left; }
+.gtree-file__main:hover { background: var(--surface-3); }
+.gtree-file__main:focus-visible { outline: none; box-shadow: var(--focus-ring-shadow); }
+.gtree-file__screens { flex: none; min-width: 18px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--status-stale-bg); color: var(--status-stale-fg); font: var(--weight-semibold) var(--text-2xs) / 16px var(--font-sans); text-align: center; font-variant-numeric: tabular-nums; }
+.gtree-file__acts { flex: none; display: inline-flex; gap: 0; }
+.gtree-showall { margin: 2px var(--space-2); }
+.gtree-filedetail { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 0 0 6px; }
+.gtree-filedetail__bar { display: flex; align-items: flex-start; gap: 6px; padding: 2px 6px 0 var(--space-2); }
+.gtree-filedetail__bar .gtree-screens { flex: 1; }
+.gtree-filedetail__open { flex: none; margin-left: auto; }
+.gtree-filedetail .gtree-diff { margin-top: 0; }
+
+/* A hunk's Stage / Unstage / Discard, on its header row. */
+.gtree-hunk-btn { height: 18px; padding: 0 6px; border-radius: var(--radius-xs); background: var(--surface); color: var(--text); font: var(--weight-semibold) var(--text-2xs) / 1 var(--font-sans); box-shadow: inset 0 0 0 1px var(--border); }
+.gtree-hunk-btn:hover:not(:disabled) { background: var(--surface-3); }
+.gtree-hunk-btn:focus-visible { outline: none; box-shadow: var(--focus-ring-shadow); }
+.gtree-hunk-btn:disabled { opacity: 0.5; cursor: default; }
+.gtree-hunk-btn.is-danger { color: var(--status-error-fg); }
+.gtree-diff .diff__hunk--acts { padding: 1px 4px 1px 8px; }
+
+/* ---------------------------------------------------------------- commit box */
+
+.gtree-commit { display: flex; flex-direction: column; gap: 6px; padding: 2px var(--space-2) var(--space-2); }
+.gtree-commit .textarea { font-size: var(--text-xs); }
+.gtree-commit__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.gtree-commit__go { margin-left: auto; }
+.gtree-commit .gtree-note, .gtree-commit .gtree-out { padding-left: 0; padding-right: 0; margin-left: 0; margin-right: 0; }
+.gtree-commit .gtree-out__text, .gtree-commit .gtree-out__head { padding-left: 8px; padding-right: 2px; }
+
+/* ---------------------------------------------------------------- stashes */
+
+.gtree-stash { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.gtree-stash__new { display: flex; flex-direction: column; gap: 6px; padding: 2px var(--space-2) var(--space-2); }
+.gtree-stash__new-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.gtree-stash__new .gtree-note { padding: 0; }
+.gtree-stash__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.gtree-stash__item { padding: 2px 0 4px; border-radius: var(--radius-sm); }
+.gtree-stash__item.is-open { background: var(--surface-2); }
+.gtree-stash__row { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 26px; padding: 0 var(--space-2) 0 6px; border-radius: var(--radius-xs); text-align: left; color: var(--text); font-size: var(--text-sm); }
+.gtree-stash__row:hover { background: var(--surface-3); }
+.gtree-stash__row:focus-visible { outline: none; box-shadow: var(--focus-ring-shadow); }
+.gtree-stash__title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gtree-stash__meta { display: flex; flex-wrap: wrap; gap: 2px 8px; margin: 0; padding: 0 var(--space-2) 0 24px; font-size: var(--text-2xs); color: var(--text-muted); }
+.gtree-stash__meta .mono { color: var(--text); }
+.gtree-stash__acts { display: flex; gap: 2px; padding: 2px var(--space-2) 0 18px; }
+.gtree-stash__files { display: flex; flex-direction: column; gap: 4px; padding: 4px var(--space-2) 0 18px; }
+.gtree-stash__files .gtree-file { padding: 0 6px; }
+
+/* ---------------------------------------------------------------- worktrees and submodules */
+
+.gtree-wt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.gtree-wt__list, .gtree-sub__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.gtree-wt__item, .gtree-sub__item { display: flex; flex-direction: column; gap: 2px; padding: 6px var(--space-2); border-radius: var(--radius-sm); }
+.gtree-wt__item.is-here { background: var(--surface-2); }
+.gtree-wt__top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
+.gtree-wt__name { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+.gtree-wt__name.mono { font-size: var(--text-xs); }
+.gtree-wt__here { font-size: var(--text-2xs); font-weight: var(--weight-bold); letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--text-muted); }
+.gtree-wt__meta { display: flex; flex-wrap: wrap; gap: 2px 8px; margin: 0; font-size: var(--text-2xs); color: var(--text-muted); }
+.gtree-wt__meta .mono { color: var(--text); }
+.gtree-wt__dirty { color: var(--status-needs-fg); font-weight: var(--weight-semibold); }
+.gtree-wt__path { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; font-size: var(--text-2xs); color: var(--text-muted); }
+.gtree-wt__acts { display: flex; flex-wrap: wrap; gap: 2px; margin-left: -6px; }
+.gtree-wt__item .gtree-note, .gtree-sub__item .gtree-note { padding: 0; }
+.gtree-wt__add { align-self: flex-start; margin: 2px var(--space-2); }
+.gtree-wt__new { display: flex; flex-direction: column; gap: var(--space-2); margin: 2px var(--space-2) var(--space-2); padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.gtree-wt__new-bar { display: flex; justify-content: flex-end; gap: 4px; }
+.gtree-wt__new .gtree-note { padding: 0; }
+.gtree-sub__differs { color: var(--status-needs-fg); }
+
+/* The folder gives way first, cut from its left (the nearest folders stay); the name stays whole. */
+.gtree-path { flex: 1; min-width: 0; display: flex; font-family: var(--font-mono); font-size: var(--text-xs); white-space: nowrap; overflow: hidden; }
+.gtree-path__dir { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; color: var(--text-muted); }
+.gtree-path__name { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------------------------------------------------------------- commits */
+
+.gtree-rows { list-style: none; margin: 0; padding: 0; }
+.gtree-item { border-radius: var(--radius-md); }
+.gtree-item.is-open { background: var(--surface-2); }
+
+.gtree-row {
+  /* What the row shows through: a local commit's hollow dot is filled with it. */
+  --row-bg: var(--surface);
+  position: relative; width: 100%; height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 0; border-radius: var(--radius-sm);
+  background: var(--row-bg); color: var(--text); text-align: left; font-size: var(--text-sm);
+}
+.gtree-item.is-open .gtree-row { --row-bg: var(--surface-2); }
+.gtree-row:hover, .gtree-item.is-open .gtree-row:hover { --row-bg: var(--surface-3); }
+/* Over the next row, so the ring's bottom edge shows. */
+.gtree-row:focus-visible { z-index: 1; outline: none; box-shadow: var(--focus-ring-shadow); }
+/* Not pushed yet: a thin mark at the row's edge (the dot is hollow too). */
+.gtree-row.is-local::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2px; border-radius: 1px; background: var(--status-needs-solid); }
+.gtree-row__sha { flex: none; font: var(--weight-medium) var(--text-xs) / 1 var(--font-mono); color: var(--text-muted); }
+/* The subject keeps a floor: ref chips give way first. */
+.gtree-row__subject { flex: 1; min-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gtree-row__time { flex: none; font-size: var(--text-xs); color: var(--text-muted); white-space: nowrap; }
+
+/* Lanes: a colour per column, cycling. */
+.gtree-lane-0 { --lane: var(--status-agent-solid); }
+.gtree-lane-1 { --lane: var(--status-done-solid); }
+.gtree-lane-2 { --lane: var(--status-iteration-solid); }
+.gtree-lane-3 { --lane: var(--status-needs-solid); }
+.gtree-lane-4 { --lane: var(--status-unexpected-solid); }
+.gtree-lane-5 { --lane: var(--status-stale-solid); }
+
+.gtree-graph { flex: none; display: block; overflow: hidden; }
+.gtree-graph path, .gtree-rail line { fill: none; stroke: var(--lane); stroke-width: 1.75; }
+.gtree-dot { fill: var(--lane); }
+.gtree-dot.is-local { fill: var(--row-bg); stroke: var(--lane); stroke-width: 2; }
+.gtree-halo { fill: none; stroke: var(--lane); stroke-width: 1.5; opacity: 0.4; }
+.gtree-rail { position: absolute; top: 0; left: 0; height: 100%; overflow: hidden; }
+
+/* Ref chips: the checked-out branch solid, branches accent, remotes muted, the base outlined, tags amber. */
+.gtree-refs { flex: 0 1 auto; min-width: 0; max-width: 50%; display: inline-flex; gap: 3px; overflow: hidden; }
+.gtree-ref {
+  flex: 0 1 auto; min-width: 0; max-width: 90px; display: inline-flex; align-items: center; gap: 3px; height: 17px; padding: 0 5px;
+  border: 1px solid transparent; border-radius: var(--radius-xs); font: var(--weight-semibold) var(--text-2xs) / 1 var(--font-mono); white-space: nowrap;
+}
+.gtree-ref__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.gtree-ref .icon { flex: none; opacity: 0.7; }
+.gtree-ref--head { background: var(--accent); color: var(--accent-fg); }
+.gtree-ref--branch { background: var(--accent-subtle); color: var(--accent-text); }
+.gtree-ref--remote { background: var(--surface-3); color: var(--text-muted); }
+.gtree-ref--base { border-color: var(--border-strong); color: var(--text); }
+.gtree-ref--tag { background: var(--status-pending-bg); color: var(--status-pending-fg); }
+.gtree-ref--more { flex: none; background: var(--surface-3); color: var(--text-muted); font-family: var(--font-sans); }
+
+/* Where the pushed history starts. */
+.gtree-divider {
+  position: relative; display: flex; align-items: center; gap: 6px; height: 22px; padding-right: var(--space-2);
+  font-size: var(--text-2xs); font-weight: var(--weight-bold); letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--text-muted);
+}
+.gtree-divider::after { content: ""; flex: 1; border-top: 1px dashed var(--border); }
+
+.gtree-more { display: flex; justify-content: center; padding: var(--space-2) 0 0; }
+
+.gtree-skel { display: flex; flex-direction: column; gap: 2px; padding: var(--space-3) var(--space-2); }
+.gtree-skel .skeleton-text { margin-bottom: var(--space-3); }
+.gtree-skel__row { display: flex; align-items: center; gap: 10px; height: 28px; padding-left: 6px; }
+
+/* ---------------------------------------------------------------- an open commit */
+
+.gtree-detail { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 4px var(--space-2) var(--space-3) 0; }
+.gtree-detail p { margin: 0; }
+.gtree-detail__subject { font-size: var(--text-md); font-weight: var(--weight-semibold); line-height: var(--leading-snug); overflow-wrap: anywhere; }
+.gtree-detail__body { max-height: 160px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--text-sm); line-height: var(--leading-normal); color: var(--text-muted); }
+.gtree-detail__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: var(--text-xs); color: var(--text-muted); }
+.gtree-detail__author { color: var(--text); font-weight: var(--weight-semibold); }
+.gtree-detail__local { color: var(--status-needs-fg); font-weight: var(--weight-semibold); }
+.gtree-detail__sha { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.gtree-detail__sha .mono { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-xs); color: var(--text-muted); }
+.gtree-detail .gtree-label, .gtree-detail .gtree-clean { padding-left: 0; padding-right: 0; }
+.gtree-detail .gtree-files { margin: 0 -6px; }
+
+.gtree-cfile { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 24px; padding: 0 6px; border-radius: var(--radius-xs); text-align: left; color: var(--text); }
+.gtree-cfile:hover, .gtree-cfile[aria-expanded="true"] { background: var(--surface-3); }
+.gtree-cfile:focus-visible { outline: none; box-shadow: var(--focus-ring-shadow); }
+.gtree-cfile__chev { flex: none; color: var(--text-muted); }
+
+.diff__table.gtree-diff { margin: 2px 6px 6px; max-height: 360px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); font-size: var(--text-xs); line-height: 17px; }
+.gtree-diff .diff__line { grid-template-columns: 34px 14px 1fr; }
+.gtree-diff .diff__no { padding: 0 4px; }
+.gtree-diff .diff__hunk { padding: 1px 8px; }
+.gtree-diff__note { margin: 2px 6px 6px; font-size: var(--text-xs); color: var(--text-muted); }
+.gtree-diff__wait { padding: 6px; }
+
+/* ---------------------------------------------------------------- files (FilesBody at 360px) */
+
+.side-files .work-files__tabs { padding: 0 var(--space-3); background: transparent; flex-wrap: wrap; }
+.side-files .work-files__panel { overflow-x: hidden; overflow-y: auto; }
+.side-files .work-files__pad { padding: var(--space-3); }
+.side-files .work-files__summary { padding: var(--space-3) var(--space-3) var(--space-1); overflow-wrap: anywhere; }
+.side-files .work-changed__group { padding: var(--space-2) var(--space-2) 0; }
+.side-files .work-file-list { border-radius: var(--radius-md); }
+.side-files .work-file__row { gap: 6px; min-height: 32px; padding: 0 8px 0 4px; }
+.side-files .work-file__path { font-size: var(--text-xs); }
+.side-files .work-file__name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.side-files .work-file__where { padding: 1px 5px; }
+.side-files .diffstat__blocks { display: none; }
+.side-files .work-diff__bar { padding: 6px; }
+.side-files .work-diff__table { max-height: 420px; font-size: var(--text-xs); line-height: 17px; }
+.side-files .work-diff__table .diff__line { grid-template-columns: 34px 34px 14px 1fr; }
+.side-files .work-diff__table .diff__no { padding: 0 4px; }
+.side-files .work-tree { padding: 0 var(--space-1); }
+.side-files .work-tree__row { font-size: var(--text-sm); }
+.side-files .work-fileview__bar { padding: 6px var(--space-2); }
+.side-files .work-fileview__code { margin: var(--space-2); }
+.side-files .code-block__pre { font-size: var(--text-xs); }
+
+/* Pull recovery and the operation banner (web/src/git/PullRecovery.tsx, Operation.tsx) */
+.gtree-recovery .callout__body { display: flex; flex-direction: column; gap: 4px; }
+.gtree-recovery__body { margin: 0; }
+.gtree-recovery__files { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.gtree-recovery__files li { min-width: 0; max-width: 100%; }
+.gtree-recovery__more, .gtree-recovery__dismiss { border: 0; background: none; padding: 0; font: inherit; font-size: var(--text-xs); color: var(--text-muted); cursor: pointer; text-decoration: underline; }
+.gtree-recovery__dismiss { align-self: flex-start; }
+.gtree-recovery__raw { font-size: var(--text-xs); }
+.gtree-recovery__raw summary { cursor: pointer; color: var(--text-muted); }
+.gtree-recovery__raw pre { margin: 4px 0 0; max-height: 200px; overflow: auto; padding: 6px 8px; border-radius: var(--radius-xs); background: var(--surface-2); font: var(--text-xs) / 1.5 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.gtree-path--open { border: 0; background: none; padding: 0; font: inherit; color: var(--link); cursor: pointer; text-align: left; }
+.gtree-path--open:hover .gtree-path__name { text-decoration: underline; }
+.gtree-out__path { border: 0; background: none; padding: 0; font: inherit; color: var(--link); cursor: pointer; text-decoration: underline; }
+.gtree-op { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 6px var(--space-2); border-bottom: 1px solid var(--status-needs-border); background: var(--status-needs-bg); color: var(--status-needs-fg); font-size: var(--text-sm); }
+.gtree-op__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gtree-op__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.gtree-head__fix { margin-top: 6px; font-size: var(--text-xs); }
+.gtree-cfile-row { display: flex; align-items: center; gap: 2px; }
+.gtree-cfile-row .gtree-cfile { flex: 1; min-width: 0; width: auto; }
+.gtree-file__open { margin-left: auto; flex: none; }

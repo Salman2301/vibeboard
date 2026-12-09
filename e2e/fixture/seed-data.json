@@ -1,0 +1,40 @@
+{
+  "project": { "name": "Pulse", "slug": "pulse", "app": "web" },
+  "screens": ["home", "login", "dashboard", "settings"],
+  "flows": { "signIn": "e2e/sign-in.spec.ts", "settings": "e2e/settings.spec.ts" },
+  "twoVersions": "dashboard",
+  "author": { "name": "Ari Rowan", "email": "ari@example.com" },
+  "commits": {
+    "first": "Pulse: home, sign-in, dashboard and settings",
+    "restyle": "Dashboard: bigger, accented stat numbers"
+  },
+  "comments": {
+    "dashboard": {
+      "screenId": "dashboard",
+      "text": "The stat numbers jumped to 40px with the restyle. Is that intended on mobile too?",
+      "reply": "Yes on desktop. Check the 375px layout before we ship it."
+    },
+    "home": {
+      "screenId": "home",
+      "text": "The hero copy feels generic. Try \"Plan your week, keep your streak.\""
+    },
+    "login": {
+      "screenId": "login",
+      "text": "Add a \"Forgot password?\" link under the password field.",
+      "resolvedNote": "Added in the sign-in polish."
+    },
+    "guest": {
+      "screenId": "settings",
+      "text": "Could Settings get a dark mode toggle?"
+    }
+  },
+  "note": { "text": "Settings should move into the account menu before the 0.4 review." },
+  "items": {
+    "label": "Pulse 0.4 review",
+    "sticky": "Check the stat card contrast in dark mode",
+    "text": "Release checklist: sign-in, dashboard, settings. Screens on this board are captured by the e2e flows.",
+    "image": "pulse-palette.png"
+  },
+  "guest": { "name": "Maya (design review)", "role": "comment", "expiresInDays": 14 },
+  "clockOffsetHours": 3
+}

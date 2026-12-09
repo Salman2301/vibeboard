@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="vibeboard">
+<title>vibeboard</title>
+<rect x="0" y="0" width="64" height="64" rx="14" fill="#16161a"/>
+<rect x=".5" y=".5" width="63" height="63" rx="13.5" fill="none" stroke="#ffffff" stroke-opacity=".14"/>
+<rect x="12" y="20" width="24" height="36" rx="5" fill="#5c5c60"/>
+<rect x="18.5" y="14.5" width="27" height="39" rx="6.5" fill="#16161a"/>
+<rect x="20" y="16" width="24" height="36" rx="5" fill="#ffffff"/>
+<rect x="28.25" y="19.2" width="7.5" height="2.6" rx="1.3" fill="#16161a"/>
+<path d="M46 6.25A8.75 8.75 0 0 1 54.75 15A8.75 8.75 0 0 1 46 23.75L40.54 23.75A3.29 3.29 0 0 1 37.25 20.46L37.25 15A8.75 8.75 0 0 1 46 6.25Z" fill="#16161a"/>
+<path d="M46 8A7 7 0 0 1 53 15A7 7 0 0 1 46 22L40.54 22A1.54 1.54 0 0 1 39 20.46L39 15A7 7 0 0 1 46 8Z" fill="#c6f432"/>
+</svg>

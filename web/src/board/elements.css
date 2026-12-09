@@ -1,0 +1,113 @@
+/* Element maps on screenshots: the hover/pick overlay, the inspector panel, and element chips
+   (composer, thread). Sizes on the board follow --pin-scale so labels stay readable when zoomed out. */
+
+/* ---------------------------------------------------------------- overlay */
+
+.el-overlay { position: absolute; inset: 0; z-index: 2; overflow: hidden; border-radius: inherit; }
+.el-overlay--inspect { cursor: crosshair; }
+.el-overlay__doc { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; }
+
+.el-outline {
+  position: absolute; box-sizing: border-box; pointer-events: none;
+  outline: calc(1.5px * var(--pin-scale, 1)) solid var(--focus-ring); outline-offset: 0;
+  background: color-mix(in srgb, var(--focus-ring) 10%, transparent);
+  border-radius: 2px;
+}
+.el-outline--selected { outline-width: calc(2px * var(--pin-scale, 1)); background: color-mix(in srgb, var(--focus-ring) 16%, transparent); }
+/* A component's elements (components panel): dashed, in the agent colour, behind the hovered/selected outline. */
+.el-outline--component { outline: calc(1.5px * var(--pin-scale, 1)) dashed var(--status-agent-solid); background: color-mix(in srgb, var(--status-agent-solid) 10%, transparent); }
+.el-outline--pending { outline-style: dashed; outline-width: calc(2px * var(--pin-scale, 1)); }
+.el-outline__label {
+  position: absolute; left: -1px; bottom: 100%; margin-bottom: 3px; max-width: 280px;
+  padding: 2px 6px; border-radius: 4px; background: var(--focus-ring); color: #fff;
+  font: var(--weight-semibold) 11px / 1.35 var(--font-sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  transform: scale(var(--pin-scale, 1)); transform-origin: 0 100%;
+  box-shadow: var(--shadow-sm);
+}
+.el-outline__label.is-below { bottom: auto; top: 100%; margin: 3px 0 0; transform-origin: 0 0; }
+.el-outline__label.is-right { left: auto; right: -1px; transform-origin: 100% 100%; }
+.el-outline__label.is-below.is-right { transform-origin: 100% 0; }
+
+/* Touch: "Pin to element" next to the tapped element. */
+.el-chip {
+  position: absolute; z-index: 1; display: inline-flex; align-items: stretch; pointer-events: auto;
+  border-radius: var(--radius-pill); background: var(--brand-ink); color: #fff; box-shadow: var(--shadow-md);
+  transform: scale(var(--pin-scale, 1)); transform-origin: 0 0;
+}
+.el-chip.is-below { margin-top: 6px; }
+.el-chip.is-above { margin-bottom: 6px; transform-origin: 0 100%; }
+.el-chip button { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; border: 0; background: none; color: inherit; font: var(--weight-semibold) 12px / 1 var(--font-sans); cursor: pointer; }
+.el-chip__pin { min-width: 0; padding: 0 6px 0 11px; }
+.el-chip__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.el-chip__x { flex: none; padding: 0 10px 0 6px; opacity: 0.75; }
+.el-chip button:focus-visible { outline: none; box-shadow: var(--focus-ring-shadow); border-radius: var(--radius-pill); }
+
+/* ---------------------------------------------------------------- element chips (composer, thread) */
+
+.el-target { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); font-size: var(--text-sm); }
+.el-target__head { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--text-muted); }
+.el-target__head b { color: var(--text); font-weight: var(--weight-semibold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.el-target__row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.el-target__row code, .el-insp code { min-width: 0; font-family: var(--font-mono); font-size: 11.5px; color: var(--text); overflow-wrap: anywhere; }
+.el-target__key { flex: none; width: 64px; color: var(--text-muted); font-size: var(--text-xs); }
+.el-target__note { color: var(--text-muted); font-size: var(--text-xs); }
+.el-target__link { min-width: 0; border: 0; padding: 0; background: none; cursor: pointer; text-align: left; }
+.el-target__link:hover code { color: var(--link); text-decoration: underline; }
+.el-target__row code { flex: 1; }
+.el-target__chain { color: var(--text-muted); }
+
+/* ---------------------------------------------------------------- inspector (version viewer) */
+
+.el-insp { display: flex; flex-direction: column; min-height: 0; width: 100%; height: 100%; border-left: 1px solid var(--border); background: var(--surface); }
+.el-insp__head { flex: none; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); border-bottom: 1px solid var(--border); }
+.el-insp__title { flex: 1; min-width: 0; margin: 0; font-size: var(--text-md); font-weight: var(--weight-bold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.el-insp__body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3) var(--space-4) var(--space-4); }
+.el-insp__empty { margin: auto; padding: var(--space-6); text-align: center; color: var(--text-muted); font-size: var(--text-sm); line-height: var(--leading-normal); }
+.el-insp__sec { display: flex; flex-direction: column; gap: 4px; }
+.el-insp__k { font-size: var(--text-2xs); font-weight: var(--weight-bold); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--text-muted); }
+.el-insp__v { display: flex; align-items: flex-start; gap: 4px; min-width: 0; font-size: var(--text-sm); }
+.el-insp__v code { flex: 1; padding: 4px 6px; border-radius: 6px; background: var(--surface-2); }
+.el-insp__tag { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.el-insp__tag code { padding: 1px 6px; border-radius: 5px; background: var(--surface-2); font-weight: var(--weight-semibold); }
+.el-insp__name { font-size: var(--text-md); font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
+.el-insp__chain { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.el-insp__chain li { display: flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 11.5px; color: var(--text-muted); }
+.el-insp__chain li:first-child { color: var(--text); font-weight: var(--weight-semibold); }
+.el-insp__chain li::before { content: ""; flex: none; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0.6; }
+.el-insp__note { font-size: var(--text-xs); color: var(--text-faint); }
+.el-insp__styles { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 11.5px; }
+.el-insp__styles dt { color: var(--text-muted); font-family: var(--font-mono); }
+.el-insp__styles dd { margin: 0; display: flex; align-items: center; gap: 5px; min-width: 0; font-family: var(--font-mono); overflow-wrap: anywhere; }
+.el-insp__swatch { flex: none; width: 11px; height: 11px; border-radius: 3px; border: 1px solid var(--border-strong); }
+.el-insp__text { margin: 0; padding: 6px 8px; border-radius: 6px; background: var(--surface-2); font-size: var(--text-sm); line-height: var(--leading-normal); white-space: pre-wrap; overflow-wrap: anywhere; }
+.el-insp__nav { display: flex; flex-wrap: wrap; gap: 4px; }
+.el-insp__foot { flex: none; display: flex; flex-direction: column; gap: 6px; padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border); }
+.el-insp__foot .btn { justify-content: center; }
+
+/* The viewer's stage with the inspector beside it. */
+.vv__main { flex: 1; min-height: 0; display: flex; }
+.vv__main > .vv__stage { min-width: 0; }
+.vv__main > .el-insp { flex: none; width: 340px; }
+.vv__strip-label--page { color: var(--text-muted); }
+
+/* ---------------------------------------------------------------- inspector: Components tab (ComponentsPanel.tsx) */
+
+.el-insp__tabs { flex: none; margin: 0 var(--space-4) var(--space-2); }
+.comps { display: flex; flex-direction: column; gap: var(--space-2); min-height: 0; }
+.comps__search { width: 100%; box-sizing: border-box; padding: 5px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; font-size: var(--text-sm); }
+.cmp-tree { list-style: none; margin: 0; padding: 0; }
+.cmp-row { display: flex; align-items: center; gap: 2px; min-width: 0; border-radius: var(--radius-xs); }
+.cmp-row:hover { background: var(--surface-2); }
+.cmp-row.is-chain .cmp-row__name { color: var(--text); font-weight: var(--weight-semibold); }
+.cmp-row.is-selected { background: color-mix(in srgb, var(--status-agent-solid) 16%, transparent); }
+.cmp-row.is-lib .cmp-row__name { color: var(--text-faint); font-style: italic; }
+.cmp-row__twist { flex: none; width: 16px; height: 18px; display: inline-flex; align-items: center; justify-content: center; border: 0; padding: 0; background: none; color: var(--text-faint); cursor: pointer; }
+.cmp-row__name { flex: 1; min-width: 0; border: 0; padding: 1px 2px; background: none; text-align: left; cursor: pointer; font-family: var(--font-mono); font-size: 11.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmp-row__env { margin-right: 4px; padding: 0 4px; border-radius: 3px; background: var(--surface-3); font-size: 10px; color: var(--text-muted); }
+.cmp-row__count { flex: none; padding: 0 6px; font-size: var(--text-2xs); color: var(--text-faint); font-variant-numeric: tabular-nums; }
+.cmp-sel { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--border); }
+.cmp-sel__head { display: flex; align-items: baseline; gap: var(--space-2); font-family: var(--font-mono); font-size: var(--text-sm); }
+.cmp-sel .btn { justify-content: center; }
+.cmp-site { flex: 1; min-width: 0; border: 0; padding: 0; background: none; cursor: pointer; text-align: left; }
+.cmp-site code { display: block; padding: 4px 6px; border-radius: 6px; background: var(--surface-2); }
+.cmp-site:hover code { color: var(--link); text-decoration: underline; }

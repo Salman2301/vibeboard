@@ -1,0 +1,162 @@
+{
+  "environment": {
+    "environmentId": "00000000-0000-4000-8000-000000000001",
+    "label": "Dev MacBook",
+    "platform": {
+      "os": "darwin",
+      "arch": "arm64",
+      "machine": "laptop"
+    },
+    "serverVersion": "0.1.0",
+    "orchestrationProtocolVersion": 2,
+    "capabilities": {
+      "repositoryIdentity": true,
+      "connectionProbe": true,
+      "attachmentUploads": true,
+      "questionAttachments": true,
+      "fileAttachments": {
+        "maxUploadBytes": 52428800
+      },
+      "pullRequests": true,
+      "pullRequestChecks": true,
+      "inlineMessageContext": true,
+      "requiredWorktreeBootstrap": true,
+      "threadSettlement": true,
+      "threadAutoSettlement": true,
+      "storageCleanup": true,
+      "storageCleanupRun": true,
+      "otlpEndpointCheck": true,
+      "projectWorktreeCleanup": true,
+      "settledWorktreeCleanup": true,
+      "worktreesDirectory": true,
+      "threadAutoSettlementScope": true,
+      "threadRestartContinuation": true,
+      "projectSettingsOverrides": true,
+      "projectProviderInstanceOverrides": true,
+      "threadSnooze": true,
+      "environmentThemes": true,
+      "usageLimitSources": true,
+      "usagePriceOverrides": true,
+      "usageModelAliases": true,
+      "threadPinning": true,
+      "threadPinReorder": true,
+      "threadActiveReorder": true,
+      "threadAutoSettleOptOut": true,
+      "threadTitleRegeneration": true,
+      "threadVisitedTracking": true,
+      "threadPullRequestLinking": true,
+      "serverResolvedCommandContext": true,
+      "threadPullRequests": true,
+      "threadPullRequestWatch": true,
+      "pullRequestStackActions": true,
+      "serverSelfUpdate": "desktop-managed",
+      "serverSelfUpdateProgress": true,
+      "agentActivityPublishing": true,
+      "projectCloneTracking": true,
+      "environmentIcon": true,
+      "desktopAppUpdate": true,
+      "serverBrowser": true
+    }
+  },
+  "auth": {
+    "policy": "remote-reachable",
+    "bootstrapMethods": [
+      "desktop-bootstrap",
+      "one-time-token"
+    ],
+    "sessionMethods": [
+      "browser-session-cookie",
+      "bearer-access-token",
+      "dpop-access-token"
+    ],
+    "sessionCookieName": "t3_session_3773",
+    "serverUpdateScope": "environment:maintain"
+  },
+  "settings": {
+    "defaultModelSelection": {
+      "instanceId": "claudeAgent",
+      "model": "claude-haiku-5-5"
+    },
+    "defaultRuntimeMode": "full-access",
+    "newWorktreesStartFromOrigin": true,
+    "projectSettingsOverrides": {}
+  },
+  "providers": [
+    {
+      "instanceId": "claudeAgent",
+      "driver": "claudeAgent",
+      "displayName": "Claude",
+      "enabled": true,
+      "installed": true,
+      "version": "2.1.302",
+      "status": "ready",
+      "checkedAt": "2026-10-25T15:11:46.927Z",
+      "auth": {
+        "status": "authenticated"
+      },
+      "models": [
+        {
+          "slug": "claude-opus-5-5",
+          "name": "Claude Opus 5.5",
+          "aliases": [
+            "opus",
+            "opus-5.5",
+            "claude-opus-5.5"
+          ],
+          "isCustom": false,
+          "capabilities": {
+            "optionDescriptors": [
+              {
+                "id": "effort",
+                "label": "Reasoning",
+                "type": "select",
+                "options": [
+                  {
+                    "id": "low",
+                    "label": "Low"
+                  },
+                  {
+                    "id": "medium",
+                    "label": "Medium",
+                    "isDefault": true
+                  },
+                  {
+                    "id": "high",
+                    "label": "High"
+                  },
+                  {
+                    "id": "xhigh",
+                    "label": "Extra High"
+                  },
+                  {
+                    "id": "max",
+                    "label": "Max"
+                  },
+                  {
+                    "id": "ultracode",
+                    "label": "Ultracode",
+                    "description": "xhigh effort plus multi-agent workflow orchestration"
+                  },
+                  {
+                    "id": "ultrathink",
+                    "label": "Ultrathink"
+                  }
+                ],
+                "promptInjectedValues": [
+                  "ultrathink"
+                ]
+              },
+              {
+                "id": "fastMode",
+                "label": "Fast Mode",
+                "type": "boolean"
+              }
+            ]
+          }
+        }
+      ],
+      "slashCommands": [],
+      "skills": []
+    }
+  ]
+}

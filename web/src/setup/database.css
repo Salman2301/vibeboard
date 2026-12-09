@@ -1,0 +1,36 @@
+/* Setup → Database (DatabaseSection.tsx). */
+.dbtools__body { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.dbtools__target, .dbtools__strip { margin: 0; font-size: var(--text-sm); }
+.dbtools__target code { font-family: var(--font-mono); }
+.dbtools__muted { color: var(--text-muted); }
+.dbtools__pending { color: var(--status-needs-fg); }
+.dbtools__split { display: flex; min-height: 320px; min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
+.dbtools__list { flex: none; overflow: auto; max-height: 520px; padding: var(--space-1); }
+.dbtools__list ul { list-style: none; margin: 0; padding: 0; }
+.dbtools__handle { flex: none; width: 5px; cursor: col-resize; background: var(--border); }
+.dbtools__handle:hover { background: var(--accent); }
+.dbtools__table { display: flex; align-items: center; gap: var(--space-2); width: 100%; height: 26px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text); font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer; }
+.dbtools__table:hover { background: var(--surface-2); }
+.dbtools__table.is-active { background: var(--accent-subtle); }
+.dbtools__tname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: var(--text-xs); }
+.dbtools__rows { flex: none; color: var(--text-faint); font-size: var(--text-xs); }
+.dbtools__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2); }
+.dbtools__cols { font-size: var(--text-xs); }
+.dbtools__cols summary { cursor: pointer; font-family: var(--font-mono); }
+.dbtools__cols ul { list-style: none; margin: var(--space-1) 0 0; padding: 0; max-height: 140px; overflow: auto; columns: 2 220px; }
+.dbtools__cols li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dbtools__editor { min-height: 96px; max-height: 220px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: var(--text-sm); }
+.dbtools__editor .cm-editor { min-height: 96px; }
+.dbtools__bar { display: flex; align-items: center; gap: var(--space-2); }
+.dbtools__spacer { flex: 1; }
+.dbtools__writebar { padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--status-error-bg); color: var(--status-error-fg); border-left: 3px solid var(--status-error-solid); font-size: var(--text-xs); }
+.dbtools__error { margin: 0; color: var(--status-error-fg); font-family: var(--font-mono); font-size: var(--text-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
+.dbtools__done { margin: 0; font-size: var(--text-sm); color: var(--text-muted); }
+.dbtools__result { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.dbtools__resbar { display: flex; align-items: center; justify-content: space-between; font-size: var(--text-xs); color: var(--text-muted); }
+.dbtools__scroll { overflow: auto; max-height: 340px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.dbtools__scroll table { border-collapse: collapse; font-family: var(--font-mono); font-size: var(--text-xs); width: max-content; min-width: 100%; }
+.dbtools__scroll th { position: sticky; top: 0; background: var(--surface-2); text-align: left; padding: 2px var(--space-2); border-bottom: 1px solid var(--border); white-space: nowrap; }
+.dbtools__scroll td { padding: 2px var(--space-2); border-bottom: 1px solid var(--border); max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dbtools__note { margin: 0; font-size: var(--text-xs); }
+.dbtools__confirm { display: block; font-family: var(--font-mono); font-size: var(--text-xs); white-space: pre-wrap; overflow-wrap: anywhere; }

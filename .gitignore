@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.vibeboard/data/
+test-results/
+playwright-report/
+*.log
+.DS_Store
+
+# Local launch material (videos, recording tools, notes)
+docs/launch/

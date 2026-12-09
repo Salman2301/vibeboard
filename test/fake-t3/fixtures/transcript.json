@@ -1,0 +1,66 @@
+{
+  "threadId": "thread:project:demo:1",
+  "title": "Thread 1",
+  "updatedAt": "2026-10-06T13:32:09.092Z",
+  "items": [
+    {
+      "position": 0,
+      "visibility": "local",
+      "sourceThreadId": "6b62d217-428a-4353-a8ca-a528e4079a12",
+      "sourceItemId": "turn-item:message:00bcc740-fb46-45f1-a8ea-730913212995",
+      "item": {
+        "id": "turn-item:message:00bcc740-fb46-45f1-a8ea-730913212995",
+        "threadId": "6b62d217-428a-4353-a8ca-a528e4079a12",
+        "runId": "run:thread:6b62d217-428a-4353-a8ca-a528e4079a12:ordinal:1",
+        "nodeId": "node:run:run%3Athread%3A6b62d217-428a-4353-a8ca-a528e4079a12%3Aordinal%3A1:root",
+        "providerThreadId": "provider-thread:provider:opencode:native-thread:pending%3Arun%3Athread%3A6b62d217-428a-4353-a8ca-a528e4079a12%3Aordinal%3A1",
+        "providerTurnId": null,
+        "nativeItemRef": null,
+        "parentItemId": null,
+        "ordinal": 1000001,
+        "status": "completed",
+        "title": null,
+        "startedAt": "2026-10-06T12:57:50.905Z",
+        "completedAt": "2026-10-06T12:57:50.905Z",
+        "updatedAt": "2026-10-06T12:57:50.905Z",
+        "createdBy": "user",
+        "creationSource": "web",
+        "type": "user_message",
+        "messageId": "00bcc740-fb46-45f1-a8ea-730913212995",
+        "inputIntent": "turn_start",
+        "text": "<redacted>",
+        "attachments": []
+      }
+    },
+    {
+      "position": 43,
+      "visibility": "local",
+      "sourceThreadId": "6b62d217-428a-4353-a8ca-a528e4079a12",
+      "sourceItemId": "turn-item:provider:opencode:native-item:msg_a3fd3a7c19dc82cea523073c%3Atext%3A0",
+      "item": {
+        "id": "turn-item:provider:opencode:native-item:msg_a3fd3a7c19dc82cea523073c%3Atext%3A0",
+        "threadId": "6b62d217-428a-4353-a8ca-a528e4079a12",
+        "runId": "run:thread:6b62d217-428a-4353-a8ca-a528e4079a12:ordinal:1",
+        "nodeId": "node:provider:opencode:native-item:msg_a3fd3a7c19dc82cea523073c%3Atext%3A0",
+        "providerThreadId": "provider-thread:provider:opencode:native-thread:pending%3Arun%3Athread%3A6b62d217-428a-4353-a8ca-a528e4079a12%3Aordinal%3A1",
+        "providerTurnId": "provider-turn:provider:opencode:native-turn:ses_fc60a61099e5f82c8ea5b94a%3Aattempt%3Arun-attempt%3Arun%3Arun%253Athread%253A6b62d217-428a-4353-a8ca-a528e4079a12%253Aordinal%253A1%3Aattempt%3A1",
+        "nativeItemRef": {
+          "driver": "opencode",
+          "nativeId": "msg_a3fd3a7c19dc82cea523073c:text:0",
+          "strength": "strong"
+        },
+        "parentItemId": null,
+        "ordinal": 1000044,
+        "status": "completed",
+        "title": null,
+        "startedAt": "2026-10-06T13:00:31.274Z",
+        "completedAt": "2026-10-06T13:00:34.627Z",
+        "updatedAt": "2026-10-06T13:00:34.627Z",
+        "type": "assistant_message",
+        "messageId": "message:provider:opencode:native-item:msg_a3fd3a7c19dc82cea523073c%3Atext%3A0",
+        "text": "<redacted>",
+        "streaming": false
+      }
+    }
+  ]
+}

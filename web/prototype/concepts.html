@@ -1,0 +1,522 @@
+<!doctype html>
+<!--
+  PROTOTYPE: throwaway. Not part of the app, not in the production build (Vite builds only web/index.html).
+
+  Question: what should vibeboard's whole UI and concept be?
+  Plan: three variants of the entire app, switchable with ?variant=A|B|C or the bar at the bottom (← and → cycle).
+    A  Canvas       point at a thing on the live screen; the change happens where you clicked
+    B  Storyboard   add a frame to a journey; the look is approved before any backend is built
+    C  Workshop     the stations are the home; finished work comes to you as a deck to keep or send back
+  Run: open this file in a browser (or `pnpm dev:web`, then /prototype/concepts.html). Everything is faked and in
+  memory: no daemon, no T3, nothing saved. Screens are drawn in HTML, standing in for the app's live screens.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>vibeboard concepts (prototype)</title>
+<style>
+.proto {
+  --bg: var(--background, #f4f4f1); --surface: var(--card, #ffffff); --surface-2: var(--secondary, #ecece7);
+  --text: var(--foreground, #16161a); --dim: var(--muted-foreground, #6b6b73); --line: var(--border, #d9d9d3);
+  --ink: var(--primary, #16161a); --on-ink: var(--primary-foreground, #ffffff);
+  --agent: var(--info, #5b5bd6); --ok: var(--success, #1f7a3a); --wait: var(--warning, #f08a24); --bad: var(--destructive, #d93025);
+  --r: var(--radius, 10px);
+  font: 13px/1.45 var(--font-sans, Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif); color: var(--text);
+}
+.proto *, .proto *::before { box-sizing: border-box; }
+.proto button, .proto input { font: inherit; color: inherit; }
+.proto button { cursor: pointer; }
+.mono { font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 11px; }
+.dim { color: var(--dim); }
+.sp { flex: 1; }
+.stage { height: 620px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; position: relative; }
+.full { background: var(--bg); }
+.full .stage { border: 0; border-radius: 0; }
+
+/* ---- the switcher: prototype chrome, deliberately not part of any design ---- */
+.switch { display: flex; align-items: center; gap: 12px; padding: 10px 2px 0; }
+.full .switch { padding: 8px 14px; background: var(--bg); border-top: 1px solid var(--line); }
+.switch__pill { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 999px; background: var(--ink); color: var(--on-ink); flex: none; }
+.switch__pill button { width: 26px; height: 26px; border: 0; border-radius: 50%; background: transparent; color: inherit; font-size: 14px; }
+.switch__pill button:hover { background: rgb(128 128 128 / 0.35); }
+.switch__pill b { min-width: 118px; text-align: center; font-weight: 600; font-size: 12px; }
+.switch__say { min-width: 0; font-size: 12px; }
+.switch__say span { color: var(--dim); }
+
+/* ---- small shared parts ---- */
+.dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--dim); flex: none; }
+.dot.ok { background: var(--ok); } .dot.wait { background: var(--wait); } .dot.bad { background: var(--bad); }
+.dot.agent { background: var(--agent); animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.35; } }
+.btn { height: 28px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); font-weight: 500; white-space: nowrap; }
+.btn:hover { border-color: var(--dim); }
+.btn.primary { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+.btn.quiet { border-color: transparent; background: transparent; color: var(--dim); }
+.btn.quiet:hover { color: var(--text); background: var(--surface-2); }
+.key { display: inline-block; min-width: 16px; padding: 0 4px; margin-left: 6px; border-radius: 4px; background: rgb(128 128 128 / 0.22); font-size: 10px; line-height: 16px; text-align: center; }
+.field { height: 34px; width: 100%; padding: 0 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); outline: none; }
+.field:focus { border-color: var(--agent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--agent) 18%, transparent); }
+.status { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px; border-top: 1px solid var(--line); background: var(--surface); font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; }
+.status b { color: var(--text); font-weight: 500; }
+
+/* ---- the app's screens, drawn at any size (1em = 1/64 of the frame's width) ---- */
+.frame { container-type: inline-size; aspect-ratio: 16 / 10; background: #fff; color: #1b1b1f; border-radius: 8px; overflow: hidden; position: relative; box-shadow: 0 1px 2px rgb(0 0 0 / 0.1), 0 8px 26px rgb(0 0 0 / 0.1); }
+.scr { --m: #8a8a93; --l: #e7e7e2; --f: #f4f4f0; --b: #5b5bd6; font-size: 1.5625cqw; line-height: 1.3; height: 100%; display: flex; flex-direction: column; }
+.scr .bar { display: flex; align-items: center; gap: 1.6em; height: 4.4em; padding: 0 1.8em; border-bottom: 0.1em solid var(--l); flex: none; }
+.scr .bar span { font-size: 1.15em; color: var(--m); } .scr .bar span.on { color: inherit; font-weight: 600; }
+.scr .logo { width: 1.8em; height: 1.8em; border-radius: 0.5em; background: var(--b); flex: none; }
+.scr .av { width: 2.2em; height: 2.2em; border-radius: 50%; background: var(--f); flex: none; }
+.scr .b { font-size: 1.15em; padding: 0.55em 1em; border-radius: 0.6em; border: 0.09em solid var(--l); font-weight: 600; white-space: nowrap; display: inline-block; }
+.scr .b.fill, .scr .b.is-after { background: var(--b); border-color: var(--b); color: #fff; }
+.scr .pad { padding: 1.8em 2.4em; display: flex; flex-direction: column; gap: 1.4em; flex: 1; min-height: 0; }
+.scr .h1 { font-size: 2.1em; font-weight: 700; letter-spacing: -0.02em; }
+.scr .h1.is-after { font-size: 1.35em; font-weight: 600; color: var(--m); letter-spacing: 0; }
+.scr .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2em; }
+.scr .stat { border: 0.1em solid var(--l); border-radius: 0.9em; padding: 1.3em 1.4em; display: flex; flex-direction: column; gap: 0.5em; }
+.scr .stat small { font-size: 1.1em; color: var(--m); } .scr .stat b { font-size: 2.5em; letter-spacing: -0.02em; line-height: 1; }
+.scr .stat i { display: none; font-style: normal; font-size: 1.05em; color: #1f7a3a; }
+.scr .stats.is-after { gap: 0.8em; }
+.scr .stats.is-after .stat { flex-direction: row; align-items: baseline; gap: 0.7em; padding: 0.9em 1.1em; border-radius: 0.7em; background: var(--f); border-color: transparent; }
+.scr .stats.is-after .stat b { font-size: 1.7em; order: -1; } .scr .stats.is-after .stat i { display: inline; margin-left: auto; }
+.scr .chart { flex: 1; min-height: 0; border-radius: 0.9em; background: var(--f); display: flex; align-items: flex-end; gap: 1.2em; padding: 1.4em 1.8em; position: relative; }
+.scr .chart u { flex: 1; height: var(--h); background: var(--b); opacity: 0.75; border-radius: 0.4em 0.4em 0 0; }
+.scr .chart svg { display: none; position: absolute; left: 1.8em; top: 1.4em; width: calc(100% - 3.6em); height: calc(100% - 2.8em); }
+.scr .chart.is-after u { display: none; } .scr .chart.is-after svg { display: block; }
+.scr .rows p { margin: 0; display: flex; align-items: center; gap: 1em; height: 2.9em; border-top: 0.1em solid var(--l); font-size: 1.15em; }
+.scr .rows p span { flex: 1; } .scr .rows p em { font-style: normal; color: var(--m); } .scr .rows p b { width: 0.7em; height: 0.7em; border-radius: 50%; background: var(--b); }
+.scr .hero { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 1.2em; padding: 0 6em; }
+.scr .hero .h0 { font-size: 3em; font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; }
+.scr .hero .sub { font-size: 1.3em; color: var(--m); }
+.scr .hero.is-after { align-items: flex-start; text-align: left; padding: 0 4em; } .scr .hero.is-after .h0 { font-size: 2.4em; }
+.scr .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2em; padding: 0 2.4em 2em; flex: none; }
+.scr .tiles div { height: 5em; border-radius: 0.9em; background: var(--f); }
+.scr .center { flex: 1; display: grid; place-items: center; background: var(--f); }
+.scr .card { width: 24em; padding: 2.4em; border-radius: 1.2em; background: #fff; display: flex; flex-direction: column; gap: 1.1em; box-shadow: 0 0.2em 1.6em rgb(0 0 0 / 0.07); }
+.scr .card .h1 { font-size: 1.8em; }
+.scr .in { display: flex; flex-direction: column; gap: 0.4em; } .scr .in span { font-size: 1.05em; color: var(--m); }
+.scr .in i { display: block; height: 2.9em; border-radius: 0.6em; border: 0.1em solid var(--l); } .scr .in.is-after i { height: 3.4em; border-radius: 0.9em; background: var(--f); border-color: transparent; }
+.scr .rules { margin: 0; padding: 0; list-style: none; display: flex; gap: 1em; font-size: 1em; color: var(--m); }
+.scr .rules li::before { content: "○ "; } .scr .rules li.yes { color: #1f7a3a; } .scr .rules li.yes::before { content: "● "; }
+.scr .link { font-size: 1.05em; color: var(--b); text-align: center; }
+.scr .cols { flex: 1; display: flex; min-height: 0; }
+.scr .nav { width: 12em; border-right: 0.1em solid var(--l); padding: 1.6em 1.2em; display: flex; flex-direction: column; gap: 0.3em; font-size: 1.15em; color: var(--m); }
+.scr .nav span { padding: 0.5em 0.8em; border-radius: 0.5em; } .scr .nav span.on { background: var(--f); color: inherit; font-weight: 600; }
+.scr .set p { margin: 0; display: flex; align-items: center; gap: 1em; height: 3.6em; border-bottom: 0.1em solid var(--l); font-size: 1.2em; }
+.scr .set p span { flex: 1; } .scr .set p i { width: 2.6em; height: 1.5em; border-radius: 1em; background: var(--l); position: relative; flex: none; }
+.scr .set p i::after { content: ""; position: absolute; top: 0.2em; left: 0.2em; width: 1.1em; height: 1.1em; border-radius: 50%; background: #fff; }
+.scr .set p i.on { background: var(--b); } .scr .set p i.on::after { left: 1.3em; }
+.scr .set p.is-after { height: 2.8em; font-size: 1.05em; }
+.scr .set p.new { background: #f3f1ff; margin: 0 -0.8em; padding: 0 0.8em; border-radius: 0.6em; border-color: transparent; }
+.scr .plans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2em; flex: 1; min-height: 0; }
+.scr .plan { border: 0.1em solid var(--l); border-radius: 1em; padding: 1.6em; display: flex; flex-direction: column; gap: 0.8em; }
+.scr .plan.best { border-color: var(--b); box-shadow: 0 0 0 0.15em #e6e6fb; }
+.scr .plan small { font-size: 1.15em; color: var(--m); } .scr .plan b { font-size: 2.6em; letter-spacing: -0.02em; line-height: 1; }
+.scr .plan s { display: block; height: 0.7em; border-radius: 0.4em; background: var(--f); } .scr .plan s:nth-of-type(2) { width: 70%; }
+.scr .plan .b { margin-top: auto; text-align: center; }
+.scr.skel .sk { background: var(--f); border-radius: 0.8em; animation: pulse 1.2s ease-in-out infinite; }
+.stub { position: absolute; top: 0; right: 0; padding: 2px 8px; border-radius: 0 0 0 8px; background: #fff3a8; color: #5c5010; font: 600 10px/16px inherit; }
+
+/* ================= A: Canvas ================= */
+.A { height: 100%; display: flex; flex-direction: column; }
+.A-top { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px; flex: none; }
+.A-top b { font-weight: 600; } .A-top i { font-style: normal; color: var(--dim); margin: 0 6px; }
+.A-canvas { flex: 1; min-height: 0; display: flex; gap: 22px; padding: 4px 22px 20px; background-image: radial-gradient(color-mix(in srgb, var(--dim) 30%, transparent) 1px, transparent 1px); background-size: 18px 18px; }
+.A-side { width: 21%; min-width: 120px; max-width: 230px; display: flex; flex-direction: column; gap: 14px; justify-content: center; }
+.A-side button { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; opacity: 0.72; }
+.A-side button:hover { opacity: 1; }
+.A-name { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--dim); margin-bottom: 5px; }
+.A-name b { color: var(--text); font-weight: 600; font-size: 12px; }
+.A-dots { display: inline-flex; gap: 3px; margin-left: auto; } .A-dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--line); } .A-dots i.on { background: var(--text); }
+.A-focus { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; container-type: size; }
+.A-focus > .frame, .A-focus > .A-name { width: min(100cqw, calc((100cqh - 28px) * 1.6)); }
+.A-focus .frame [data-el] { cursor: pointer; }
+.A-focus .frame [data-el]:hover { outline: 0.15em solid color-mix(in srgb, var(--agent) 55%, transparent); outline-offset: 0.2em; }
+.A-ring { position: absolute; border: 1.5px solid var(--agent); border-radius: 6px; pointer-events: none; }
+.A-ring.working { animation: pulse 1s ease-in-out infinite; box-shadow: 0 0 0 4px color-mix(in srgb, var(--agent) 18%, transparent); }
+.A-ring span { position: absolute; left: -1.5px; bottom: 100%; padding: 1px 6px; border-radius: 5px 5px 0 0; background: var(--agent); color: #fff; font-size: 10px; font-weight: 600; white-space: nowrap; }
+.A-ask { position: absolute; width: min(330px, 92%); padding: 10px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 12px 36px rgb(0 0 0 / 0.18); display: flex; flex-direction: column; gap: 8px; z-index: 2; }
+.A-crumbs { display: flex; flex-wrap: wrap; gap: 2px; font-size: 11px; color: var(--dim); }
+.A-crumbs button { border: 0; background: none; padding: 0 3px; border-radius: 4px; color: var(--dim); } .A-crumbs button:hover, .A-crumbs button.on { color: var(--text); background: var(--surface-2); }
+.A-ask .row { display: flex; align-items: center; gap: 6px; }
+.A-ask .said { font-size: 12px; } .A-ask .said span { color: var(--dim); }
+
+/* ================= B: Storyboard ================= */
+.B { height: 100%; display: flex; }
+.B-side { width: 158px; flex: none; border-right: 1px solid var(--line); background: var(--surface); padding: 14px 8px; display: flex; flex-direction: column; gap: 2px; }
+.B-side h4 { margin: 0 8px 8px; font-size: 12px; font-weight: 600; }
+.B-side button { display: flex; align-items: center; gap: 8px; width: 100%; height: 30px; padding: 0 8px; border: 0; border-radius: 7px; background: none; text-align: left; }
+.B-side button:hover, .B-side button.on { background: var(--surface-2); } .B-side button span { flex: 1; } .B-side button em { font-style: normal; font-size: 11px; color: var(--dim); }
+.B-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.B-head { padding: 16px 20px 4px; } .B-head h2 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; } .B-head p { margin: 2px 0 0; color: var(--dim); }
+.B-strip { display: flex; align-items: flex-start; padding: 14px 20px 16px; overflow-x: auto; flex: none; }
+.B-cell { width: clamp(168px, 24%, 280px); flex: none; }
+.B-strip { scrollbar-width: thin; }
+.B-cell .frame { cursor: pointer; } .B-cell.on .frame { outline: 2px solid var(--text); outline-offset: 3px; }
+.B-cap { margin-top: 9px; display: flex; gap: 6px; font-size: 12px; } .B-cap b { color: var(--dim); font-weight: 500; }
+.B-stages { margin-top: 5px; display: flex; gap: 9px; font-size: 10.5px; color: var(--dim); }
+.B-stages span { display: inline-flex; align-items: center; gap: 4px; }
+.B-gap { width: 30px; flex: none; align-self: stretch; display: grid; place-items: center; position: relative; padding-bottom: 46px; }
+.B-gap::before { content: ""; position: absolute; left: 4px; right: 4px; top: calc(50% - 23px); border-top: 1px solid var(--line); }
+.B-gap button { position: relative; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--dim); font-size: 13px; line-height: 1; padding: 0; opacity: 0; }
+.B-strip:hover .B-gap button, .B-gap.end button { opacity: 1; } .B-gap button:hover { color: var(--text); border-color: var(--text); }
+.B-draft { aspect-ratio: 16 / 10; border: 1px dashed var(--dim); border-radius: 8px; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 12px; }
+.B-detail { flex: 1; min-height: 0; border-top: 1px solid var(--line); padding: 14px 20px; overflow: auto; display: flex; gap: 28px; }
+.B-detail h5 { margin: 0 0 6px; font-size: 12px; font-weight: 600; }
+.B-list { margin: 0; padding: 0; list-style: none; font-size: 12px; } .B-list li { display: flex; align-items: center; gap: 8px; min-height: 22px; color: var(--dim); } .B-list li.done { color: var(--text); }
+.B-act { display: flex; flex-direction: column; gap: 8px; min-width: 190px; } .B-act p { margin: 0; color: var(--dim); max-width: 34ch; }
+.B-act .row { display: flex; gap: 6px; }
+
+/* ================= C: Workshop ================= */
+.C { height: 100%; display: flex; }
+.C-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.C-benches { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(172px, 1fr)); gap: 16px; padding: 18px 18px 8px; align-content: center; }
+.C-bench { min-width: 0; }
+.C-bench .frame { transition: opacity 0.2s; } .C-bench.free .frame { opacity: 0.45; box-shadow: none; outline: 1px dashed var(--line); }
+.C-bench.working .frame::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--agent) 16%, transparent) 50%, transparent 70%); background-size: 220% 100%; animation: sweep 1.6s linear infinite; }
+@keyframes sweep { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+.C-who { margin-top: 10px; display: flex; align-items: baseline; gap: 7px; min-width: 0; }
+.C-n { width: 16px; height: 16px; border-radius: 4px; border: 1px solid var(--line); display: inline-grid; place-items: center; font: 600 10px/1 var(--font-mono, ui-monospace, monospace); color: var(--dim); flex: none; align-self: center; }
+.C-who b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.C-line { margin-top: 2px; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.C-chain { margin-top: 7px; display: flex; gap: 10px; font-size: 10.5px; color: var(--dim); white-space: nowrap; overflow: hidden; } .C-chain span { display: inline-flex; align-items: center; gap: 4px; }
+.C-ask { padding: 8px 18px 6px; } .C-queue { padding: 0 20px 10px; min-height: 22px; font-size: 12px; color: var(--dim); }
+.C-deck { width: 292px; flex: none; border-left: 1px solid var(--line); background: var(--surface); padding: 16px 14px; display: flex; flex-direction: column; gap: 10px; }
+.C-deck h4 { margin: 0; font-size: 12px; font-weight: 600; display: flex; gap: 6px; } .C-deck h4 span { color: var(--dim); font-weight: 400; }
+.C-card { display: flex; flex-direction: column; gap: 9px; } .C-card b { font-weight: 600; } .C-card p { margin: 0; color: var(--dim); font-size: 12px; }
+.C-seg { display: inline-flex; padding: 2px; border-radius: 8px; background: var(--surface-2); align-self: flex-start; }
+.C-seg button { height: 22px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; font-size: 12px; color: var(--dim); } .C-seg button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
+.C-card .row { display: flex; gap: 6px; }
+.C-next { font-size: 12px; color: var(--dim); border-top: 1px solid var(--line); padding-top: 8px; }
+.C-empty { color: var(--dim); font-size: 12px; margin: 30px 0; text-align: center; }
+.C-log { margin-top: auto; font-size: 11.5px; color: var(--dim); display: flex; flex-direction: column; gap: 3px; }
+
+@media (prefers-reduced-motion: reduce) { .proto * { animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="proto" id="proto">
+  <div class="stage" id="stage"></div>
+  <div class="switch">
+    <span class="switch__pill"><button id="prev" aria-label="Previous variant">←</button><b id="label"></b><button id="next" aria-label="Next variant">→</button></span>
+    <span class="switch__say" id="say"></span>
+  </div>
+</div>
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  let timers = [];
+  const later = (ms, fn) => timers.push(setTimeout(fn, ms));
+  const typing = () => /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName ?? "");
+
+  // ---------------------------------------------------------------- the app's screens (stand-ins for live ones)
+  const bar = (on, cta) => `<div class="bar"><div class="logo"></div>${["Overview", "Plan", "History"].map((t) => `<span class="${t === on ? "on" : ""}">${t}</span>`).join("")}<div class="sp"></div>${cta ? `<div class="b" data-el="Button">${cta}</div>` : ""}<div class="av"></div></div>`;
+  const S = {
+    dashboard: (o = {}) => `<div class="scr">${bar("Overview", "New session")}<div class="pad"><div class="h1" data-el="Heading">This week</div>
+      <div class="stats${o.after ? " is-after" : ""}" data-el="StatRow">${[["Sessions", 12, "▲ 3"], ["Minutes", 340, "▲ 45"], ["Streak", 5, "▲ 1"]].map(([l, n, t]) => `<div class="stat" data-el="StatCard"><small>${l}</small><b>${n}</b><i>${t}</i></div>`).join("")}</div>
+      <div class="chart" data-el="Chart">${[38, 62, 45, 80, 55, 70, 30].map((h) => `<u style="--h:${h}%"></u>`).join("")}<svg viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M0 28 C10 20 18 10 28 16 S46 30 56 12 S78 6 100 22" fill="none" stroke="#5b5bd6" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg></div>
+      <div class="rows"><p><b></b><span>Mon · Strength</span><em>45 min</em></p><p><b></b><span>Wed · Run</span><em>30 min</em></p></div></div></div>`,
+    home: () => `<div class="scr"><div class="bar"><div class="logo"></div><span>Product</span><span>Pricing</span><div class="sp"></div><div class="b">Sign in</div></div>
+      <div class="hero" data-el="Hero"><div class="h0">Plan your week, keep your streak</div><div class="sub">Three sessions, one plan, no guilt.</div><div class="b fill" data-el="Button">Get started</div></div>
+      <div class="tiles"><div></div><div></div><div></div></div></div>`,
+    signin: (o = {}) => `<div class="scr"><div class="center"><div class="card"><div class="logo"></div><div class="h1" data-el="Heading">Welcome back</div>
+      <div class="in" data-el="Field"><span>Email</span><i></i></div><div class="in" data-el="Field"><span>Password</span><i></i></div>
+      ${o.after ? `<ul class="rules"><li class="yes">8 characters</li><li class="yes">A number</li><li>A symbol</li></ul>` : ""}<div class="b fill" data-el="Button" style="text-align:center">Sign in</div><div class="link">Forgot password?</div></div></div></div>`,
+    settings: (o = {}) => `<div class="scr">${bar("", "")}<div class="cols"><div class="nav"><span class="on">Appearance</span><span>Account</span><span>Notifications</span></div>
+      <div class="pad set"><div class="h1" data-el="Heading">Appearance</div><div>${o.after ? `<p class="new"><span>Dark mode</span><em style="font-style:normal;color:var(--m)">Follows the system</em><i class="on"></i></p>` : ""}<p data-el="Row"><span>Compact layout</span><i></i></p><p data-el="Row"><span>Show weekly goal</span><i class="on"></i></p><p data-el="Row"><span>Reduce motion</span><i></i></p></div></div></div></div>`,
+    billing: (o = {}) => `<div class="scr">${bar("", "")}<div class="pad"><div class="h1">Pick a plan</div><div class="plans">${[["Free", o.real ? "$0" : "$00"], ["Plus", o.real ? "$8" : "$00"], ["Team", o.real ? "$20" : "$00"]].map(([n, p], i) => `<div class="plan${i === 1 ? " best" : ""}"><small>${n}</small><b>${p}</b><s></s><s></s><div class="b${i === 1 ? " fill" : ""}">Choose</div></div>`).join("")}</div></div></div>`,
+    skeleton: () => `<div class="scr skel"><div class="pad"><div class="sk" style="height:3em;width:40%"></div><div class="sk" style="flex:1"></div><div class="sk" style="height:4em"></div></div></div>`,
+  };
+  const TITLE = { signin: "Sign in", home: "Home", dashboard: "Dashboard", settings: "Settings", billing: "Billing" };
+  const frame = (name, o, extra = "") => `<div class="frame">${S[name](o)}${extra}</div>`;
+  const status = (tone, text, right = "web :4331 · stack up") => `<span class="dot ${tone}"></span><span>${text}</span><span class="sp"></span><span class="mono">${right}</span>`;
+
+  // ================================================================ A: Canvas
+  function mountA(root) {
+    const versions = { signin: 2, home: 3, dashboard: 4, settings: 1 };
+    const FILE = { StatCard: "StatCard.tsx", StatRow: "StatRow.tsx", Chart: "WeekChart.tsx", Button: "Button.tsx", Heading: "PageTitle.tsx", Hero: "Hero.tsx", Field: "TextField.tsx", Row: "SettingRow.tsx" };
+    // What a change to each kind of element looks like here (the prototype has one answer per element).
+    const TARGET = { StatCard: (el) => el.closest(".stats"), default: (el) => el };
+    let focus = "dashboard", sel = null, phase = "idle", said = "", changed = null, was = false;
+    root.innerHTML = `<div class="A"><div class="A-top"><span><b>Pulse</b><i>/</i>main</span><span class="sp"></span><span class="dim" id="a-hint"></span></div>
+      <div class="A-canvas"><div class="A-side"></div><div class="A-focus"></div></div><div class="status" id="a-status"></div></div>`;
+    const side = $(".A-side", root), stageEl = $(".A-focus", root), statusEl = $("#a-status", root);
+    const say = (tone, text) => (statusEl.innerHTML = status(tone, text));
+    const dots = (n) => `<span class="A-dots">${[0, 1, 2, 3, 4].map((i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</span>`;
+
+    function draw() {
+      sel = null; phase = "idle"; changed = null;
+      side.innerHTML = Object.keys(versions).filter((s) => s !== focus).map((s) => `<button data-go="${s}"><span class="A-name"><b>${TITLE[s]}</b>${dots(versions[s])}</span>${frame(s)}</button>`).join("");
+      stageEl.innerHTML = `<div class="A-name"><b>${TITLE[focus]}</b><span>live at station 1 · v${versions[focus]}</span>${dots(versions[focus])}</div>${frame(focus)}`;
+      $("#a-hint", root).textContent = "Click anything on the screen";
+      say("ok", "<b>Station 1</b> · main · ready");
+    }
+    const target = (el) => (TARGET[el.dataset.el] ?? TARGET.default)(el);
+    const path = (el) => { const out = []; for (let n = el; n; n = n.parentElement?.closest("[data-el]")) out.unshift(n); return out; };
+
+    function overlay() {
+      stageEl.querySelectorAll(".A-ring, .A-ask").forEach((n) => n.remove());
+      if (!sel) return;
+      const box = sel.getBoundingClientRect(), base = stageEl.getBoundingClientRect();
+      const ring = document.createElement("div");
+      ring.className = `A-ring${phase === "working" ? " working" : ""}`;
+      Object.assign(ring.style, { left: `${box.left - base.left - 4}px`, top: `${box.top - base.top - 4}px`, width: `${box.width + 8}px`, height: `${box.height + 8}px` });
+      ring.innerHTML = `<span>${sel.dataset.el}</span>`;
+      const ask = document.createElement("div");
+      ask.className = "A-ask";
+      const crumbs = `<div class="A-crumbs">${TITLE[focus]}${path(sel).map((n, i, all) => ` › <button data-pick="${i}" class="${i === all.length - 1 ? "on" : ""}">${n.dataset.el}</button>`).join("")}</div>`;
+      if (phase === "asking") ask.innerHTML = `${crumbs}<input class="field" placeholder="What should change?" value="${esc(said)}" /><div class="row dim" style="font-size:11px">Enter sends it to station 1<span class="sp"></span>Esc</div>`;
+      else if (phase === "working") ask.innerHTML = `${crumbs}<div class="said">${esc(said)}</div><div class="row dim" style="font-size:12px"><span class="dot agent"></span><span id="a-step">reading ${FILE[sel.dataset.el]}</span></div>`;
+      else ask.innerHTML = `${crumbs}<div class="said">${esc(said)} <span>· changed ${FILE[sel.dataset.el]}</span></div><div class="row"><button class="btn" id="a-before">Hold for before</button><span class="sp"></span><button class="btn quiet" id="a-undo">Undo</button><button class="btn quiet" id="a-again">Again</button><button class="btn primary" id="a-keep">Keep<span class="key">⏎</span></button></div>`;
+      stageEl.append(ring, ask);
+      const below = box.bottom - base.top + 12, room = base.height - below;
+      ask.style.left = `${Math.max(0, Math.min(box.left - base.left - 4, base.width - ask.offsetWidth))}px`;
+      ask.style.top = room > ask.offsetHeight ? `${below}px` : `${Math.max(0, box.top - base.top - ask.offsetHeight - 22)}px`;
+      const input = $("input", ask);
+      if (input) { input.focus(); input.select(); }
+    }
+
+    function run() {
+      phase = "working"; overlay();
+      const file = FILE[sel.dataset.el];
+      say("agent", `<b>Station 1</b> · reading ${file}`);
+      later(900, () => { say("agent", `<b>Station 1</b> · editing ${file}`); const s = $("#a-step", root); if (s) s.textContent = `editing ${file}`; });
+      later(2100, () => { changed = target(sel); was = changed.classList.contains("is-after"); changed.classList.toggle("is-after", !was); say("agent", "<b>Station 1</b> · hot reload"); });
+      later(2500, () => { phase = "result"; overlay(); say("wait", `<b>Station 1</b> · ${file} changed · keep it?`); $("#a-hint", root).textContent = "Hold to compare, then keep or undo"; });
+    }
+    function done(keep) {
+      if (keep) versions[focus] = Math.min(5, versions[focus] + 1); else changed?.classList.toggle("is-after", was);
+      const el = sel; sel = null; phase = "idle"; overlay();
+      stageEl.querySelector(".A-name").innerHTML = `<b>${TITLE[focus]}</b><span>live at station 1 · v${versions[focus]}</span>${dots(versions[focus])}`;
+      say("ok", keep ? `<b>Landed on main</b> · ${FILE[el.dataset.el]} · v${versions[focus]}` : "<b>Station 1</b> · undone · main · ready");
+      $("#a-hint", root).textContent = "Click anything on the screen";
+    }
+
+    root.addEventListener("click", (e) => {
+      const go = e.target.closest("[data-go]");
+      if (go) { focus = go.dataset.go; return draw(); }
+      const pick = e.target.closest("[data-pick]");
+      if (pick && phase === "asking") { sel = path(sel)[+pick.dataset.pick]; return overlay(); }
+      if (e.target.closest("#a-keep")) return done(true);
+      if (e.target.closest("#a-undo")) return done(false);
+      if (e.target.closest("#a-again")) { changed?.classList.toggle("is-after", was); phase = "asking"; return overlay(); }
+      if (e.target.closest(".A-ask")) return;
+      const el = e.target.closest(".A-focus .frame [data-el]");
+      if (el && phase !== "working") { if (phase === "result") changed?.classList.toggle("is-after", was); sel = el; phase = "asking"; said = ""; return overlay(); }
+      if (phase === "asking") { sel = null; phase = "idle"; overlay(); }
+    });
+    // Held: the screen as it was. Let go (or slide off the button): the change again.
+    const hold = (before) => (e) => { if (phase === "result" && changed && (!before || e.target.closest?.("#a-before"))) changed.classList.toggle("is-after", before ? was : !was); };
+    root.addEventListener("pointerdown", hold(true));
+    root.addEventListener("pointerup", hold(false));
+    root.addEventListener("pointerleave", hold(false), true);
+    root.addEventListener("keydown", (e) => {
+      if (e.target.matches?.(".A-ask input")) {
+        if (e.key === "Enter") { said = e.target.value.trim() || "Make this tighter"; run(); }
+        if (e.key === "Escape") { sel = null; phase = "idle"; overlay(); }
+        e.stopPropagation();
+      }
+    });
+    keys = (e) => { if (phase === "result" && e.key === "Enter") done(true); };
+    resized = overlay;
+    draw();
+  }
+
+  // ================================================================ B: Storyboard
+  function mountB(root) {
+    // st: 0 writing the flow · 1 drawing the look · 2 the look waits for you · 3 building · 4 checking · 5 done
+    const journeys = [
+      { id: "signin", name: "Sign in", say: "A member opens the app and lands on their week.", frames: [{ screen: "signin", cap: "Open the app", st: 5 }, { screen: "home", cap: "Sign in as a member", st: 5 }, { screen: "dashboard", cap: "Open “This week”", st: 5 }] },
+      { id: "onboarding", name: "Onboarding", say: "A new account picks its goals.", frames: [{ screen: "home", cap: "Create an account", st: 5 }, { screen: "settings", cap: "Pick your goals", st: 2 }] },
+      { id: "billing", name: "Billing", say: "Nothing here yet. Say how it starts.", frames: [] },
+    ];
+    const BUILD = ["plans table · migration 0007", "GET /api/plans", "Stub data replaced with the query", "Flow passes on the real backend"];
+    let cur = journeys[0], pick = 2, draft = null;
+    const stageOf = (f) => [f.st >= 1 ? "ok" : "agent", f.st >= 3 ? "ok" : f.st === 2 ? "wait" : f.st === 1 ? "agent" : "", f.st >= 4 ? "ok" : f.st === 3 ? "agent" : "", f.st === 5 ? "ok" : f.st === 4 ? "agent" : ""];
+    const built = (j) => j.frames.filter((f) => f.st === 5).length;
+
+    function draw() {
+      const cells = [], scrolled = $(".B-strip", root)?.scrollLeft ?? 0;
+      const gap = (i, end) => `<div class="B-gap${end ? " end" : ""}"><button data-add="${i}" aria-label="Add a frame here">+</button></div>`;
+      cur.frames.forEach((f, i) => {
+        if (draft === i) cells.push(draftCell(), `<div class="B-gap"></div>`);
+        const look = f.st === 0 ? `<div class="frame">${S.skeleton()}</div>` : frame(f.screen, { real: f.st === 5, after: false }, f.st >= 2 && f.st < 5 ? `<span class="stub">stub data</span>` : "");
+        cells.push(`<div class="B-cell${pick === i ? " on" : ""}" data-pick="${i}">${f.st === 1 ? `<div class="frame">${S.skeleton()}</div>` : look}
+          <div class="B-cap"><b>${i + 1}</b><span>${esc(f.cap)}</span></div>
+          <div class="B-stages">${["Flow", "Look", "Build", "Checked"].map((n, k) => `<span><i class="dot ${stageOf(f)[k]}"></i>${n}</span>`).join("")}</div></div>`);
+        cells.push(gap(i + 1, i === cur.frames.length - 1));
+      });
+      if (draft === cur.frames.length) { cells.pop(); if (cur.frames.length) cells.push(`<div class="B-gap"></div>`); cells.push(draftCell()); }
+      if (!cur.frames.length && draft === null) cells.push(gap(0, true));
+      root.innerHTML = `<div class="B"><div class="B-side"><h4>Journeys</h4>${journeys.map((j) => `<button data-j="${j.id}" class="${j === cur ? "on" : ""}"><span>${j.name}</span><em>${built(j)}/${j.frames.length}</em></button>`).join("")}</div>
+        <div class="B-main"><div class="B-head"><h2>${cur.name}</h2><p>${cur.say}</p></div><div class="B-strip">${cells.join("")}</div><div class="B-detail">${detail()}</div>
+        <div class="status">${statusLine()}</div></div></div>`;
+      const strip = $(".B-strip", root), on = $(".B-draft", root)?.parentElement ?? $(".B-cell.on", root);
+      strip.scrollLeft = scrolled;
+      if (on) {
+        // By hand, not scrollIntoView: embedded, that would scroll the page around the prototype too.
+        const a = on.offsetLeft - strip.offsetLeft, b = a + on.offsetWidth + 40;
+        if (b > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = b - strip.clientWidth;
+        if (a - 20 < strip.scrollLeft) strip.scrollLeft = Math.max(0, a - 20);
+      }
+      const input = $(".B-draft input", root);
+      if (input) { input.focus({ preventScroll: true }); input.select(); }
+    }
+    const draftCell = () => `<div class="B-cell"><div class="B-draft"><span class="dim" style="font-size:12px">What happens here?</span><input class="field" value="Open billing and show the plans" /><span class="dim" style="font-size:11px">Enter writes the flow first, then draws the screen</span></div></div>`;
+    function statusLine() {
+      const f = cur.frames.find((x) => x.st < 5 && x.st !== 2);
+      if (!f) return status("ok", "<b>Station 1</b> · main · ready");
+      return status("agent", `<b>Station 1</b> · ${["writing the flow step", "drawing the screen with stub data", "", `building · ${BUILD[Math.min(f.done ?? 0, 3)]}`, "running the flow on the real backend"][f.st]}`);
+    }
+    function detail() {
+      const f = cur.frames[pick];
+      if (!f) return `<div class="B-act"><p>${cur.frames.length ? "Pick a frame to see how far it is built." : "Press + and say what the first screen is."}</p></div>`;
+      const done = f.st === 5 ? 4 : f.st >= 3 ? (f.done ?? 0) : 0;
+      const list = `<div><h5>What stands behind “${esc(f.cap)}”</h5><ul class="B-list">
+        <li class="${f.st >= 1 ? "done" : ""}"><i class="dot ${f.st >= 1 ? "ok" : "agent"}"></i>Flow step in e2e/${cur.id}.spec.ts</li>
+        <li class="${f.st >= 3 ? "done" : ""}"><i class="dot ${f.st >= 3 ? "ok" : f.st === 2 ? "wait" : f.st === 1 ? "agent" : ""}"></i>Look ${f.st >= 3 ? "approved" : f.st === 2 ? "waits for you" : "not drawn yet"}</li>
+        ${BUILD.map((b, k) => `<li class="${done > k ? "done" : ""}"><i class="dot ${done > k ? "ok" : f.st >= 3 && done === k ? "agent" : ""}"></i>${b}</li>`).join("")}</ul></div>`;
+      const act = f.st === 2 ? `<div class="B-act"><h5>The look is ready</h5><p>Drawn with stub data. Nothing behind it is built until you keep it.</p><div class="row"><button class="btn primary" id="b-keep">Keep this look</button><button class="btn" id="b-change">Change</button><button class="btn quiet" id="b-drop">Drop</button></div></div>`
+        : f.st === 5 ? `<div class="B-act"><h5>Built</h5><p>Real data, and the flow passes. Add the next frame with +.</p></div>`
+        : `<div class="B-act"><h5>${["Writing the flow", "Drawing the look", "", "Building what is behind it", "Checking"][f.st]}</h5><p>${f.st < 2 ? "The test step comes first, so the screen is reachable from the start." : "The look you kept is the target: the backend is built until the flow shows it with real data."}</p></div>`;
+      return list + act;
+    }
+    function build(f) {
+      f.st = 3; f.done = 0; draw();
+      const tick = () => { f.done += 1; if (f.done < 4) { draw(); later(750, tick); } else { f.st = 4; draw(); later(1100, () => { f.st = 5; draw(); }); } };
+      later(750, tick);
+    }
+    root.addEventListener("click", (e) => {
+      const j = e.target.closest("[data-j]");
+      if (j) { cur = journeys.find((x) => x.id === j.dataset.j); pick = cur.frames.findIndex((f) => f.st === 2); if (pick < 0) pick = cur.frames.length - 1; draft = null; return draw(); }
+      const add = e.target.closest("[data-add]");
+      if (add) { draft = +add.dataset.add; return draw(); }
+      const cell = e.target.closest("[data-pick]");
+      if (cell) { pick = +cell.dataset.pick; return draw(); }
+      const f = cur.frames[pick];
+      if (e.target.closest("#b-keep") && f) return build(f);
+      if (e.target.closest("#b-drop") && f) { cur.frames.splice(pick, 1); pick = Math.max(0, pick - 1); return draw(); }
+      if (e.target.closest("#b-change") && f) { f.st = 1; draw(); later(1400, () => { f.st = 2; draw(); }); }
+    });
+    root.addEventListener("keydown", (e) => {
+      if (!e.target.matches?.(".B-draft input")) return;
+      e.stopPropagation();
+      if (e.key === "Escape") { draft = null; draw(); }
+      if (e.key !== "Enter") return;
+      const f = { screen: "billing", cap: e.target.value.trim() || "Open billing and show the plans", st: 0 };
+      cur.frames.splice(draft, 0, f); pick = draft; draft = null; draw();
+      later(1000, () => { f.st = 1; draw(); });
+      later(2500, () => { f.st = 2; draw(); });
+    });
+    draw();
+  }
+
+  // ================================================================ C: Workshop
+  function mountC(root) {
+    const STEPS = ["reading the component", "editing", "hot reload", "capturing 1 of 2", "capturing 2 of 2"];
+    const benches = [
+      { n: 1, thread: { num: 12, title: "Dashboard: tighten the stat cards", screen: "dashboard" }, state: "working", step: 1 },
+      { n: 2, thread: { num: 9, title: "Settings: a dark mode toggle", screen: "settings" }, state: "review" },
+      { n: 3, thread: null, state: "free" },
+    ];
+    const deck = [benches[1].thread], queue = [], log = ["#7 landed on main · 4be1c0f"];
+    let next = 14, side = "after", again = false;
+    const screenFor = (t) => (/log ?in|sign|password/i.test(t) ? "signin" : /setting|dark|theme/i.test(t) ? "settings" : /home|hero|landing/i.test(t) ? "home" : "dashboard");
+    const NOTE = { dashboard: "Three cards became one compact row with the change since last week.", settings: "Added the toggle under Appearance. It follows the system until you switch it.", signin: "The rules show under the password and tick as you type.", home: "Tightened the hero copy and left-aligned it." };
+
+    function run(b) {
+      const t = b.thread;
+      later(1300, function tick() {
+        if (b.thread !== t || b.state !== "working") return;
+        b.step += 1;
+        if (b.step < STEPS.length) { draw(); later(1300, tick); } else { b.state = "review"; deck.push(t); draw(); }
+      });
+    }
+    function work(b) { b.state = "working"; b.step = 0; draw(); run(b); }
+    function assign(thread) { const b = benches.find((x) => x.state === "free"); if (!b) return queue.push(thread); b.thread = thread; work(b); }
+    function free(b) { b.thread = null; b.state = "free"; const waiting = queue.shift(); if (waiting) { b.thread = waiting; work(b); } }
+    function decide(what, note) {
+      const t = deck[0]; if (!t) return;
+      const b = benches.find((x) => x.thread === t);
+      deck.shift(); side = "after"; again = false;
+      if (what === "again") { t.title = `${t.title.split(" · ")[0]} · ${note}`; work(b); return; }
+      log.unshift(what === "keep" ? `#${t.num} landed on main · ${(t.num * 7919).toString(16).slice(0, 7)}` : `#${t.num} discarded`); log.length = Math.min(log.length, 3);
+      free(b); draw();
+    }
+    const chain = (b) => `<div class="C-chain">${["code", "deps", "server", "stack"].map((n, i) => `<span><i class="dot ${b.state === "working" && i === 0 ? "agent" : "ok"}"></i>${n}</span>`).join("")}</div>`;
+
+    function draw() {
+      // What is being typed survives the redraw a station's progress causes.
+      const at = document.activeElement, typed = at && root.contains(at) && at.id ? { id: at.id, value: at.value, pos: at.selectionStart } : null;
+      const t = deck[0];
+      root.innerHTML = `<div class="C"><div class="C-main"><div class="C-benches">${benches.map((b) => `<div class="C-bench ${b.state}">${frame(b.thread?.screen ?? "dashboard", { after: b.state === "review" })}
+          <div class="C-who"><span class="C-n">${b.n}</span><b>${b.thread ? `#${b.thread.num} ${esc(b.thread.title)}` : "Free"}</b></div>
+          <div class="C-line"><i class="dot ${b.state === "working" ? "agent" : b.state === "review" ? "wait" : "ok"}"></i>${b.state === "working" ? STEPS[b.step] : b.state === "review" ? "Waits for you" : "main · warm · ready"}</div>${chain(b)}</div>`).join("")}</div>
+        <div class="C-ask"><input class="field" id="c-ask" placeholder="What next? Say the screen and the change" /></div>
+        <div class="C-queue">${queue.length ? `In line for a station: ${queue.map((q) => `#${q.num} ${esc(q.title)}`).join(" · ")}` : "A request goes to the first free station. With none free, it waits in line."}</div>
+        <div class="status">${status("ok", `<b>${benches.filter((b) => b.state === "working").length} working</b> · ${deck.length} waiting for you · ${benches.filter((b) => b.state === "free").length} free`, "stack up · pg :5432 · redis")}</div></div>
+        <div class="C-deck"><h4>Needs you <span>${deck.length || ""}</span></h4>${t ? `<div class="C-card"><b>#${t.num} ${esc(t.title)}</b>
+            <div class="C-seg"><button data-side="before" class="${side === "before" ? "on" : ""}">Before</button><button data-side="after" class="${side === "after" ? "on" : ""}">After</button></div>
+            ${frame(t.screen, { after: side === "after" })}<p>${NOTE[t.screen]}</p>
+            ${again ? `<input class="field" id="c-note" placeholder="What should change?" />` : `<div class="row"><button class="btn primary" data-do="keep">Keep<span class="key">K</span></button><button class="btn" data-do="again">Again<span class="key">A</span></button><button class="btn quiet" data-do="discard">Discard<span class="key">X</span></button></div>`}</div>
+            ${deck.length > 1 ? `<div class="C-next">Then: ${deck.slice(1).map((d) => `#${d.num}`).join(", ")}</div>` : ""}` : `<p class="C-empty">Nothing waits for you.</p>`}
+          <div class="C-log">${log.map((l) => `<span>${l}</span>`).join("")}</div></div></div>`;
+      const back = typed && $(`#${typed.id}`, root);
+      if (back) { back.value = typed.value; back.focus(); back.setSelectionRange(typed.pos, typed.pos); } else if (again) $("#c-note", root)?.focus();
+    }
+    root.addEventListener("click", (e) => {
+      const s = e.target.closest("[data-side]"); if (s) { side = s.dataset.side; return draw(); }
+      const d = e.target.closest("[data-do]"); if (!d) return;
+      if (d.dataset.do === "again") { again = true; return draw(); }
+      decide(d.dataset.do);
+    });
+    root.addEventListener("keydown", (e) => {
+      if (e.target.id === "c-ask" && e.key === "Enter" && e.target.value.trim()) { const title = e.target.value.trim(); e.target.value = ""; assign({ num: next++, title, screen: screenFor(title) }); draw(); $("#c-ask", root).focus(); }
+      if (e.target.id === "c-note") { if (e.key === "Enter" && e.target.value.trim()) decide("again", e.target.value.trim()); if (e.key === "Escape") { again = false; draw(); } }
+      if (e.target.matches?.("input")) e.stopPropagation();
+    });
+    keys = (e) => { const k = e.key.toLowerCase(); if (k === "k") decide("keep"); else if (k === "x") decide("discard"); else if (k === "a" && deck[0]) { again = true; draw(); e.preventDefault(); } else if (k === "b") { side = side === "after" ? "before" : "after"; draw(); } };
+    draw();
+    run(benches[0]);
+  }
+
+  // ---------------------------------------------------------------- the switcher
+  const VARIANTS = {
+    A: { name: "Canvas", mount: mountA, bet: "Point at the thing. The live screen is the whole interface, and a change happens where you clicked.", tryIt: "Click a stat card, type what to change, Enter. Hold to compare, then Keep." },
+    B: { name: "Storyboard", mount: mountB, bet: "Tell the story. You add a frame to a journey, and the look is approved before any backend is built.", tryIt: "Press + after the last frame, Enter, then Keep this look and watch it get built." },
+    C: { name: "Workshop", mount: mountC, bet: "Run the shop. The stations are the home, and finished work comes to you as a deck.", tryIt: "Type a request, Enter. Then K keeps, A sends it back with a note, X discards, B flips before and after." },
+  };
+  const order = Object.keys(VARIANTS);
+  let keys = null, resized = null;
+  let current = (new URLSearchParams(location.search).get("variant") ?? "A").toUpperCase();
+  if (!VARIANTS[current]) current = "A";
+
+  function show(key) {
+    timers.forEach(clearTimeout); timers = []; keys = null; resized = null;
+    current = key;
+    const old = $("#stage"), fresh = old.cloneNode(false); // drops the last variant's listeners with its markup
+    old.replaceWith(fresh);
+    fit(fresh);
+    VARIANTS[key].mount(fresh);
+    $("#label").textContent = `${key} · ${VARIANTS[key].name}`;
+    $("#say").innerHTML = `${VARIANTS[key].bet} <span>${VARIANTS[key].tryIt}</span>`;
+    try { history.replaceState(null, "", `?variant=${key}`); } catch { /* an embedded page has no URL to keep */ }
+  }
+  const step = (d) => show(order[(order.indexOf(current) + d + order.length) % order.length]);
+  // Opened as a page of its own it fills the window; embedded it keeps the height its frame was given.
+  const full = /concepts\.html$/.test(location.pathname);
+  function fit(el = $("#stage")) { if (full) el.style.height = `${Math.max(480, window.innerHeight - $(".switch").offsetHeight)}px`; }
+  if (full) { $("#proto").classList.add("full"); document.body.style.margin = "0"; }
+  $("#prev").onclick = () => step(-1);
+  $("#next").onclick = () => step(1);
+  window.addEventListener("keydown", (e) => {
+    if (typing() || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === "ArrowLeft") step(-1); else if (e.key === "ArrowRight") step(1); else keys?.(e);
+  });
+  window.addEventListener("resize", () => { fit(); resized?.(); });
+  show(current);
+})();
+</script>
+</body>
+</html>

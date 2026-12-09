@@ -1,0 +1,46 @@
+/* Board annotations (Annotate.tsx): the ink palette, marks on the board, the live stroke and the annotate toolbar. */
+
+.ink--red { color: #f04438; }
+.ink--orange { color: #f79009; }
+.ink--yellow { color: #eab308; }
+.ink--green { color: #17b26a; }
+.ink--blue { color: #2e90fa; }
+.ink--pink { color: #ee46bc; }
+.ink--ink { color: var(--text); }
+
+/* A mark lets every click through: only its stroke takes the pointer, with Select on (the hit group). */
+.react-flow__node.board-node--annotation { pointer-events: none !important; }
+.board-annotation { position: relative; pointer-events: none; }
+.board-annotation__svg { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.board-annotation__hit { stroke: transparent; pointer-events: stroke; cursor: move; }
+.board-annotation__hit * { fill: none !important; stroke: transparent; }
+.board-annotation.is-selected { outline: calc(1.5px / var(--board-zoom, 1)) dashed var(--accent); outline-offset: calc(3px / var(--board-zoom, 1)); }
+
+/* The stroke being drawn and the ones on their way to the daemon, in board px under the viewport's transform. */
+.annotate-live { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 4; }
+
+/* Drawing tools: crosshair over the whole board, and touches draw rather than pan. */
+.board-canvas--annotate-draw .react-flow__pane,
+.board-canvas--annotate-draw .react-flow__node,
+.board-canvas--annotate-draw .react-flow__node * { cursor: crosshair !important; }
+.board-canvas--annotate-draw .react-flow { touch-action: none; }
+
+.board-draw-bar {
+  position: absolute; z-index: var(--z-tools); left: 50%; top: var(--space-4); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 2px; padding: 4px; white-space: nowrap;
+  border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-md);
+}
+.board-draw-bar__sep { width: 1px; height: 20px; margin: 0 4px; background: var(--border); }
+.board-draw-bar__tool, .board-draw-bar__size {
+  display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0;
+  border: 0; border-radius: 7px; background: transparent; color: var(--text-muted); cursor: pointer;
+}
+.board-draw-bar__tool:hover, .board-draw-bar__size:hover { background: var(--surface-3); color: var(--text); }
+.board-draw-bar__tool.is-on, .board-draw-bar__size.is-on { background: var(--surface-3); color: var(--text); box-shadow: inset 0 0 0 1px var(--border-strong, var(--border)); }
+.board-draw-bar__size span { display: block; width: 16px; border-radius: 4px; background: currentColor; }
+.board-draw-bar__swatch {
+  width: 18px; height: 18px; margin: 0 2px; padding: 0; border-radius: 50%; cursor: pointer;
+  border: 1px solid rgb(0 0 0 / 0.2); background: currentColor;
+}
+.board-draw-bar__swatch.is-on { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.board-draw-bar :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }

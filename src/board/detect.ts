@@ -1,0 +1,447 @@
+// Inspect a repo and propose a vibeboard.config.json: Expo / React Native apps, web
+// frameworks, existing .maestro dirs and Playwright configs, the package manager,
+// env files and dev servers. Every guess is explained in `notes`.
+import { readdir, readFile } from "node:fs/promises";
+import { basename, dirname, join, posix } from "node:path";
+import { parse as parseYaml } from "yaml";
+import type { AppConfig, ServiceConfig, VibeBoardConfig } from "../shared/config.ts";
+import { slugify } from "../core/util.ts";
+import { matchesExactly } from "./globs.ts";
+import { runGit } from "./git.ts";
+
+const SKIP_DIRS = new Set([
+  "node_modules", ".git", "Pods", "build", "dist", ".next", ".expo", ".turbo", "coverage", "DerivedData", ".output",
+  ".vercel", ".svelte-kit", ".cache", "vendor", ".yarn", ".pnpm-store", "out", "tmp", ".idea", ".vscode", "target", ".gradle",
+]);
+const MAX_DEPTH = 5;
+const MAX_ENTRIES = 30_000;
+
+const WEB_PORTS: [number, number] = [4330, 4399];
+const METRO_PORTS: [number, number] = [8090, 8199];
+
+interface PackageJson {
+  name?: string;
+  workspaces?: string[] | { packages?: string[] };
+  dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
+  packageManager?: string;
+}
+
+interface Scan {
+  packages: Map<string, PackageJson>;
+  appJsons: Map<string, Record<string, unknown>>;
+  appConfigs: Map<string, string>;
+  maestroDirs: string[];
+  playwrightConfigs: string[];
+  envFiles: string[];
+  rootFiles: Set<string>;
+  rootDirs: Set<string>;
+  /** Dirs with an index.html, and dirs with a vite.config.*: where a Vite app's root is. */
+  htmlDirs: Set<string>;
+  viteConfigDirs: Set<string>;
+}
+
+type PackageManager = "pnpm" | "yarn" | "npm" | "bun";
+
+const rel = (dir: string, file: string): string => (dir ? `${dir}/${file}` : file);
+
+async function readJson<T>(path: string): Promise<T | null> {
+  try {
+    return JSON.parse(await readFile(path, "utf8")) as T;
+  } catch {
+    return null;
+  }
+}
+
+async function scanRepo(root: string): Promise<Scan> {
+  const scan: Scan = { packages: new Map(), appJsons: new Map(), appConfigs: new Map(), maestroDirs: [], playwrightConfigs: [], envFiles: [], rootFiles: new Set(), rootDirs: new Set(), htmlDirs: new Set(), viteConfigDirs: new Set() };
+  let visited = 0;
+  const walk = async (dir: string, depth: number): Promise<void> => {
+    if (visited > MAX_ENTRIES) return;
+    const entries = await readdir(join(root, dir), { withFileTypes: true }).catch(() => []);
+    visited += entries.length;
+    for (const entry of entries) {
+      const path = rel(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (depth === 0) scan.rootDirs.add(entry.name);
+        if (entry.name === ".maestro") scan.maestroDirs.push(path);
+        else if (!SKIP_DIRS.has(entry.name) && !entry.name.startsWith(".") && depth < MAX_DEPTH) await walk(path, depth + 1);
+        continue;
+      }
+      if (!entry.isFile()) continue;
+      if (depth === 0) scan.rootFiles.add(entry.name);
+      if (entry.name === "package.json") {
+        const pkg = await readJson<PackageJson>(join(root, path));
+        if (pkg) scan.packages.set(dir, pkg);
+      } else if (entry.name === "app.json") {
+        const json = await readJson<Record<string, unknown>>(join(root, path));
+        if (json) scan.appJsons.set(dir, json);
+      } else if (/^app\.config\.(js|ts|mjs|cjs)$/.test(entry.name)) scan.appConfigs.set(dir, path);
+      else if (/^playwright\.config\.(ts|js|mjs|cjs|mts)$/.test(entry.name)) scan.playwrightConfigs.push(path);
+      else if (entry.name === "index.html") scan.htmlDirs.add(dir);
+      else if (/^vite\.config\.(ts|js|mjs|cjs|mts|cts)$/.test(entry.name)) scan.viteConfigDirs.add(dir);
+      else if (/^\.env(\..+)?$/.test(entry.name) && depth <= 3) scan.envFiles.push(path);
+    }
+  };
+  await walk("", 0);
+  scan.maestroDirs.sort((a, b) => a.split("/").length - b.split("/").length || a.localeCompare(b));
+  return scan;
+}
+
+async function workspaceGlobs(root: string, scan: Scan): Promise<string[]> {
+  const globs: string[] = [];
+  const ws = scan.packages.get("")?.workspaces;
+  if (Array.isArray(ws)) globs.push(...ws);
+  else if (ws && Array.isArray(ws.packages)) globs.push(...ws.packages);
+  if (scan.rootFiles.has("pnpm-workspace.yaml")) {
+    try {
+      const doc = parseYaml(await readFile(join(root, "pnpm-workspace.yaml"), "utf8")) as { packages?: string[] } | null;
+      if (doc && Array.isArray(doc.packages)) globs.push(...doc.packages);
+    } catch {
+      // A broken workspace file only loses the workspace hints.
+    }
+  }
+  return globs.map((g) => g.replace(/^\.\//, "").replace(/\/+$/, ""));
+}
+
+function packageManager(scan: Scan): PackageManager | null {
+  if (scan.rootFiles.has("pnpm-lock.yaml")) return "pnpm";
+  if (scan.rootFiles.has("bun.lockb") || scan.rootFiles.has("bun.lock")) return "bun";
+  if (scan.rootFiles.has("yarn.lock")) return "yarn";
+  if (scan.rootFiles.has("package-lock.json")) return "npm";
+  const declared = scan.packages.get("")?.packageManager?.split("@")[0];
+  return declared === "pnpm" || declared === "yarn" || declared === "npm" || declared === "bun" ? declared : null;
+}
+
+const LOCKFILES = ["pnpm-lock.yaml", "bun.lockb", "bun.lock", "yarn.lock", "package-lock.json"];
+
+function installCommand(pm: PackageManager, scan: Scan): string {
+  if (pm === "pnpm") return "pnpm install --frozen-lockfile";
+  if (pm === "bun") return "bun install --frozen-lockfile";
+  if (pm === "npm") return "npm ci";
+  return scan.rootFiles.has(".yarnrc.yml") ? "yarn install --immutable" : "yarn install --frozen-lockfile";
+}
+
+function execPrefix(pm: PackageManager | null): string {
+  if (pm === "pnpm") return "pnpm exec";
+  if (pm === "yarn") return "yarn";
+  if (pm === "bun") return "bunx";
+  return "npx";
+}
+
+const isBelow = (child: string, parent: string): boolean => (parent ? child.startsWith(`${parent}/`) : child !== "");
+
+/**
+ * The root a Vite app in package dir `dir` is served from, relative to `dir`: "" when `dir` has its own index.html or
+ * vite.config, else the one folder below it (no package.json in between) with both, as in a repo whose package.json
+ * is at the root and whose app is in web/ (\`vite\` run from the root answers 404 for every page).
+ */
+function viteRootBelow(dir: string, scan: Scan): string {
+  if (scan.htmlDirs.has(dir) || scan.viteConfigDirs.has(dir)) return "";
+  const packageDirs = [...scan.packages.keys()];
+  const roots = [...scan.viteConfigDirs].filter((d) => scan.htmlDirs.has(d) && isBelow(d, dir) && !packageDirs.some((p) => p !== dir && (p === d || (isBelow(d, p) && isBelow(p, dir)))));
+  if (roots.length !== 1) return "";
+  return dir ? roots[0].slice(dir.length + 1) : roots[0];
+}
+
+/** The root package uses Prisma with its schema where `prisma generate` at the root finds it. */
+function usesPrisma(scan: Scan): boolean {
+  const pkg = scan.packages.get("");
+  const deps = depsOf(pkg);
+  if (!deps.prisma && !deps["@prisma/client"]) return false;
+  return scan.rootDirs.has("prisma") || scan.rootFiles.has("schema.prisma") || Boolean((pkg as { prisma?: { schema?: string } } | undefined)?.prisma?.schema);
+}
+
+const depsOf = (pkg: PackageJson | undefined): Record<string, string> => ({ ...(pkg?.dependencies ?? {}), ...(pkg?.devDependencies ?? {}) });
+
+interface WebFramework {
+  name: string;
+  start: string;
+  env?: Record<string, string>;
+}
+
+function webFramework(deps: Record<string, string>, exec: string): WebFramework | null {
+  if (deps.next) return { name: "Next.js", start: `${exec} next dev --port \${port}` };
+  if (deps.astro) return { name: "Astro", start: `${exec} astro dev --port \${port}` };
+  if (deps.nuxt) return { name: "Nuxt", start: `${exec} nuxt dev --port \${port}` };
+  if (deps["@remix-run/dev"] && deps.vite) return { name: "Remix", start: `${exec} remix vite:dev --port \${port} --strictPort` };
+  if (deps["@remix-run/dev"]) return { name: "Remix", start: `${exec} remix dev`, env: { PORT: "${port}" } };
+  if (deps["@sveltejs/kit"]) return { name: "SvelteKit", start: `${exec} vite dev --port \${port} --strictPort` };
+  if (deps.vite) return { name: "Vite", start: `${exec} vite --port \${port} --strictPort` };
+  if (deps["react-scripts"]) return { name: "Create React App", start: `${exec} react-scripts start`, env: { PORT: "${port}", BROWSER: "none" } };
+  return null;
+}
+
+function expoInfo(scan: Scan, dir: string): { scheme: string | null; appId: string | null } {
+  const json = scan.appJsons.get(dir);
+  const expo = (json && typeof json.expo === "object" && json.expo ? json.expo : json) as Record<string, unknown> | undefined;
+  if (expo) {
+    const scheme = Array.isArray(expo.scheme) ? (expo.scheme[0] as string) : typeof expo.scheme === "string" ? expo.scheme : null;
+    const ios = expo.ios as { bundleIdentifier?: string } | undefined;
+    const android = expo.android as { package?: string } | undefined;
+    return { scheme, appId: ios?.bundleIdentifier ?? android?.package ?? null };
+  }
+  return { scheme: null, appId: null };
+}
+
+async function expoInfoFromCode(root: string, path: string): Promise<{ scheme: string | null; appId: string | null }> {
+  const text = await readFile(join(root, path), "utf8").catch(() => "");
+  const scheme = /scheme\s*:\s*["'`]([^"'`$]+)["'`]/.exec(text)?.[1] ?? null;
+  const appId = /bundleIdentifier\s*:\s*["'`]([^"'`$]+)["'`]/.exec(text)?.[1] ?? null;
+  return { scheme, appId };
+}
+
+async function gitignored(root: string, paths: string[]): Promise<Set<string>> {
+  if (paths.length === 0) return new Set();
+  const r = await runGit(root, ["check-ignore", "-z", "--stdin"], { input: paths.join("\0") + "\0" }).catch(() => null);
+  if (!r || (r.code !== 0 && r.code !== 1)) return new Set();
+  return new Set(r.stdout.split("\0").filter(Boolean));
+}
+
+/** Directories of workspace packages the app depends on, transitively. */
+function workspaceDeps(dir: string, scan: Scan, byName: Map<string, string>): string[] {
+  const seen = new Set<string>([dir]);
+  const queue = [dir];
+  const found: string[] = [];
+  while (queue.length > 0 && found.length < 40) {
+    const current = queue.shift() as string;
+    for (const name of Object.keys(depsOf(scan.packages.get(current)))) {
+      const depDir = byName.get(name);
+      if (depDir === undefined || seen.has(depDir)) continue;
+      seen.add(depDir);
+      found.push(depDir);
+      queue.push(depDir);
+    }
+  }
+  return found;
+}
+
+const ROOT_SOURCE_DIRS = ["src", "app", "components", "lib", "assets", "public", "pages", "hooks", "constants", "styles", "screens", "navigation", "store", "utils"];
+const ROOT_CONFIG_PATTERNS = [/^tsconfig.*\.json$/, /^tailwind\.config\./, /^postcss\.config\./, /^app\.json$/, /^app\.config\./, /^babel\.config\./, /^metro\.config\./, /^vite\.config\./, /^next\.config\./, /^astro\.config\./, /^index\.(js|ts|tsx)$/];
+
+function appInputs(dir: string, scan: Scan, byName: Map<string, string>, lockfile: string | null): string[] {
+  const inputs: string[] = [];
+  if (dir === "") {
+    for (const d of ROOT_SOURCE_DIRS) if (scan.rootDirs.has(d)) inputs.push(`${d}/**`);
+    for (const f of [...scan.rootFiles].sort()) if (ROOT_CONFIG_PATTERNS.some((p) => p.test(f))) inputs.push(f);
+  } else inputs.push(`${dir}/**`);
+  for (const dep of workspaceDeps(dir, scan, byName)) if (dep !== "") inputs.push(`${dep}/**`);
+  if (scan.rootFiles.has("package.json")) inputs.push("package.json");
+  if (lockfile) inputs.push(lockfile);
+  if (scan.rootFiles.has("pnpm-workspace.yaml")) inputs.push("pnpm-workspace.yaml");
+  if (dir !== "") {
+    if ([...scan.rootFiles].some((f) => /^tsconfig/.test(f))) inputs.push("tsconfig*");
+    if ([...scan.rootFiles].some((f) => /^tailwind\.config\./.test(f))) inputs.push("tailwind.config.*");
+    if ([...scan.rootFiles].some((f) => /^postcss\.config\./.test(f))) inputs.push("postcss.config.*");
+  }
+  return [...new Set(inputs)];
+}
+
+function uniqueId(base: string, taken: Set<string>): string {
+  let id = slugify(base);
+  for (let n = 2; taken.has(id); n++) id = `${slugify(base)}-${n}`;
+  taken.add(id);
+  return id;
+}
+
+/** The candidate app dir that contains `path` most specifically. */
+function ownerDir(path: string, dirs: string[]): string | null {
+  let best: string | null = null;
+  for (const d of dirs) if ((d === "" || path === d || path.startsWith(`${d}/`)) && (best === null || d.length > best.length)) best = d;
+  return best;
+}
+
+async function playwrightTestDir(root: string, configPath: string): Promise<string | null> {
+  const text = await readFile(join(root, configPath), "utf8").catch(() => "");
+  const m = /testDir\s*:\s*["'`]([^"'`]+)["'`]/.exec(text);
+  if (!m) return null;
+  return posix.normalize(posix.join(posix.dirname(configPath), m[1])).replace(/^\.\/?/, "").replace(/\/$/, "") || ".";
+}
+
+export async function detectConfig(root: string, opts: { baseBranch: string }): Promise<{ config: VibeBoardConfig; notes: string[] }> {
+  const notes: string[] = [];
+  const scan = await scanRepo(root);
+  const pm = packageManager(scan);
+  const exec = execPrefix(pm);
+  const lockfile = LOCKFILES.find((f) => scan.rootFiles.has(f)) ?? null;
+  const wsGlobs = await workspaceGlobs(root, scan);
+  const include = wsGlobs.filter((g) => !g.startsWith("!"));
+  const exclude = wsGlobs.filter((g) => g.startsWith("!")).map((g) => g.slice(1));
+  const workspaceDirs = [...scan.packages.keys()].filter((d) => d !== "" && include.some((g) => matchesExactly(d, g)) && !exclude.some((g) => matchesExactly(d, g)));
+  if (wsGlobs.length > 0) notes.push(`Monorepo: ${workspaceDirs.length} workspace package(s) from ${scan.rootFiles.has("pnpm-workspace.yaml") ? "pnpm-workspace.yaml" : "package.json workspaces"}.`);
+  // Without workspaces every package.json (and Expo app.json) is a candidate app.
+  const candidates = wsGlobs.length > 0 ? ["", ...workspaceDirs] : [...new Set(["", ...scan.packages.keys(), ...scan.appJsons.keys(), ...scan.appConfigs.keys()])];
+  const byName = new Map<string, string>();
+  for (const d of workspaceDirs) {
+    const name = scan.packages.get(d)?.name;
+    if (name) byName.set(name, d);
+  }
+  if (pm) notes.push(`Package manager: ${pm}${lockfile ? ` (${lockfile})` : " (packageManager field)"}.`);
+
+  const envIgnored = await gitignored(root, scan.envFiles);
+  const ignoredEnv = scan.envFiles.filter((f) => envIgnored.has(f));
+  const envFor = (dir: string) => ignoredEnv.filter((f) => dirname(f) === (dir || ".") || dirname(f) === ".");
+
+  const apps: Record<string, AppConfig> = {};
+  const services: Record<string, ServiceConfig> = {};
+  const ids = new Set<string>();
+  const appDirs = new Map<string, string>(); // app id -> dir
+  const mobileDirs = candidates.filter((d) => {
+    const deps = depsOf(scan.packages.get(d));
+    if (deps.expo || deps["react-native"]) return true;
+    // A monorepo root often carries a stub app.json ({"expo": {}}) for the Expo CLI: not an app
+    // unless it depends on Expo / React Native itself.
+    if (d === "" && wsGlobs.length > 0) return false;
+    const expoBlock = scan.appJsons.get(d)?.expo;
+    const hasExpoBlock = Boolean(expoBlock && typeof expoBlock === "object" && Object.keys(expoBlock).length > 0);
+    return hasExpoBlock || scan.appConfigs.has(d);
+  });
+
+  for (const dir of mobileDirs) {
+    const deps = depsOf(scan.packages.get(dir));
+    const isExpo = Boolean(deps.expo || scan.appJsons.get(dir)?.expo || scan.appConfigs.has(dir));
+    const where = dir || "the repo root";
+    let info = expoInfo(scan, dir);
+    if (!info.scheme && scan.appConfigs.has(dir)) {
+      info = await expoInfoFromCode(root, scan.appConfigs.get(dir) as string);
+      if (info.scheme) notes.push(`${where}: scheme "${info.scheme}" read from ${scan.appConfigs.get(dir)} by pattern; check it.`);
+    }
+    const appKind: AppConfig["appKind"] = !isExpo ? "bare" : deps["expo-dev-client"] ? "expo-dev-client" : "expo-go";
+    const id = uniqueId(mobileDirs.length === 1 ? "mobile" : basename(dir) || "mobile", ids);
+    appDirs.set(id, dir);
+    const app: AppConfig = {
+      title: mobileDirs.length === 1 ? "Mobile app" : `${basename(dir) || "Mobile"} app`,
+      platform: "ios",
+      runner: "maestro",
+      flowsDir: rel(dir, ".maestro"),
+      exclude: ["subflows/**", "setup/**", "vibeboard/**", "config.yaml"],
+      inputs: appInputs(dir, scan, byName, lockfile),
+      appKind,
+    };
+    if (info.scheme) app.scheme = info.scheme;
+    else if (appKind === "expo-dev-client") notes.push(`${id}: no "scheme" found in app.json; set apps.${id}.scheme so the dev client can be opened by deep link.`);
+    if (info.appId) app.appId = info.appId;
+    if (isExpo) {
+      app.bundler = {
+        kind: "metro",
+        cwd: dir || undefined,
+        start: appKind === "expo-dev-client" ? "npx expo start --port ${port} --dev-client" : "npx expo start --port ${port}",
+        port: { range: METRO_PORTS },
+        ready: { url: "http://localhost:${port}/status", contains: "packager-status:running" },
+        env: { BROWSER: "none", CI: "1" },
+        clearOnEnvChange: true,
+      };
+      notes.push(`${id}: Expo app in ${where} (${appKind}${info.scheme ? `, scheme ${info.scheme}` : ""}); Metro per checkout on ports ${METRO_PORTS[0]}-${METRO_PORTS[1]}.`);
+    } else {
+      notes.push(`${id}: bare React Native app in ${where}; bare builds load one Metro on 8081, so its runs are serialized. Configure "build" and "bundler" by hand.`);
+    }
+    notes.push(`${id}: platform ios (Android is not supported yet: vibeboard drives iOS simulators and browsers).`);
+    const env = envFor(dir);
+    if (env.length > 0) app.envFiles = env;
+    apps[id] = app;
+  }
+
+  const webDirs: { dir: string; fw: WebFramework }[] = [];
+  for (const dir of candidates) {
+    if (mobileDirs.includes(dir)) continue;
+    const fw = webFramework(depsOf(scan.packages.get(dir)), exec);
+    if (!fw) continue;
+    const viteRoot = fw.name === "Vite" ? viteRootBelow(dir, scan) : "";
+    webDirs.push({ dir, fw: viteRoot ? { ...fw, start: `${exec} vite ${viteRoot} --port \${port} --strictPort` } : fw });
+    if (viteRoot) notes.push(`${basename(dir) || "web"}: the Vite app's index.html is in ${rel(dir, viteRoot)}, so the dev server is started with that root.`);
+  }
+  const webAppByDir = new Map<string, string>();
+  for (const { dir, fw } of webDirs) {
+    const id = uniqueId(basename(dir) || "web", ids);
+    const serviceName = id;
+    appDirs.set(id, dir);
+    webAppByDir.set(dir, id);
+    services[serviceName] = {
+      ...(dir ? { cwd: dir } : {}),
+      start: fw.start,
+      port: { range: WEB_PORTS },
+      ready: { url: "http://localhost:${port}/" },
+      ...(fw.env ? { env: fw.env } : {}),
+      scope: "worktree",
+    };
+    const app: AppConfig = {
+      title: titleCase(basename(dir) || "Web"),
+      platform: "web",
+      runner: "playwright",
+      flowsDir: rel(dir, "e2e"),
+      inputs: appInputs(dir, scan, byName, lockfile),
+      appKind: "web",
+      playwright: { service: serviceName },
+    };
+    const env = envFor(dir);
+    if (env.length > 0) {
+      app.envFiles = env;
+      services[serviceName].envFile = env.find((f) => dirname(f) === (dir || ".")) ?? env[0];
+    }
+    apps[id] = app;
+    notes.push(`${id}: ${fw.name} app in ${dir || "the repo root"}; dev server "${serviceName}" on ports ${WEB_PORTS[0]}-${WEB_PORTS[1]} (\`${fw.start}\`).`);
+  }
+
+  const appDirList = [...appDirs.values()];
+  const claimedMaestro = new Set<string>();
+  for (const mdir of scan.maestroDirs) {
+    const owner = ownerDir(dirname(mdir) === "." ? "" : dirname(mdir), appDirList);
+    const appId = owner === null ? undefined : [...appDirs.entries()].find(([id, d]) => d === owner && apps[id].runner === "maestro")?.[0];
+    if (appId && !claimedMaestro.has(appId)) {
+      claimedMaestro.add(appId);
+      apps[appId].flowsDir = mdir;
+      notes.push(`${appId}: Maestro flows found in ${mdir}.`);
+    } else if (appId) {
+      notes.push(`${appId}: another Maestro dir at ${mdir} was not used; add it as a separate app if it holds flows.`);
+    } else {
+      const parent = dirname(mdir) === "." ? "" : dirname(mdir);
+      const id = uniqueId(basename(parent) || "mobile", ids);
+      apps[id] = { title: titleCase(id), platform: "ios", runner: "maestro", flowsDir: mdir, exclude: ["subflows/**", "setup/**", "vibeboard/**", "config.yaml"], inputs: appInputs(parent, scan, byName, lockfile) };
+      notes.push(`${id}: Maestro flows in ${mdir} with no app detected next to them; set appId, build and bundler by hand.`);
+    }
+  }
+  for (const id of appDirs.keys()) {
+    if (apps[id].runner === "maestro" && !claimedMaestro.has(id)) notes.push(`${id}: no .maestro dir yet; flows go in ${apps[id].flowsDir} (Explore with T3 writes them).`);
+  }
+
+  for (const cfg of scan.playwrightConfigs) {
+    const dir = dirname(cfg) === "." ? "" : dirname(cfg);
+    const webIds = [...webAppByDir.values()];
+    const appId = webAppByDir.get(dir) ?? (webIds.length === 1 ? webIds[0] : undefined);
+    const testDir = await playwrightTestDir(root, cfg);
+    if (appId) {
+      apps[appId].playwright = { ...apps[appId].playwright, config: cfg };
+      if (testDir) apps[appId].flowsDir = testDir;
+      notes.push(`${appId}: Playwright config ${cfg}${testDir ? ` (testDir ${testDir})` : ""}.`);
+    } else {
+      const id = uniqueId(basename(dir) || "web", ids);
+      apps[id] = { title: titleCase(id), platform: "web", runner: "playwright", flowsDir: testDir ?? rel(dir, "e2e"), inputs: appInputs(dir, scan, byName, lockfile), playwright: { config: cfg } };
+      notes.push(`${id}: Playwright config ${cfg} with no web framework detected; add a service for its dev server.`);
+    }
+  }
+  for (const [dir, id] of webAppByDir) {
+    if (!apps[id].playwright?.config) notes.push(`${id}: no Playwright config found in ${dir || "the repo root"}; flows go in ${apps[id].flowsDir}.`);
+  }
+
+  const config: VibeBoardConfig = { version: 1, name: scan.packages.get("")?.name?.replace(/^@[^/]+\//, "") || basename(root), baseBranch: opts.baseBranch, apps };
+  if (Object.keys(services).length > 0) config.services = services;
+  const worktree: NonNullable<VibeBoardConfig["worktree"]> = {};
+  if (pm) worktree.install = installCommand(pm, scan);
+  if (worktree.install && usesPrisma(scan)) {
+    // An install that skips dependency scripts (.npmrc ignore-scripts, pnpm 10's default) never generates the client.
+    worktree.install += ` && ${exec} prisma generate`;
+    notes.push("Prisma: the install also runs `prisma generate` (an install that skips dependency scripts leaves the client ungenerated).");
+  }
+  if (ignoredEnv.length > 0) {
+    worktree.copyFiles = ignoredEnv;
+    notes.push(`Env files copied into task worktrees and hashed into app inputs (gitignored): ${ignoredEnv.join(", ")}.`);
+  }
+  if (Object.keys(worktree).length > 0) config.worktree = worktree;
+  if (Object.keys(apps).length === 0) notes.push("No app detected (no Expo/React Native app, web framework, .maestro dir or Playwright config). Add one under \"apps\".");
+  return { config, notes };
+}
+
+function titleCase(text: string): string {
+  const words = text.replace(/[-_]+/g, " ").trim();
+  return words ? words[0].toUpperCase() + words.slice(1) : text;
+}

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<title>mark-c</title>
+<!-- C - Pin bubble: the comment pin is the frame; the screen sits inside it. No tile. -->
+<path d="M33 5A26 26 0 0 1 59 31A26 26 0 0 1 33 57L13 57A6 6 0 0 1 7 51L7 31A26 26 0 0 1 33 5Z" fill="#c6f432" stroke="#16161a" stroke-width="4" stroke-linejoin="round"/>
+<rect x="23" y="17" width="20" height="30" rx="4.5" fill="#16161a"/>
+<rect x="29" y="20.5" width="8" height="2.5" rx="1.25" fill="#c6f432"/>
+</svg>

@@ -1,0 +1,82 @@
+{
+  "name": "vibeboard",
+  "version": "0.1.0",
+  "description": "A whiteboard of your app's screens, captured by e2e flows, tied to git, iterated on by T3 Code agents.",
+  "author": "Salman2301",
+  "homepage": "https://github.com/Salman2301/vibeboard#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Salman2301/vibeboard.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Salman2301/vibeboard/issues"
+  },
+  "keywords": [
+    "e2e",
+    "screenshots",
+    "flows",
+    "maestro",
+    "playwright",
+    "design-review",
+    "t3"
+  ],
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "packageManager": "pnpm@9.15.0",
+  "files": [
+    "bin",
+    "src",
+    "web/dist",
+    "examples/demo-web",
+    "LICENSE",
+    "NOTICE",
+    "README.md"
+  ],
+  "bin": {
+    "vibeboard": "./bin/vibeboard.mjs"
+  },
+  "scripts": {
+    "dev": "node --watch src/cli/main.ts serve --no-open --dev",
+    "dev:web": "vite --config web/vite.config.ts",
+    "build": "vite build --config web/vite.config.ts",
+    "start": "node src/cli/main.ts serve",
+    "typecheck": "tsc -p tsconfig.json && tsc -p web/tsconfig.json && tsc -p e2e/tsconfig.json",
+    "test": "node --test --test-concurrency=1 --test-timeout=120000 --test-force-exit 'test/unit/**/*.test.ts'",
+    "test:integration": "node --test --test-concurrency=1 --test-timeout=300000 --test-force-exit 'test/integration/**/*.test.ts'",
+    "test:e2e": "playwright test -c e2e/playwright.config.ts",
+    "mcp": "node src/cli/main.ts mcp"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.11.1",
+    "@codemirror/lang-css": "^6.3.1",
+    "@codemirror/lang-html": "^6.4.12",
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/lang-markdown": "^6.5.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/search": "^6.7.2",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.43.15",
+    "@lezer/highlight": "^1.2.5",
+    "@xyflow/react": "^12.12.0",
+    "pixelmatch": "^8.0.0",
+    "pngjs": "^7.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "yaml": "^2.9.1",
+    "zustand": "^5.0.16"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.64.1",
+    "@types/node": "^26.6.5",
+    "@types/pngjs": "^6.0.5",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.5"
+  }
+}

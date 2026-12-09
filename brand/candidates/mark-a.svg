@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<title>mark-a</title>
+<!-- A - Pinned screen: the tile is the board; a phone screen (v2) over its previous version (v1); a lime comment pin on its corner. -->
+<rect x="0" y="0" width="64" height="64" rx="14" fill="#16161a"/>
+<rect x="13" y="20" width="24" height="39" rx="5" fill="#5c5c60"/>
+<rect x="18.5" y="13.5" width="27" height="42" rx="6.5" fill="#16161a"/>
+<rect x="20" y="15" width="24" height="39" rx="5" fill="#fff"/>
+<rect x="28" y="18.2" width="8" height="2.6" rx="1.3" fill="#16161a"/>
+<path d="M45 5.25A8.75 8.75 0 0 1 53.75 14A8.75 8.75 0 0 1 45 22.75L39.54 22.75A3.29 3.29 0 0 1 36.25 19.46L36.25 14A8.75 8.75 0 0 1 45 5.25Z" fill="#16161a"/>
+<path d="M45 7A7 7 0 0 1 52 14A7 7 0 0 1 45 21L39.54 21A1.54 1.54 0 0 1 38 19.46L38 14A7 7 0 0 1 45 7Z" fill="#c6f432"/>
+</svg>

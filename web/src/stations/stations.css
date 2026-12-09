@@ -1,0 +1,96 @@
+/*
+ * Stations. The strip is one quiet row under the board: text first, one dot per station, no boxes inside boxes.
+ * Dot colours: agent = at work, done = ready, needs = waits for you, error = down, faint = off.
+ */
+
+.stn-strip {
+  flex: none; display: flex; align-items: center; gap: 2px; height: 30px; min-width: 0; padding: 0 var(--space-2);
+  border-top: 1px solid var(--border); background: var(--surface); color: var(--text-muted); font-size: var(--text-sm);
+}
+.stn-strip__space { flex: 1; min-width: var(--space-2); }
+.stn-strip__note { padding: 0 var(--space-2); color: var(--text-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stn-strip__waiting {
+  flex: none; height: 22px; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-sm); background: transparent;
+  color: var(--status-needs-fg); font: inherit; cursor: pointer; white-space: nowrap;
+}
+.stn-strip__waiting:hover { background: var(--status-needs-bg); }
+
+.stn-chip {
+  display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 72px; max-width: 300px; height: 22px; padding: 0 var(--space-2) 0 3px;
+  border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; cursor: pointer;
+}
+.stn-chip:hover, .stn-chip[aria-expanded="true"] { background: var(--surface-3); color: var(--text); }
+.stn-chip:focus-visible, .stn-strip__waiting:focus-visible, .stn-thread__open:focus-visible { outline: none; box-shadow: var(--focus-ring-shadow); }
+.stn-chip__n, .stn-card__n {
+  flex: none; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; border: 1px solid var(--border);
+  color: var(--text-muted); font: var(--weight-semibold) 10px / 1 var(--font-mono);
+}
+.stn-chip__dot, .stn-row__dot, .stn-stack__dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--text-faint); }
+.stn-chip__thread { flex: none; color: var(--text); font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; }
+.stn-chip__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stn-chip__parked { flex: none; color: var(--text-faint); }
+
+.stn-chip--free .stn-chip__dot { background: var(--status-done-solid); }
+.stn-chip--held .stn-chip__dot { background: var(--status-needs-solid); }
+.stn-chip--working .stn-chip__dot, .stn-chip--capturing .stn-chip__dot, .stn-chip--preparing .stn-chip__dot { background: var(--status-agent-solid); animation: t3-pulse 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .stn-chip__dot, .stn-row__dot, .stn-stack__dot { animation: none !important; }
+}
+
+/* The local stack, in the strip and in a station's chain. */
+.stn-stack { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--text-muted); }
+/* In the strip the stack gives way first: a station's line matters more than the list of services. */
+.stn-stack--compact { flex: 0 8 auto; min-width: 96px; max-width: 240px; padding: 0 var(--space-1); }
+/* Down, with its Start button: the sentence is short and must be read whole. */
+.stn-stack--compact.is-down, .stn-stack--compact.is-warn { flex: none; max-width: none; }
+.stn-stack__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: var(--text-xs); }
+.stn-row .stn-stack__dot { display: none; }
+.stn-row .stn-stack__text { font-family: inherit; font-size: inherit; }
+.is-ok.stn-row__dot, .is-ok > .stn-stack__dot { background: var(--status-done-solid); }
+.is-warn.stn-row__dot, .is-warn > .stn-stack__dot { background: var(--status-needs-solid); }
+.is-down.stn-row__dot, .is-down > .stn-stack__dot { background: var(--status-error-solid); }
+.is-busy.stn-row__dot, .is-busy > .stn-stack__dot { background: var(--status-agent-solid); animation: t3-pulse 1.6s ease-in-out infinite; }
+.stn-stack.is-down .stn-stack__text { color: var(--status-error-fg); }
+
+/* A station's chain: a heading and rows, nothing boxed. */
+.stn-card { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); font-size: var(--text-sm); min-width: 0; }
+.stn-card p { margin: 0; }
+.stn-card__head { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.stn-card__title { flex: none; color: var(--text); font-weight: var(--weight-semibold); }
+.stn-card__phase { flex: none; color: var(--text-muted); }
+.stn-card__path { flex: 1; min-width: 0; text-align: right; color: var(--text-faint); font-family: var(--font-mono); font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stn-card__step { color: var(--status-agent-fg); }
+.stn-card__note, .stn-card__sub { color: var(--text-muted); }
+.stn-card__parked { display: flex; flex-direction: column; gap: var(--space-1); padding-top: var(--space-2); border-top: 1px solid var(--border); }
+.stn-card__actions { display: flex; gap: var(--space-2); padding-top: var(--space-1); }
+
+.stn-rows { display: flex; flex-direction: column; }
+.stn-row { display: flex; align-items: center; gap: var(--space-2); min-height: 26px; min-width: 0; }
+.stn-row__label { flex: none; width: 96px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stn-row__value { flex: 1; min-width: 0; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stn-row__trail { flex: none; }
+.stn-mono { font-family: var(--font-mono); font-size: var(--text-xs); }
+.stn-faint { color: var(--text-faint); font-family: var(--font-mono); font-size: var(--text-xs); }
+.stn-link { color: var(--link); text-decoration: none; }
+.stn-link:hover { color: var(--link-hover); text-decoration: underline; }
+
+.stn-thread { display: flex; align-items: center; gap: var(--space-2); min-height: 28px; min-width: 0; }
+.stn-thread__open { display: inline-flex; align-items: baseline; gap: 6px; flex: 0 1 auto; min-width: 0; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text); font: inherit; cursor: pointer; text-align: left; }
+.stn-thread__open:hover .stn-thread__title { text-decoration: underline; }
+.stn-thread__n { flex: none; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.stn-thread__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--weight-medium); }
+.stn-thread__line { flex: 1; min-width: 0; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The Stations page: a project, then its stations side by side. */
+.stn-project { display: flex; flex-direction: column; gap: var(--space-3); }
+.stn-project__head { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.stn-project__name { font-weight: var(--weight-semibold); color: var(--text); text-decoration: none; }
+.stn-project__name:hover { text-decoration: underline; }
+.stn-project__meta { color: var(--text-muted); font-size: var(--text-sm); }
+.stn-project__space { flex: 1; }
+.stn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: var(--space-3); }
+.stn-grid > .stn-card { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.stn-projects { display: flex; flex-direction: column; gap: var(--space-6); }
+.stn-waiting { display: flex; flex-direction: column; gap: 2px; font-size: var(--text-sm); color: var(--text-muted); }
+.stn-projects + .stn-devices-title, .stn-devices-title { margin: var(--space-8) 0 var(--space-3); }
+.stn-projects { margin-bottom: var(--space-2); }

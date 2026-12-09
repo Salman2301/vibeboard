@@ -1,0 +1,50 @@
+/* "How to get here" in the version viewer (FlowSteps.tsx): beside the stage on desktop, under the shot's info on phones. */
+
+.flow-steps { display: flex; flex-direction: column; min-height: 0; background: var(--surface); font-size: var(--text-sm); }
+.flow-steps--side { flex: none; width: 272px; border-left: 1px solid var(--border); }
+/* folded: a rail that gives the stage its width back */
+.flow-steps--rail { flex: none; width: 44px; align-items: center; padding-top: var(--space-2); border-left: 1px solid var(--border); background: var(--surface); }
+.flow-steps__head { flex: none; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); border-bottom: 1px solid var(--border); }
+.flow-steps__title { margin: 0; font-size: var(--text-md); font-weight: var(--weight-bold); }
+.flow-steps__head .flow-steps__title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.flow-steps__count { font-size: var(--text-xs); color: var(--text-muted); white-space: nowrap; }
+.flow-steps__body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3) var(--space-4) var(--space-4); }
+
+.flow-steps__flow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.flow-steps__name { font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
+.flow-steps__path { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-muted); overflow-wrap: anywhere; }
+.flow-steps__tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+.flow-steps__note { margin: 0; font-size: var(--text-xs); color: var(--text-muted); line-height: var(--leading-normal); }
+
+.flow-steps__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.flow-step { display: grid; grid-template-columns: 20px 14px minmax(0, 1fr); align-items: start; gap: 6px; padding: 4px 6px; border-radius: var(--radius-sm); line-height: var(--leading-snug); }
+.flow-step__n { width: 18px; height: 18px; margin-top: -1px; padding: 0; border: 0; border-radius: var(--radius-pill); background: var(--surface-2); color: var(--text-muted); font: var(--weight-bold) 10px / 1 var(--font-sans); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; justify-content: center; }
+.flow-step__n--code { cursor: pointer; }
+.flow-step__n--code:hover { background: var(--surface-3); color: var(--text); }
+.flow-step__n--code:focus-visible, .flow-step__to:focus-visible, .flow-steps__dep:focus-visible { outline: none; box-shadow: var(--focus-ring-shadow); }
+.flow-step__icon { margin-top: 1px; color: var(--text-muted); }
+.flow-step__text { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; overflow-wrap: anywhere; }
+.flow-step__label { min-width: 0; }
+/* the screen's own screenshot: where the list leads */
+.flow-step.is-target { background: var(--status-agent-bg); font-weight: var(--weight-semibold); }
+.flow-step.is-target .flow-step__n { background: var(--accent); color: var(--accent-fg); }
+.flow-step.is-target .flow-step__icon { color: var(--text); }
+.flow-step__here { padding: 1px 6px; border-radius: var(--radius-xs); background: var(--accent); color: var(--accent-fg); font-size: var(--text-2xs); font-weight: var(--weight-heavy); text-transform: uppercase; letter-spacing: 0.04em; }
+.flow-step__to { display: inline-flex; align-items: center; gap: 2px; padding: 0 2px; border: 0; border-radius: 4px; background: none; color: var(--link); font: inherit; font-size: var(--text-xs); font-weight: var(--weight-semibold); cursor: pointer; }
+.flow-step__to:hover { color: var(--link-hover); text-decoration: underline; }
+.flow-step__file { font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--text-faint); }
+
+.flow-steps__deps { display: flex; flex-direction: column; gap: 4px; padding-top: var(--space-2); border-top: 1px solid var(--border); }
+.flow-steps__k { font-size: var(--text-2xs); font-weight: var(--weight-bold); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--text-muted); }
+.flow-steps__deps ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.flow-steps__dep { max-width: 100%; padding: 0; border: 0; border-radius: 4px; background: none; text-align: left; cursor: pointer; }
+.flow-steps__dep code { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-muted); overflow-wrap: anywhere; }
+.flow-steps__dep:hover code { color: var(--link); text-decoration: underline; }
+
+/* phones: a one-line toggle under the shot's info; open, the list scrolls within a third of the screen */
+.flow-steps--stacked { flex: none; border-top: 1px solid var(--border); }
+.flow-steps__toggle { width: 100%; display: flex; align-items: center; gap: 6px; padding: var(--space-2) var(--space-3); border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.flow-steps__toggle .flow-steps__title { font-size: var(--text-sm); }
+.flow-steps__toggle:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus-ring); }
+.flow-steps__chevron { margin-left: auto; color: var(--text-muted); }
+.flow-steps--stacked .flow-steps__body { flex: none; max-height: 32dvh; padding: 0 var(--space-3) var(--space-3); gap: var(--space-2); }

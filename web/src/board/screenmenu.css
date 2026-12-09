@@ -1,0 +1,80 @@
+/* The screen menu (right-click a screen card) and the open-session cards (§9). */
+
+/* The pointer the context menu hangs from. */
+.screen-menu__anchor { position: fixed; width: 0; height: 0; pointer-events: none; }
+
+/* The screen viewer is a modal layer above popovers and dialogs: the menu and its confirmation go above it. */
+.popover.screen-menu { z-index: calc(var(--z-viewer) + 1); }
+.overlay:has(> .screen-open-confirm) { z-index: calc(var(--z-viewer) + 1); }
+.screen-menu .menu__item { min-height: 36px; }
+.screen-menu .menu__text { flex-direction: column; align-items: flex-start; gap: 1px; }
+.screen-menu .menu__hint { max-width: 100%; font-size: var(--text-xs); }
+.screen-menu .menu__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.screen-open-confirm__lead { margin: 0 0 var(--space-2); font-weight: var(--weight-semibold); color: var(--status-needs-fg); }
+.screen-open-confirm__what { margin: 0; color: var(--text-muted); }
+
+/* ---------------------------------------------------------------- open sessions */
+
+/* Top right of the canvas: the bottom corners and centre hold the zoom, the mode switch and the task bar. */
+.open-sessions {
+  position: absolute; z-index: calc(var(--z-tools) + 1); top: var(--space-3); right: var(--space-3);
+  display: flex; flex-direction: column; gap: var(--space-2); width: min(340px, calc(100% - 24px)); pointer-events: none;
+}
+.open-session {
+  display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) var(--space-3) var(--space-2);
+  border: 1px solid var(--status-agent-border); border-radius: var(--radius-xl); background: var(--surface); box-shadow: var(--shadow-overlay);
+  pointer-events: auto; animation: open-session-in var(--duration-base) var(--ease-out);
+}
+.open-session--ready { border-color: var(--status-done-border); }
+@keyframes open-session-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .open-session { animation: none; } }
+
+.open-session__head { display: flex; align-items: flex-start; gap: var(--space-2); min-width: 0; }
+.open-session__icon {
+  flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--radius-pill);
+  background: var(--status-agent-bg); color: var(--status-agent-fg);
+}
+.open-session--ready .open-session__icon { background: var(--status-done-solid); color: var(--status-done-on-solid); }
+.open-session__text { flex: 1; min-width: 0; padding-top: 3px; }
+.open-session__title { font-size: var(--text-md); font-weight: var(--weight-semibold); line-height: var(--leading-snug); color: var(--text); overflow-wrap: anywhere; }
+.open-session__detail { margin-top: 2px; font-size: var(--text-sm); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.open-session__hint { font-size: var(--text-xs); color: var(--text-faint); }
+.open-session__log { display: flex; flex-direction: column; border-radius: var(--radius-md); background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; }
+.open-session__log pre {
+  margin: 0; max-height: 160px; overflow: auto; padding: var(--space-2); color: var(--text-muted);
+  font: var(--text-xs) / var(--leading-snug) var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.open-session__runs {
+  display: inline-flex; align-items: center; gap: 4px; align-self: stretch; padding: 6px var(--space-2); border: 0; border-top: 1px solid var(--border);
+  background: transparent; color: var(--link); font: var(--weight-medium) var(--text-xs) / 1 var(--font-sans); text-align: left; cursor: pointer;
+}
+.open-session__runs:hover { color: var(--link-hover); background: var(--surface-3); }
+.open-session__runs:focus-visible { outline: none; box-shadow: var(--focus-ring-shadow); }
+.open-session__actions { display: flex; align-items: center; gap: var(--space-1); flex-wrap: wrap; }
+
+@media (max-width: 760px) {
+  /* Phones: under the floating section tabs, full width. */
+  .open-sessions { top: calc(var(--space-2) + 44px); left: var(--space-2); right: var(--space-2); width: auto; }
+}
+
+/* Share this screen (ScreenMenu.tsx ShareScreenDialog): the settings page's guest-link look, here on the board too. */
+.share-screen .form-stack { display: flex; flex-direction: column; gap: var(--space-4); }
+.share-screen .guest-link { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-lg); background: var(--surface-2); border: 1px solid var(--border); }
+.share-screen .guest-link__url { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: var(--text-sm); }
+.share-screen .muted { color: var(--text-muted); font-size: var(--text-sm); margin: 0; }
+
+/* ---------------------------------------------------------------- Roles… (role variants, decisions 9 and 10) */
+
+.roles-dialog .form-stack { display: flex; flex-direction: column; gap: var(--space-4); }
+.roles-dialog__list { display: flex; flex-direction: column; gap: var(--space-2); }
+.roles-dialog__note { margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
+.roles-dialog__reset { margin-right: auto; }
+
+/* ---------------------------------------------------------------- Merge as role variants (decision 12) */
+
+.role-merge__what { margin: 0; }
+.role-merge__what + .role-merge__list, .role-merge__list + .role-merge__what { margin-top: var(--space-2); }
+.role-merge__list { margin: 0; padding-left: var(--space-4); color: var(--text-muted); }
+.role-merge__list li + li { margin-top: var(--space-1); }
+.role-merge__list code { font-family: var(--font-mono); color: var(--text); }

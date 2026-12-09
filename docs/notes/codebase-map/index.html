@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vibeboard codebase map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* VOICE: an engineer's field guide, calm and exact, every claim traceable to a file.
+   IDEA: an atlas plate of the daemon: modules as territories, calls as routes.
+   PICTURE: a clickable module map; select a territory to see its files and its roads in and out.
+   COLOUR and TYPE: deep sea ground in both themes, sky for incoming, signal pink for outgoing; Hanken Grotesk light for titles, JetBrains Mono for paths.
+   LAYOUT: map first, then the loop, the run, git, storage, web, glossary; one column of prose under each figure. */
+:root{color-scheme:dark;--bg:#0a2540;--bg2:#0e2f52;--bg3:#123a63;--ink:#f3f8ff;--mute:#a9c3dd;--sky:#8fd3ff;--pink:#ff5c8a;--line:rgba(143,211,255,.22);--mono:'JetBrains Mono',ui-monospace,Menlo,monospace}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 'Hanken Grotesk',system-ui,sans-serif;overflow-x:clip}
+a{color:var(--sky)}
+code,.p{font-family:var(--mono);font-size:.86em;color:var(--sky);overflow-wrap:anywhere}
+h1,h2,h3{font-weight:300;line-height:1.08;text-wrap:balance;margin:0 0 .4em}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(28px,3.6vw,38px)}h3{font-size:20px;font-weight:600}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.lede{font-size:18px;color:var(--mute);max-width:70ch;margin:0 0 1.2em}
+.prose{max-width:72ch}.prose p{margin:.6em 0}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg)}
+nav.scroll a{flex:none;text-decoration:none;color:var(--mute);padding:8px 12px;border-radius:999px;font-size:14px}
+nav.scroll a:hover,nav.scroll a:focus-visible{color:var(--ink);background:var(--bg3);outline:none}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+html{scroll-padding-top:72px}
+.alt{background:var(--bg2)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+figure{margin:0}figcaption{color:var(--mute);font-size:14px;margin-top:10px}
+.map{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:8px}
+.map svg{width:100%;height:auto;display:block}
+.node rect{fill:var(--bg3);stroke:var(--line);stroke-width:1.5;transition:fill .2s,stroke .2s}
+.node{cursor:pointer;outline:none}
+.node text{fill:var(--ink);font:600 15px 'Hanken Grotesk',sans-serif;text-anchor:middle;pointer-events:none}
+.node text.sz{fill:var(--mute);font:400 11px var(--mono)}
+.node:hover rect,.node:focus-visible rect{stroke:var(--sky)}
+.node.on rect{fill:#1a4a7a;stroke:#fff;stroke-width:2.5}
+.node.dim{opacity:.35}
+.edge{stroke:var(--sky);opacity:.16;fill:none}
+.edge.out{stroke:var(--pink);opacity:.95}.edge.in{stroke:var(--sky);opacity:.95}.edge.dim{opacity:.05}
+.elabel{font:500 11px var(--mono);fill:#fff;paint-order:stroke;stroke:var(--bg2);stroke-width:4px;display:none}
+.elabel.show{display:block}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);margin:8px 6px 2px}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px;border-radius:2px}
+.panel{background:var(--bg3);border-radius:14px;padding:20px;border:1px solid var(--line)}
+.panel h3{font-size:26px;font-weight:300;margin-bottom:2px}
+.panel .meta{font:13px var(--mono);color:var(--mute)}
+.panel ul{padding-left:0;list-style:none;margin:10px 0}
+.panel li{padding:7px 0;border-top:1px solid var(--line);font-size:14.5px}
+.panel li b{font-family:var(--mono);font-weight:500;color:var(--sky);font-size:13px;display:block}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+.chip{font:12.5px var(--mono);padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--ink);background:none;cursor:pointer;min-height:30px}
+.chip.o{border-color:var(--pink)}.chip.i{border-color:var(--sky)}
+.note{border-left:3px solid var(--pink);padding:10px 14px;background:rgba(255,92,138,.08);border-radius:0 10px 10px 0;margin:14px 0;font-size:15px}
+.note b{color:var(--pink)}
+.steps{list-style:none;padding:0;margin:18px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;counter-reset:s}
+.steps li{background:var(--bg3);border:1px solid var(--line);border-radius:12px;padding:14px 16px;counter-increment:s;position:relative}
+.steps li::before{content:counter(s);position:absolute;top:12px;right:14px;font:300 26px 'Hanken Grotesk';color:var(--pink)}
+.steps h4{margin:0 26px 4px 0;font-size:16px}
+.steps p{margin:0;font-size:14.5px;color:var(--mute)}
+.steps .p{display:block;margin-top:8px;font-size:12px}
+.sm{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0}
+.st{font:13px var(--mono);padding:6px 10px;border-radius:8px;background:var(--bg3);border:1px solid var(--line);white-space:nowrap}
+.st.end{border-color:var(--pink)}.st.good{border-color:var(--sky)}
+.ar{color:var(--mute)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:13px}
+td:first-child{white-space:nowrap}
+.flowfig{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:14px;margin:18px 0}
+.flowfig svg{width:100%;height:auto;display:block}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:16px}
+.card{background:var(--bg3);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card h3{margin-bottom:6px}.card p{margin:.3em 0;font-size:15px;color:var(--mute)}
+.gl input{width:100%;max-width:420px;font:16px 'Hanken Grotesk';padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg3);color:var(--ink);min-height:44px}
+.gl input:focus-visible{outline:2px solid var(--sky)}
+.terms{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-top:16px}
+.term{background:var(--bg3);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.term h4{margin:0 0 4px;font-size:16px;color:var(--sky)}
+.term p{margin:.3em 0;font-size:14.5px}
+.term .here{color:var(--mute)}
+.empty{color:var(--mute);display:none}
+footer{color:var(--mute);font-size:13px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){.node rect{transition:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<nav class="scroll" aria-label="Sections">
+<a href="#map">Module map</a><a href="#boot">Boot and requests</a><a href="#loop">The core loop</a><a href="#run">A capture run</a><a href="#states">States</a><a href="#git">Git model</a><a href="#storage">Storage</a><a href="#web">Web app</a><a href="#glossary">Concepts</a><a href="#read">Reading order</a>
+</nav>
+
+<section class="band" id="map"><div class="wrap">
+<h1>vibeboard is one daemon, fifteen modules, one loop</h1>
+<p class="lede">A Node daemon (<code>src/</code>, ~57k lines of TypeScript) captures every screen of an app with e2e flows, ties each screenshot to a git tree, and turns comments into T3 Code threads whose results come back as <em>tries</em>. The React app (<code>web/src/</code>) and agents over MCP are two views of the same daemon. Select a module to see its files and its connections.</p>
+<div class="grid2">
+<figure>
+<div class="map">
+<svg id="g" viewBox="0 0 1000 540" role="img" aria-label="Module map of the vibeboard daemon: entry points on top, feature modules, domain modules, and the foundation, with runtime calls between them"></svg>
+<div class="legend"><span><i style="background:var(--pink)"></i>calls out (selected)</span><span><i style="background:var(--sky)"></i>called by (selected)</span><span>numbers = <code>ctx.services.*</code> call sites</span></div>
+</div>
+<figcaption>Edges are runtime calls through <code>ctx.services</code>, counted in the source. Every module also imports <code>shared/types.ts</code> and <code>core/context.ts</code>, which are left out so the map stays readable. <code>daemon</code> loads every module; that edge is shown in the next section.</figcaption>
+</figure>
+<aside class="panel" id="panel" aria-live="polite"></aside>
+</div>
+<div class="note"><b>The one rule that holds it together.</b> Modules never call each other's classes directly. Each one implements an interface from <code>src/core/context.ts</code> (<code>BoardService</code>, <code>RunnerService</code>, <code>TasksService</code>…), registers itself on <code>ctx.services</code> in its <code>init()</code>, and reaches the others only through that object. That is a <em>service locator</em>: the interface file is the contract, the module folder is the implementation, and tests can swap any of them.</div>
+</div></section>
+
+<section class="band alt" id="boot"><div class="wrap">
+<h2>Boot order and the path of a request</h2>
+<div class="prose"><p><code>startDaemon()</code> in <code>src/daemon/main.ts</code> opens the HTTP server first (it answers 503 "starting" until ready), opens SQLite, creates the event bus and the MCP server, then calls <code>init(ctx, router, mcp)</code> on each module in a fixed order, then <code>start()</code> on each, then writes <code>~/.vibeboard/daemon.json</code> so the CLI and the stdio MCP pipe can find it.</p></div>
+<div class="sm" aria-label="Module init order">
+<span class="st">platform</span><span class="ar">→</span><span class="st">share</span><span class="ar">→</span><span class="st">board</span><span class="ar">→</span><span class="st">comments</span><span class="ar">→</span><span class="st">runner</span><span class="ar">→</span><span class="st">t3</span><span class="ar">→</span><span class="st">tasks</span><span class="ar">→</span><span class="st">pages</span><span class="ar">→</span><span class="st">setup</span><span class="ar">→</span><span class="st">localenv</span>
+</div>
+<p class="prose" style="color:var(--mute);font-size:15px">Order matters only for <code>start()</code>: tasks subscribes to T3 events, so t3 comes first; pages and setup launch tasks, so they come after. <code>init()</code> only registers things, and services are looked up lazily, so modules may reference each other in any direction at call time.</p>
+<figure class="flowfig">
+<svg viewBox="0 0 1000 300" role="img" aria-label="A write request flows from the browser through the server, router and a module service into SQLite, and its event flows back through the bus and SSE into the web store">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+<g font-family="Hanken Grotesk" font-size="14" fill="#f3f8ff" text-anchor="middle">
+<g style="color:#ff5c8a" stroke="currentColor" stroke-width="2" fill="none" marker-end="url(#ah)">
+<path d="M130 70H190"/><path d="M330 70H390"/><path d="M530 70H590"/><path d="M730 70H790"/>
+<path d="M660 95V165"/>
+</g>
+<g style="color:#8fd3ff" stroke="currentColor" stroke-width="2" fill="none" marker-end="url(#ah)">
+<path d="M590 200H530"/><path d="M390 200H330"/><path d="M190 200H130"/><path d="M60 175V100"/>
+</g>
+<g fill="#123a63" stroke="rgba(143,211,255,.35)">
+<rect x="10" y="45" width="120" height="50" rx="8"/><rect x="190" y="45" width="140" height="50" rx="8"/><rect x="390" y="45" width="140" height="50" rx="8"/><rect x="590" y="45" width="140" height="50" rx="8"/><rect x="790" y="45" width="190" height="50" rx="8"/>
+<rect x="590" y="175" width="140" height="50" rx="8"/><rect x="390" y="175" width="140" height="50" rx="8"/><rect x="190" y="175" width="140" height="50" rx="8"/><rect x="10" y="175" width="120" height="50" rx="8"/>
+</g>
+<text x="70" y="75">Browser</text><text x="260" y="66">server.ts</text><text x="460" y="66">router.ts</text><text x="660" y="66">module routes</text><text x="885" y="66">Service → SQLite</text>
+<g font-size="11" fill="#a9c3dd" font-family="JetBrains Mono"><text x="260" y="84">viewer · CSRF</text><text x="460" y="84">access check</text><text x="660" y="84">handler(rc)</text><text x="885" y="84">ctx.db (node:sqlite)</text>
+<text x="660" y="214">bus.ts ring</text><text x="460" y="214">GET /api/events</text><text x="260" y="214">state/live.ts</text><text x="70" y="214">zustand store</text></g>
+<text x="660" y="196">bus.emit</text><text x="460" y="196">sse.ts</text><text x="260" y="196">web reducer</text><text x="70" y="196">React</text>
+<text x="700" y="136" font-size="12" fill="#ff5c8a" text-anchor="start">emits VibeBoardEvent</text>
+<text x="500" y="270" font-size="13" fill="#a9c3dd">The same handler path serves agents: /mcp tools call the same services, and their events reach the board live.</text>
+</g>
+</svg>
+<figcaption>Pink: the write path. Sky: how every open board learns about it. Reads skip the bus; the web app fetches with <code>web/src/api/client.ts</code> and keeps the result live by applying events.</figcaption>
+</figure>
+<div class="cols">
+<div class="card"><h3>Who is asking</h3><p><code>daemon/viewer.ts</code>: loopback is the <em>owner</em>. Anything through a tunnel is a <em>guest</em> unless it carries the MCP bearer token or an owner session cookie. Routes declare <code>access: owner | viewer | commenter | public</code>.</p></div>
+<div class="card"><h3>Three front doors</h3><p>HTTP JSON at <code>/api/*</code> for the web app, Streamable HTTP MCP at <code>/mcp</code> for agents, and the CLI (<code>src/cli</code>), which talks to the same HTTP API. <code>vibeboard mcp</code> is a stdio pipe that forwards each JSON-RPC line to <code>/mcp</code>.</p></div>
+<div class="card"><h3>Guests see projections</h3><p>Routes, SSE and MCP results strip paths, logs, pids and thread internals for guests (<code>comments/visibility.ts</code>, <code>daemon/sse.ts</code>). Guest comments wait for owner approval before any agent sees them.</p></div>
+</div>
+</div></section>
+
+<section class="band" id="loop"><div class="wrap">
+<h2>The core loop: comment → thread → try → apply</h2>
+<p class="lede">This is the product. Every other module exists to make one of these steps safe or fast.</p>
+<ol class="steps">
+<li><h4>Capture the screens</h4><p>Flows run on a table; each screenshot is stored with the exact git tree it came from. A real difference makes a new <em>version</em>.</p><span class="p">runner/service.ts → execute.ts → board/board.ts</span></li>
+<li><h4>Comment on a shot</h4><p>A pin at x%, y% with annotations, attachments, @mentions and the DOM element under it (from the element map).</p><span class="p">comments/service.ts · target.ts · render.ts</span></li>
+<li><h4>Send to T3</h4><p>A task row is written first, the fork is anchored as <code>refs/vibeboard/tasks/&lt;t&gt;/fork</code>, the prompt is filled from a template.</p><span class="p">tasks/launch.ts · vars.ts · prompts/comment.md</span></li>
+<li><h4>Take a station</h4><p>The thread is placed in a warm checkout with node_modules and dev servers already up, switched to branch <code>vibeboard/&lt;slug&gt;-&lt;n&gt;</code>.</p><span class="p">tasks/stationing.ts → runner/stations.ts</span></li>
+<li><h4>The agent works</h4><p>T3 runs the thread. vibeboard mirrors its state over one WebSocket and may forward replies, answers and approvals.</p><span class="p">t3/service.ts · rpc.ts · shell.ts</span></li>
+<li><h4>Turn ends → a try</h4><p>If the worktree changed, vibeboard captures the affected flows from it and records <em>Try n</em> as a snapshot commit plus shots. The agent never has to remember.</p><span class="p">tasks/turns.ts → runner (trigger turn-end)</span></li>
+<li><h4>Review</h4><p>Tries side by side, before/after per screen, pixel diff, code diff. A reply goes back to the same thread and makes Try n+1.</p><span class="p">web/src/task/TaskReview.tsx · Tries.tsx</span></li>
+<li><h4>Apply</h4><p>Merge in memory, commit with plumbing, fast-forward the target branch, push, settle the thread, resolve the comments, recapture. Or open a PR, or discard.</p><span class="p">tasks/apply.ts (journaled, resumable)</span></li>
+</ol>
+<div class="note"><b>Why the task row comes first.</b> <code>launch.ts</code> writes the task (with a launch key) before any network call, and T3 command ids are persisted before sending. If the daemon crashes or T3 is down, the task sits in an <em>outbox</em> and is sent later with the same id, so a retry never makes a second thread.</div>
+</div></section>
+
+<section class="band alt" id="run"><div class="wrap">
+<h2>Inside one capture run</h2>
+<div class="prose"><p>A capture request becomes one queued <em>run</em> per app. The scheduler in <code>runner/service.ts</code> hands free <em>tables</em> (device slots) to the queue by priority: task captures, then manual, then automatic. Then <code>runner/execute.ts</code> does the run, start to finish, and never throws: every failure becomes the run's status.</p></div>
+<ol class="steps">
+<li><h4>Worktree setup</h4><p>Copy env files, install deps if the lockfile changed.</p><span class="p">worktree.ts</span></li>
+<li><h4>Dev servers</h4><p>Start lazily on an allocated port; verify with <code>lsof</code> that the server's cwd is this checkout.</p><span class="p">devservers.ts · ports.ts</span></li>
+<li><h4>Device</h4><p>Boot the simulator, pin the status bar to 9:41, check the dev build's native fingerprint.</p><span class="p">tables.ts · ios.ts</span></li>
+<li><h4>Git state (start)</h4><p>Tree hash of the checkout including uncommitted files, anchored at <code>refs/vibeboard/runs/&lt;id&gt;</code>.</p><span class="p">board/git.ts</span></li>
+<li><h4>Fixtures</h4><p>Setup hook prints env and secrets; sign-in accounts per role are injected.</p><span class="p">fixtures.ts · accounts.ts · roles.ts</span></li>
+<li><h4>Flows</h4><p>Maestro, Playwright (generated wrapper config) or a custom command; progress per step.</p><span class="p">maestro.ts · playwright.ts · custom.ts</span></li>
+<li><h4>Git state (end)</h4><p>If the tree moved during the run, the run is <em>tainted</em>: shots kept, never versions.</p><span class="p">execute.ts</span></li>
+<li><h4>Ingest</h4><p>Store PNGs by content hash, pixel-diff against the current version, write shots, versions, element maps.</p><span class="p">board/board.ts · images.ts · maps.ts</span></li>
+<li><h4>Flow health</h4><p>Pass rate, flakiness, the step and commit where failure began.</p><span class="p">health.ts</span></li>
+</ol>
+<div class="cols">
+<div class="card"><h3>Stations vs warm slots</h3><p><code>warm.ts</code> owns vibeboard's worktrees at <code>~/.vibeboard/projects/&lt;id&gt;/warm/&lt;n&gt;</code>. <code>stations.ts</code> does the git mechanics of putting a thread there (switch, park, come back); <code>station-service.ts</code> adds readiness (deps, servers, Docker stack). <code>tasks/stationing.ts</code> decides which thread gets which station.</p></div>
+<div class="card"><h3>Open a screen</h3><p>A run with trigger <code>open</code> replays one flow up to one screen, then holds the device and servers so the owner can test by hand (<code>open.ts</code>).</p></div>
+<div class="card"><h3>The shot runtime</h3><p><code>shot-runtime.mjs</code> ships with the daemon and is imported by the repo's tiny <code>shot()</code> helper via <code>$VIBEBOARD_SHOT_RUNTIME</code>, so element maps improve without rewriting the user's files.</p></div>
+</div>
+</div></section>
+
+<section class="band" id="states"><div class="wrap">
+<h2>The two state machines you will meet most</h2>
+<h3>Task (<code>TaskState</code> in shared/types.ts)</h3>
+<div class="sm"><span class="st">waiting-t3</span><span class="ar">→</span><span class="st">sending</span><span class="ar">→</span><span class="st">preparing</span><span class="ar">→</span><span class="st">working</span><span class="ar">⇄</span><span class="st">needs-you</span><span class="ar">→</span><span class="st">capturing</span><span class="ar">→</span><span class="st good">review</span><span class="ar">→</span><span class="st">applying</span><span class="ar">→</span><span class="st good">applied</span></div>
+<div class="sm"><span class="ar">side exits:</span><span class="st end">no-changes</span><span class="st end">pr-open</span><span class="st end">push-failed</span><span class="st end">discarded</span><span class="st end">failed</span><span class="ar">(failed → heal.ts sends the <code>heal</code> prompt)</span></div>
+<p class="prose" style="color:var(--mute)">Driven by <code>tasks/turns.ts</code>, which maps T3 thread states onto these and detects the end of each agent turn. A reply from <code>review</code> goes back to <code>working</code>.</p>
+<h3>Run (<code>RunStatus</code>)</h3>
+<div class="sm"><span class="st">queued</span><span class="ar">→</span><span class="st">leasing</span><span class="ar">→</span><span class="st">preparing</span><span class="ar">→</span><span class="st">running</span><span class="ar">→</span><span class="st good">passed</span><span class="st end">failed</span><span class="st end">cancelled</span></div>
+<p class="prose" style="color:var(--mute)">Triggers say why a run exists: <code>commit</code>, <code>manual</code>, <code>uncommitted</code>, <code>task</code>, <code>turn-end</code>, <code>verify</code>, <code>confirm</code>, <code>new-flow</code>, <code>fix-flow</code>, <code>mcp</code>, <code>regression</code>, <code>page</code>, <code>open</code>, <code>edit</code>, <code>warm</code>, <code>explore</code>. Priority (<code>task &gt; manual &gt; auto</code>) is a pure function in <code>runner/queue.ts</code>.</p>
+</div></section>
+
+<section class="band alt" id="git"><div class="wrap">
+<h2>The git model: plumbing only, on its own refs</h2>
+<div class="prose"><p>vibeboard never runs <code>commit</code>, <code>stash</code> or <code>reset</code> in your checkout on its own. It reads state with a private index file and writes only objects and refs under <code>refs/vibeboard/*</code>, so <code>git gc</code> keeps every tree the board shows. The owner's clicks in the Git panel (<code>src/pages/git*.ts</code>) are the exception: they run real git, as a terminal would.</p></div>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Ref or file</th><th>Written by</th><th>Holds</th></tr></thead>
+<tbody>
+<tr><td><code>--git-path vibeboard-index</code></td><td>board/git.ts</td><td>A copy of your index used to <code>add -A</code> + <code>write-tree</code>, so uncommitted and untracked files get a tree hash without touching your real index.</td></tr>
+<tr><td><code>refs/vibeboard/runs/&lt;run&gt;</code></td><td>board/git.ts</td><td>The run's start state as a commit (<code>commit-tree &lt;tree&gt; -p HEAD</code>).</td></tr>
+<tr><td><code>refs/vibeboard/tasks/&lt;t&gt;/fork</code></td><td>tasks/launch.ts</td><td>The exact state the comment was made on; the thread's branch starts here.</td></tr>
+<tr><td><code>refs/vibeboard/tasks/&lt;t&gt;/&lt;n&gt;</code></td><td>tasks/turns.ts</td><td>Try n: a snapshot commit of the worktree at turn end.</td></tr>
+<tr><td><code>…/tasks/&lt;t&gt;/wip · parked · final</code></td><td>apply.ts · stations.ts</td><td>Work after the last try; a parked thread's tree; the last state before discard.</td></tr>
+<tr><td><code>refs/vibeboard/stations/…/stray-&lt;time&gt;</code></td><td>runner/stations.ts</td><td>Anything in a station folder no thread explains, saved before the folder is reused.</td></tr>
+<tr><td><code>refs/vibeboard/base/&lt;project&gt;</code></td><td>runner/base.ts</td><td>The fetched tip of the base branch for warm-ups, never a local branch.</td></tr>
+<tr><td><code>branch vibeboard/&lt;slug&gt;-&lt;n&gt;</code></td><td>stations.ts</td><td>The thread's working branch inside its station.</td></tr>
+</tbody></table></div>
+<h3 style="margin-top:28px">Apply, step by step (tasks/apply.ts)</h3>
+<div class="sm"><span class="st">quiesce thread</span><span class="ar">→</span><span class="st">merge base</span><span class="ar">→</span><span class="st">merge-tree --write-tree</span><span class="ar">→</span><span class="st">choose files (temp index)</span><span class="ar">→</span><span class="st">verify flows</span><span class="ar">→</span><span class="st">commit-tree</span><span class="ar">→</span><span class="st">ff-only or CAS update-ref</span><span class="ar">→</span><span class="st">push</span><span class="ar">→</span><span class="st">settle + resolve</span><span class="ar">→</span><span class="st">cleanup</span></div>
+<p class="prose" style="color:var(--mute)">Each step is written to the <code>apply_journal</code> table and checked before acting (is the commit already an ancestor? already pushed?), so a crash mid-apply resumes from where it stopped. Commits get fixed dates so a retry produces the same hash.</p>
+</div></section>
+
+<section class="band" id="storage"><div class="wrap">
+<h2>Where data lives</h2>
+<p class="lede">One SQLite file in WAL mode, written only by the daemon; content-addressed files beside it; two committed files in your repo.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Owner</th><th>SQLite tables (src/core/schema.sql)</th></tr></thead>
+<tbody>
+<tr><td>board</td><td><code>projects, flows, screens, edges, shots, board_items</code></td></tr>
+<tr><td>comments</td><td><code>comments, replies, attachments</code></td></tr>
+<tr><td>runner</td><td><code>runs, device_tables, leases, dev_servers</code></td></tr>
+<tr><td>tasks</td><td><code>tasks, task_comments, iterations, apply_journal</code></td></tr>
+<tr><td>pages</td><td><code>pages, frontier</code></td></tr>
+<tr><td>platform / share</td><td><code>meta, kv, notifications, owner_sessions, guests</code></td></tr>
+</tbody></table></div>
+<div class="cols">
+<div class="card"><h3>~/.vibeboard</h3><p><code>vibeboard.db</code> · <code>daemon.json</code> (port, token, pid) · <code>credentials.json</code> (0600: T3 session, passcode hash, MCP token) · <code>projects/&lt;id&gt;/images</code>, <code>maps</code>, <code>runs</code>, <code>warm/&lt;n&gt;</code>, <code>accounts.json</code>, <code>setup.json</code> · <code>builds/&lt;fingerprint&gt;</code> · <code>logs/daemon.log</code></p></div>
+<div class="card"><h3>In your repo</h3><p><code>vibeboard.config.json</code> (apps, flows, dev servers, worktree install, localEnv) · <code>.vibeboard/prompts/*.md</code> overrides · helpers written by init: <code>.maestro/vibeboard/launch.yaml</code>, <code>e2e/vibeboard.ts</code></p></div>
+<div class="card"><h3>The kv table</h3><p>A catch-all key/value store for small module state: settings overrides, prompt overrides, outboxes, warm screens (<code>warm-screens:&lt;id&gt;</code>), run devices. Each module owns its own key prefixes.</p></div>
+</div>
+</div></section>
+
+<section class="band alt" id="web"><div class="wrap">
+<h2>The web app (web/src)</h2>
+<div class="prose"><p>React + Vite, no framework router. <code>main.tsx</code> mounts <code>App.tsx</code>, which starts the live event stream once and renders the shell.</p></div>
+<div class="cols">
+<div class="card"><h3>api/</h3><p><code>client.ts</code> is the typed mirror of every daemon route; if a route changes, this file changes. <code>events.ts</code> is the SSE connection with backoff. Smaller files (<code>stations.ts</code>, <code>warm.ts</code>, <code>git.ts</code>) group newer calls.</p></div>
+<div class="card"><h3>state/</h3><p><code>store.ts</code> is a normalized zustand store. <code>loaders.ts</code> fetch and mutate (optimistic, with toasts). <code>hooks.ts</code> load on first use and return <code>{data, status}</code>. <code>live.ts</code> reduces each <code>VibeBoardEvent</code> into the store.</p></div>
+<div class="card"><h3>router.ts + shell/</h3><p>A small history-API router; <code>AppLayout</code>, <code>ProjectRail</code>, <code>TabBar</code>, <code>CommandPalette</code> (⌘K), <code>TopBar</code>.</p></div>
+<div class="card"><h3>board/ (65 files)</h3><p>The canvas: <code>BoardPage</code>, <code>Canvas</code>, <code>layout.ts</code>, <code>nodes.tsx</code>, comments (<code>Composer</code>, <code>Pins</code>, <code>Annotate</code>), <code>VersionViewer</code>, <code>Inspector</code> with element maps, <code>ThreadsPanel</code>.</p></div>
+<div class="card"><h3>task/ and work/</h3><p>Task review (<code>TaskReview</code>, <code>Tries</code>, <code>ApplyDialog</code>, <code>Station</code>), and the work page: a scope of the board plus Git panel, files, PR and issue popovers.</p></div>
+<div class="card"><h3>setup/, stations/, pages/</h3><p>Onboarding and local environment, the Stations strip and page, and Home, Runs, Tables, Inbox, Settings.</p></div>
+</div>
+</div></section>
+
+<section class="band gl" id="glossary"><div class="wrap">
+<h2>Concepts worth knowing</h2>
+<p class="lede">Each note says what the idea is in general, then where it shows up here.</p>
+<label for="q" style="display:block;font-size:14px;color:var(--mute);margin-bottom:6px">Filter concepts</label>
+<input id="q" type="search" placeholder="e.g. git, SSE, MCP" autocomplete="off">
+<div class="terms" id="terms"></div>
+<p class="empty" id="none">No concept matches that filter.</p>
+</div></section>
+
+<section class="band alt" id="read"><div class="wrap">
+<h2>A reading order that builds the picture fastest</h2>
+<ol class="steps">
+<li><h4>The vocabulary</h4><p>Nouns, principles and the Apply algorithm.</p><span class="p">docs/DESIGN.md</span></li>
+<li><h4>The contract</h4><p>Every service interface and the Module shape.</p><span class="p">src/core/context.ts</span></li>
+<li><h4>The domain types</h4><p>Task, Run, Shot, Screen, events. Skim, then search when needed.</p><span class="p">src/shared/types.ts</span></li>
+<li><h4>Boot</h4><p>How it all gets wired.</p><span class="p">src/daemon/main.ts · server.ts</span></li>
+<li><h4>The task loop</h4><p>Launch, the turn end, apply.</p><span class="p">src/tasks/launch.ts · turns.ts · apply.ts</span></li>
+<li><h4>The run</h4><p>Queue and one run, end to end.</p><span class="p">src/runner/service.ts · execute.ts</span></li>
+<li><h4>Git state</h4><p>How a shot gets its tree.</p><span class="p">src/board/git.ts · board.ts</span></li>
+<li><h4>The web side</h4><p>How the UI stays live.</p><span class="p">web/src/state/live.ts · api/client.ts</span></li>
+</ol>
+<p class="prose" style="color:var(--mute);font-size:14px">The <code>docs/plans/*.md</code> files hold the numbered decisions that file headers cite (e.g. "decision 38 of core-flow-redesign.md"). Open the plan when a header points at one.</p>
+</div></section>
+
+<footer class="band"><div class="wrap">Built from the working tree of <code>vibeboard</code> on main, including uncommitted changes, on 6 Dec 2026. Line counts and call counts come from the source; descriptions come from each file's header comment.</div></footer>
+
+<script>
+{
+const M={
+cli:{x:170,y:60,l:"cli",sz:"655",role:"The vibeboard command line. Finds or starts the daemon and talks to its HTTP API. Commands: serve, init, projects, capture, memory, git, mcp, share, doctor, import, worktree-setup, setup, frontier.",files:[["main.ts","Entry; exit codes 0 ok, 1 failure, 2 bad usage."],["daemon.ts","Find, start and talk to the daemon (used by the MCP stdio pipe too)."],["commands/capture.ts","Run flows from this checkout; inside a task worktree it captures as that task. The fallback for agents without MCP."],["commands/init.ts","Detect apps, propose vibeboard.config.json, add the project."],["commands/doctor.ts","Check every requirement and say how to fix it."]],note:"Has no runtime service calls: it is a client of the daemon, not part of it."},
+daemon:{x:500,y:60,l:"daemon",sz:"1.3k",role:"The process. Builds ctx, mounts /mcp, inits and starts every module, serves the web app and the live event stream.",files:[["main.ts","startDaemon(): MODULES in order, shutdown in reverse, daemon.json."],["server.ts","Viewer resolution, CSRF guard, /api, /mcp, /api/events, guest landing, SPA."],["router.ts","Route table with :params and per-route access control."],["sse.ts","Server-Sent Events, per-viewer filtering and sanitising, replay by Last-Event-ID."],["viewer.ts","Owner vs guest: loopback, tunnel, bearer token, owner session."]]},
+mcp:{x:830,y:60,l:"mcp",sz:"1.9k",role:"The MCP server: JSON-RPC 2.0 over Streamable HTTP at /mcp, and the registry every module fills with tools, resources and prompts.",files:[["server.ts","Sessions, tools/resources/prompts registry, per-call context (project, task from the agent's cwd)."],["stdio.ts","`vibeboard mcp`: each stdin line is POSTed to /mcp with the agent's cwd."],["protocol.ts","JSON-RPC shapes, version negotiation, URI templates, SSE framing."],["install.ts","Register at user scope in Claude Code, Codex, Claude Desktop, merging config files."]]},
+pages:{x:170,y:200,l:"pages",sz:"7.4k",role:"The boards of the project nav: explore pages (one per environment branch; the base page is the main checkout) and work pages (one per issue, PR or task, a scope of the board as before → after). Also the Git panel and code editor.",files:[["service.ts","PagesService: pages, scope, status and stats."],["gitwork.ts","Git panel working tree: status, hunks, stage, discard with undo, commit, push."],["gitpanel.ts","Fetch, update, which checkout a page acts on."],["code.ts","Code viewer: read and save files with compare-and-swap on a sha-256."],["frontier.ts","Routes known but not captured yet (\"Not explored yet\")."],["gitwork-mcp.ts","git_status/diff/stage/commit/stash for agents on their own checkout."]]},
+setup:{x:390,y:200,l:"setup",sz:"1.7k",role:"Project setup: a read-only init task proposes roles, environments and an explore budget; the owner confirms. Plus the Get started checklist and Auto-seed with AI.",files:[["service.ts","SetupService: propose, confirm (creates explore pages and role accounts)."],["onboarding.ts","Five-step checklist; \"Do the rest for me\" runs steps 3 to 5."],["seed.ts","A T3 seed task that writes a seed script creating one test account per role."],["validate.ts","Rejects anything that looks like a credential."]]},
+localenv:{x:610,y:200,l:"localenv",sz:"1.9k",role:"The app's backing services (database, auth, queues) run locally with Docker so captures never hit production.",files:[["service.ts","status(), up/down/seed/logs of the project's stack."],["docker.ts","Is Docker here and running; which runtime (Desktop, OrbStack, Colima…)."],["detect.ts","Compose files, Supabase, Prisma: what the repo already has."],["db.ts","Database tools that refuse any non-local target."],["stack.ts","Which compose project a checkout is connected to."]]},
+share:{x:830,y:200,l:"share",sz:"829",role:"Guest links and the public tunnel to the daemon.",files:[["guests.ts","Random token per link, stored only as sha256 plus a preview."],["tunnel.ts","zrok, Cloudflare quick tunnel or Tailscale Funnel as child processes."]]},
+board:{x:110,y:340,l:"board",sz:"9.3k",role:"Three services in one module: ProjectsService (repos and config), GitService (exact checkout state, plumbing only) and BoardService (lanes, screens, shots, versions). Also flow sync, file watchers, element maps and the design system.",files:[["board.ts","Versions: content-addressed PNGs, pixelmatch, confirm vs new version."],["git.ts","state(checkout): tree hash with a private index; refs/vibeboard/* writes."],["lens.ts","Which shot each screen shows for a given lens (working, ref, time travel)."],["sync.ts","Persist discovered flows as lanes, screens, arrows; never deletes."],["watcher.ts","fs.watch + polled HEAD; a commit queues affected flows."],["maps.ts","Element maps: boxes, selectors, React components behind a web shot."],["detect.ts","Propose a vibeboard.config.json from the repo."]]},
+comments:{x:300,y:340,l:"comments",sz:"2.4k",role:"Pins and notes with replies, guest approval, forwarding replies to a live task thread, attachments, and annotated renders for agents.",files:[["service.ts","CommentsService."],["render.ts","Draw the person's boxes, arrows and pen marks onto the PNG for the agent."],["mentions.ts","@screen, @screen v2, @task#3, device and role variants."],["visibility.ts","What a guest may see."],["target.ts","The DOM element (and React component) a pin is on."]]},
+runner:{x:500,y:340,l:"runner",sz:"12.5k",role:"The biggest module. Flow discovery, the run queue and scheduler, tables (devices) and leases, dev servers, the Maestro/Playwright/custom runners, warm checkouts and stations.",files:[["service.ts","RunnerService: requests → queued runs → tables by priority → execute."],["execute.ts","One run start to finish; never throws."],["discovery.ts","Which flows an app has and the screens each takes."],["steps.ts","Readable flow steps (\"Sign in as admin → Tap Settings\")."],["devservers.ts","One dev server per (checkout, name), lsof-verified, idle-stopped."],["tables.ts","Device slots, simulator boot, pinned status bar, dev build."],["stations.ts / station-service.ts","Threads in warm checkouts: switch, park, come back."],["warm.ts / prewarm.ts","vibeboard-owned worktrees and the warm-up to base."],["shot-runtime.mjs","Ships with the daemon; the repo's shot() helper imports it."]]},
+tasks:{x:700,y:340,l:"tasks",sz:"7.8k",role:"The comment → T3 → try → apply loop and the prompt templates. The heaviest caller of other services.",files:[["launch.ts","Start a task: comment, ask, explore, new-flow, fix-flow, regression, init, seed…"],["turns.ts","T3 thread states → task states; the turn end that captures a try."],["apply.ts","Land a try with plumbing; journaled and resumable."],["stationing.ts","Which thread gets a station and when."],["vars.ts / template.ts","Prompt variables from real data; a small {{#if}} template engine."],["prompts-service.ts","Templates: project override > machine override > default (prompts/*.md)."],["heal.ts","On failure, send the heal prompt with the error and log tail."],["memory.ts","Project memory given to every agent."]]},
+t3:{x:890,y:340,l:"t3",sz:"2.8k",role:"The session with the local T3 Code server: one WebSocket for streams and commands, HTTP for snapshots and uploads.",files:[["rpc.ts","Effect RPC framing: Request, Chunk, Ack after every chunk, Exit, Ping."],["service.ts","T3Service: launch threads, send turns, interrupt, settle, PRs."],["shell.ts","Live mirror of T3's projects and threads; turn-end detection."],["wire.ts","The subset of T3's protocol-2 shapes vibeboard uses."],["commands.ts","Deterministic command ids so retries never duplicate."]]},
+shared:{x:230,y:480,l:"shared",sz:"3.5k",role:"Types and pure helpers used by the daemon, the MCP server, the CLI and the web app. types.ts (2.2k lines) is the contract between modules.",files:[["types.ts","Domain types and VibeBoardEvent. Erasable TS only."],["config.ts","Shape of vibeboard.config.json with ${port}-style templates."],["variants.ts","Role and device variant keys of a screen."]],note:"Imported by every module and by web/src. No runtime state."},
+core:{x:500,y:480,l:"core",sz:"1.2k",role:"The seams: Ctx, Services, Module, Router, McpRegistry interfaces; the SQLite schema; the event bus; the logger.",files:[["context.ts","Every service interface. Read this first."],["db.ts","Open the db and migrate the schema."],["schema.sql","Every table."],["bus.ts","Event bus with a 500-event ring for SSE replay."]],note:"Imported by every module."},
+platform:{x:770,y:480,l:"platform",sz:"806",role:"Machine-wide settings, the notification inbox, owner unlock (passcode), credentials file.",files:[["settings.ts","Defaults plus only the owner's overrides (kv \"settings\")."],["notify.ts","Inbox, live notification events, optional macOS banner."],["owner.ts","Passcode (scrypt), hashed sessions, lockout by socket address."],["credentials.ts","Atomic shared writes to credentials.json."]]}
+};
+const E=[["tasks","board",66],["tasks","t3",18],["tasks","platform",17],["tasks","runner",12],["tasks","comments",12],["tasks","pages",8],["tasks","setup",6],
+["runner","board",48],["runner","pages",8],["runner","platform",8],["runner","tasks",6],["runner","localenv",6],["runner","setup",5],
+["pages","board",31],["pages","tasks",15],["pages","t3",9],["pages","runner",7],["pages","setup",2],["pages","comments",2],
+["setup","board",14],["setup","tasks",8],["setup","localenv",6],["setup","runner",3],["setup","pages",3],
+["board","pages",7],["board","t3",3],["board","runner",3],["board","tasks",2],["board","comments",2],["board","platform",3],
+["comments","board",4],["comments","tasks",2],["localenv","board",7],["localenv","setup",2],["mcp","board",8],["mcp","tasks",4],
+["t3","platform",3],["t3","board",2],["share","platform",4],["share","board",2],["daemon","share",3],["daemon","board",2],["cli","daemon",0]];
+const W=130,H=48,svg=document.getElementById('g'),ns='http://www.w3.org/2000/svg';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function clip(a,b){const dx=b.x-a.x,dy=b.y-a.y,s=Math.min(Math.abs((W/2+6)/(dx||1e-9)),Math.abs((H/2+6)/(dy||1e-9)));return{x:a.x+dx*s,y:a.y+dy*s}}
+let h='<defs><marker id="mo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#ff5c8a"/></marker><marker id="mi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#8fd3ff"/></marker></defs>';
+h+='<g font-family="Hanken Grotesk" font-size="12" fill="#a9c3dd"><text x="10" y="20">entry points</text><text x="10" y="160">features</text><text x="10" y="300" >domain</text><text x="10" y="440">foundation</text></g>';
+E.forEach(([a,b,n],i)=>{const p=clip(M[a],M[b]),q=clip(M[b],M[a]);const w=n?Math.max(1.2,Math.min(6,Math.sqrt(n))):1.2;
+h+=`<line class="edge" data-a="${a}" data-b="${b}" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" stroke-width="${w}" ${n?'':'stroke-dasharray="5 4"'}/>`;
+const mx=(p.x+q.x)/2,my=(p.y+q.y)/2;h+=`<text class="elabel" data-a="${a}" data-b="${b}" x="${mx}" y="${my+4}" text-anchor="middle">${n||'HTTP'}</text>`});
+for(const k in M){const m=M[k];h+=`<g class="node" tabindex="0" role="button" data-k="${k}" aria-label="${k} module"><rect x="${m.x-W/2}" y="${m.y-H/2}" width="${W}" height="${H}" rx="10"/><text x="${m.x}" y="${m.y-1}">${m.l}</text><text class="sz" x="${m.x}" y="${m.y+15}">${m.sz} lines</text></g>`}
+svg.innerHTML=h;
+const panel=document.getElementById('panel');
+function sel(k){const m=M[k];
+svg.querySelectorAll('.node').forEach(n=>{n.classList.toggle('on',n.dataset.k===k)});
+const linked=new Set([k]);
+svg.querySelectorAll('.edge').forEach(e=>{const o=e.dataset.a===k,i=e.dataset.b===k;e.classList.toggle('out',o);e.classList.toggle('in',i);e.classList.toggle('dim',!o&&!i);e.setAttribute('marker-end',o?'url(#mo)':i?'url(#mi)':'');if(o)linked.add(e.dataset.b);if(i)linked.add(e.dataset.a)});
+svg.querySelectorAll('.elabel').forEach(t=>t.classList.toggle('show',t.dataset.a===k||t.dataset.b===k));
+svg.querySelectorAll('.node').forEach(n=>n.classList.toggle('dim',!linked.has(n.dataset.k)));
+const out=E.filter(e=>e[0]===k).sort((a,b)=>b[2]-a[2]),inn=E.filter(e=>e[1]===k).sort((a,b)=>b[2]-a[2]);
+const ch=(arr,j,c)=>arr.length?arr.map(e=>`<button class="chip ${c}" data-go="${e[j]}">${esc(e[j])}${e[2]?' · '+e[2]:''}</button>`).join(''):'<span class="meta">none</span>';
+panel.innerHTML=`<h3>${esc(m.l)}</h3><div class="meta">src/${esc(k)}/ · ${esc(m.sz)} lines</div><p>${esc(m.role)}</p>${m.note?`<p class="meta">${esc(m.note)}</p>`:''}
+<div class="meta">Calls out to</div><div class="chips">${ch(out,1,'o')}</div><div class="meta">Called by</div><div class="chips">${ch(inn,0,'i')}</div>
+<div class="meta">Key files</div><ul>${m.files.map(f=>`<li><b>${esc(f[0])}</b>${esc(f[1])}</li>`).join('')}</ul>`;
+}
+svg.addEventListener('click',e=>{const n=e.target.closest('.node');if(n)sel(n.dataset.k)});
+svg.addEventListener('keydown',e=>{const n=e.target.closest('.node');if(n&&(e.key==='Enter'||e.key===' ')){e.preventDefault();sel(n.dataset.k)}});
+panel.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)sel(b.dataset.go)});
+sel('tasks');
+
+const T=[
+["Service locator (ctx.services)","A shared object where components register themselves and look each other up by name, instead of importing each other.","Every module puts its service on ctx.services in init(); others call ctx.services.runner.capture(…). The interfaces live in core/context.ts.","architecture"],
+["Content-addressed storage","Files are named by the hash of their bytes, so identical content is stored once and a name never changes meaning.","Screenshots, attachments and element maps live under projects/<id>/images and maps by hash. A map can be cached forever (web/src/state/maps.ts).","storage"],
+["Tree hash vs commit","A tree object is a snapshot of files; a commit wraps a tree with parents, author and message. Same files ⇒ same tree hash.","A shot stores the tree of the checkout, uncommitted files included. That is how \"uncommitted\" becomes a commit badge later: a commit with the same inputs.","git"],
+["Git plumbing","Low-level commands (commit-tree, write-tree, update-ref, merge-tree) that write objects and refs without touching the working tree, index or HEAD.","All of vibeboard's own git writes. Apply merges in memory with merge-tree --write-tree and lands with update-ref.","git"],
+["Compare-and-swap update-ref","git update-ref <ref> <new> <old> only moves the ref if it still points at <old>; otherwise it fails.","Stops Apply from overwriting a branch that moved while it was working. The code editor does the same with a file's sha-256 (409 file_changed).","git"],
+["Alternate index (GIT_INDEX_FILE)","Git lets you point at a different index file, so you can stage and write a tree without changing the user's real staging area.","board/git.ts copies your index to vibeboard-index and runs add -A on it to hash uncommitted work.","git"],
+["Linked worktree","A second working directory for the same repo, on its own branch, sharing objects. .git is a file there, not a folder.","Stations, warm slots and page worktrees are all worktrees vibeboard owns, under ~/.vibeboard/projects/<id>/.","git"],
+["Fast-forward-only merge","Moving a branch forward only if the new commit is a descendant; git refuses if local edits would be overwritten.","Apply's landing step in a checkout that has the target branch checked out. Git's refusal is the safety net.","git"],
+["Tainted run","A run whose code changed between its start and end, so its screenshots cannot be tied to one git state.","Kept to look at, never made into versions or tries (runner/execute.ts).","runner"],
+["Perceptual diff (pixelmatch)","Comparing two images pixel by pixel with a tolerance for anti-aliasing, returning a count of changed pixels.","A new shot becomes a version only when the diff says it changed; pixels changing while inputs didn't marks the screen flaky.","runner"],
+["Table and lease","A table is a device slot (simulator or browser). A lease is an exclusive, persisted hold on it by one run.","One flow at a time per simulator, because two Maestro runs kill each other's driver. Leases live in the leases table.","runner"],
+["Station","A kept checkout a thread works in, so node_modules, build caches and dev servers survive between threads.","Up to N per project. Threads waiting on you are parked (tree saved to a ref) so another thread can use the folder.","runner"],
+["Server-Sent Events + Last-Event-ID","A one-way HTTP stream of text events. Each event has an id; on reconnect the browser sends the last id it saw.","GET /api/events. core/bus.ts keeps 500 events so a reconnecting client gets what it missed, or is told to refetch.","web"],
+["Normalized store (zustand)","Keeping each entity once, keyed by id, instead of nested copies, so one update shows everywhere.","web/src/state/store.ts; live.ts applies each event to it.","web"],
+["MCP (Model Context Protocol)","A JSON-RPC 2.0 protocol for giving agents tools, readable resources and prompts. Transports: stdio or Streamable HTTP.","Every action in the app is also an MCP tool. Agents get them via `vibeboard mcp` (stdio pipe to /mcp).","agents"],
+["Streamable HTTP","MCP over HTTP: POST a request, the answer comes as JSON or an SSE stream; GET opens a stream for server notifications.","mcp/server.ts at /mcp, bearer token auth; capture reports progress notifications this way.","agents"],
+["Effect RPC framing","T3's WebSocket protocol: Request, then Chunk* and Exit. The client must Ack each Chunk and answer Ping.","t3/rpc.ts. Forgetting an Ack stalls the stream.","agents"],
+["Idempotent command ids","Giving each command a stable id so resending it after a network error is recognised as the same command.","Persisted before sending (t3/commands.ts), so a retried launch never creates two threads.","agents"],
+["Outbox","Queue outgoing messages locally and deliver them when the remote side is back.","Tasks in waiting-t3; messages to a busy station wait for the turn to end.","agents"],
+["Journaled steps","Write down each step of a long operation and check it before redoing, so a crash can resume.","The apply_journal: planned → landed → pushed → settled → resolved → cleaned.","git"],
+["Element map","A JSON description of what a screenshot shows: element boxes, selectors, styles and the React components behind them.","Made by the shot runtime during Playwright captures; powers hover inspection, comment targets and screen_text.","runner"],
+["Role variants","The same screen captured once per signed-in role (owner, member…), kept as one screen with several histories.","Device key like desktop@member on shots and comments (shared/variants.ts, runner/roles.ts).","runner"],
+["SQLite WAL","Write-ahead logging: writes go to a log file first, so readers never block on a writer.","node:sqlite with WAL; the daemon is the only writer.","storage"],
+["CSRF guard","Rejecting state-changing requests that come from another site's page in your browser.","daemon/server.ts checks origin on non-GET requests, since loopback means owner.","architecture"]
+];
+const box=document.getElementById('terms'),q=document.getElementById('q'),none=document.getElementById('none');
+function draw(){const s=q.value.trim().toLowerCase();const r=T.filter(t=>!s||t.join(' ').toLowerCase().includes(s));
+box.innerHTML=r.map(t=>`<div class="term"><h4>${esc(t[0])}</h4><p>${esc(t[1])}</p><p class="here"><b>Here:</b> ${esc(t[2])}</p></div>`).join('');none.style.display=r.length?'none':'block'}
+q.addEventListener('input',draw);draw();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "name": "vibeboard",
+  "baseBranch": "main",
+  "services": {
+    "web": {
+      "start": "node e2e/fixture/serve.mjs --port ${port}",
+      "port": { "range": [4800, 4899] },
+      "ready": { "url": "http://127.0.0.1:${port}/api/health", "timeoutSec": 240 }
+    }
+  },
+  "apps": {
+    "web": {
+      "title": "Board",
+      "platform": "web",
+      "runner": "playwright",
+      "flowsDir": "e2e",
+      "include": ["**/*.spec.ts"],
+      "inputs": ["web/src/**", "web/index.html", "web/public/**", "src/**", "e2e/fixture/**", "examples/demo-web/**", "package.json"],
+      "playwright": { "config": "e2e/playwright.config.ts", "service": "web" }
+    }
+  }
+}

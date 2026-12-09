@@ -1,0 +1,169 @@
+# vibeboard
+
+**Every screen of your app on one board, kept current by your e2e flows and tied to git. Pin a comment on a
+screen and a coding agent changes it.**
+
+vibeboard runs your end-to-end flows (Playwright for web, Maestro for iOS), lays every screenshot out as a board
+of user flows, and ties each one to the commit it came from. A comment pinned on a screenshot becomes a
+[T3 Code](https://t3.codes) thread that changes the code. When the agent's turn ends, the flows run again from its
+checkout and the result appears as a *try* next to the screen. You compare the tries, apply the one you like, and
+vibeboard lands it on the branch the screenshot came from.
+
+![The board of the bundled demo app: two flows, four screens, pinned comments and sticky notes, and the comments panel](docs/images/board.png)
+
+## Quick start
+
+You need Node.js 22.18 or newer, pnpm and git.
+
+```sh
+git clone https://github.com/Salman2301/vibeboard.git
+cd vibeboard
+pnpm install
+pnpm build                              # the web app, into web/dist
+pnpm exec playwright install chromium   # the browser for web captures
+npm install -g .                        # puts `vibeboard` on your PATH (a link to this checkout)
+vibeboard serve                         # starts vibeboard on http://127.0.0.1:4747 and opens it
+```
+
+On the empty Home page, **Try the demo project** adds a small demo app and captures its screens in a few seconds.
+To add your own app, click **Add your first project** and give the path of a git repository, or run
+`vibeboard init` inside the repository. vibeboard finds the apps and e2e flows and proposes a
+`vibeboard.config.json`; nothing is written until you confirm it. If the repository has flows, its board opens
+while they capture. If it has none yet, its setup page opens instead.
+
+`vibeboard doctor` checks what is installed and says how to fix what is missing. The CLI runs from this checkout,
+so keep the checkout where it is.
+
+## Connect T3 Code
+
+Comments turn into code changes through [T3 Code](https://t3.codes), which runs the coding agents. Without it the
+board, captures, comments and guest links all work; a comment just stays a comment.
+
+1. Start T3 Code on the same machine. vibeboard looks for it at `http://127.0.0.1:3773`.
+2. Pair them: run the command vibeboard shows on Home (or under Settings → Overview → T3 connection),
+
+   ```sh
+   t3 pair --scope orchestration:read --scope orchestration:operate --scope source-control:write --label vibeboard
+   ```
+
+   and paste the token it prints. The token is kept in `~/.vibeboard/credentials.json` (mode 0600).
+
+## How it works
+
+- **Projects** are git repositories with a `vibeboard.config.json` that lists the apps, their flows and the dev
+  servers the flows need.
+- **Flows** are your own Playwright specs and Maestro flows. Each screenshot becomes a screen on the board, along
+  with the git state it was taken at, and each flow becomes a lane.
+- **Comments** pinned on a screen go to T3 Code as threads, with the screenshot and the pinned element.
+- **Tries.** When a thread's turn ends, vibeboard runs the flows again from the thread's checkout and shows the
+  new screenshots next to the old ones. **Apply** lands the try on the branch the screenshot came from.
+- **Stations.** A thread does not get a fresh worktree. It works in one of the project's stations: a few
+  checkouts vibeboard keeps, with `node_modules`, the build caches and the dev servers still there from the last
+  thread. When a thread is applied, discarded or parked, its station takes the next one.
+- **Guests.** A guest link shares a board through a tunnel (zrok, cloudflared or Tailscale Funnel). Guests view
+  or comment, as their link allows, and the owner approves what goes to T3.
+- **Agents.** `vibeboard mcp install` registers vibeboard's MCP server with Claude Code, Codex and Claude Desktop,
+  so agents can capture screens, read the board and answer comments.
+
+[`docs/DESIGN.md`](docs/DESIGN.md) has the full design.
+
+## Requirements
+
+| For | You need |
+| --- | --- |
+| vibeboard itself | Node.js 22.18 or newer, pnpm, git |
+| Web captures | Playwright Chromium (`pnpm exec playwright install chromium`) |
+| iOS captures | macOS with Xcode's iOS simulators, Maestro and Java 17 |
+| Comments that change code | [T3 Code](https://t3.codes), paired with vibeboard |
+| Sharing with guests (optional) | zrok, cloudflared or Tailscale |
+| Local databases and services (optional) | Docker |
+
+Android is not supported yet. vibeboard is developed on macOS; the test suite also runs on Linux in CI.
+
+## CLI
+
+| Command | What it does |
+| --- | --- |
+| `vibeboard serve` | Run the daemon and open the app (`--port`, `--no-open`) |
+| `vibeboard init [path]` | Add a repo as a project and start capturing its flows |
+| `vibeboard capture` | Run the flows and print the screenshots |
+| `vibeboard projects` | List projects with a summary |
+| `vibeboard doctor` | Check the requirements and say how to fix what is missing |
+| `vibeboard mcp install` | Register the MCP server with your coding agents |
+| `vibeboard share` | Start, stop or show the sharing tunnel |
+
+`vibeboard --help` lists every command, and `vibeboard <command> --help` shows its options.
+
+## Your data
+
+vibeboard keeps its data (projects, screenshots, comments, settings, credentials) in `~/.vibeboard`. Set
+`VIBEBOARD_HOME` to use another folder, for example a temporary one to try vibeboard without touching your
+data. The daemon listens on `127.0.0.1` only: guests reach a board only through a tunnel you start and a guest
+link you create. vibeboard sends no telemetry.
+
+## Development
+
+```sh
+pnpm dev            # daemon with watch mode
+pnpm dev:web        # Vite dev server for the web app (proxies to the daemon)
+pnpm typecheck      # daemon, web and the e2e flows
+pnpm test           # unit tests
+pnpm test:e2e       # vibeboard's own Playwright flows, against a seeded instance (below)
+pnpm build          # production web bundle into web/dist
+```
+
+[`CONTRIBUTING.md`](CONTRIBUTING.md) says what to run before a pull request.
+
+### vibeboard's own e2e flows
+
+vibeboard is a project on its own board. `vibeboard.config.json` at the repo root has one app, `web` ("Board"):
+its flows are the Playwright specs in `e2e/`, and its service is a seeded, isolated vibeboard instance.
+`vibeboard init` in the main checkout uses that config as it is. A capture then runs the flows, and every
+`shot()` in them becomes a screen on the board.
+
+`node e2e/fixture/serve.mjs --port <port>` starts the instance. It makes a temp folder
+`<tmp>/vibeboard-e2e-<port>/` with its own `VIBEBOARD_HOME` (never `~/.vibeboard`), builds `web/` into
+`node_modules/.cache` (never `web/dist`), and seeds a "Pulse" project from `examples/demo-web`. The seed has two
+captures, comments, board items, annotations and a guest link; `e2e/fixture/seed-data.json` lists them.
+`/api/health` answers once seeding is done (about 12 s). T3 points at a dead address, so the instance never pairs
+with T3, opens a tunnel or registers MCP clients. Stop it with Ctrl-C or SIGTERM, which removes the temp folder.
+
+```sh
+pnpm test:e2e                                    # starts an instance on 4810 (or reuses one there), runs every flow
+node e2e/fixture/serve.mjs --port 4820           # or keep one running, and in another terminal:
+VIBEBOARD_BASE_URL=http://127.0.0.1:4820 pnpm exec playwright test -c e2e/playwright.config.ts e2e/board.spec.ts
+```
+
+Writing a flow:
+
+- Start the spec with `// vibeboard: <Lane title>`. The lane takes the title of the spec's first `test()`, so
+  give that test the same title.
+- Take a screen with `shot(page, testInfo, "<screen-id>")` from `e2e/vibeboard.ts`. Screen ids are unique across
+  all specs.
+- The board labels each screen with the last string literal in a `getBy*`, `click`, `fill` or `goto` before its
+  `shot()`. Use string literals for the action that leads to the shot and regexes for checks.
+- The browser here is the owner. `e2e/vibeboard.ts` has helpers that open pages (`openHome`, `openBoard`,
+  `openScreen`), wait for the board, call the API, and open guest or remote browsers. They also freeze the clock,
+  so seeded times always read "3 hr. ago".
+- A flow that changes data puts it back, so the other flows still see the seed in any order.
+- Paint over values that change between runs before a shot: `paintOverSeedValues` (commit SHAs, fixture paths),
+  `paintOverTimesSince` (times of what the flow made) and `paintOver`. Two fresh instances then give the same shots.
+
+Between captures vibeboard keeps the instance running, as it does any dev server (the idle minutes are under
+Settings → Tables → Dev servers). The instance keeps the web build and daemon code it started with. After you
+change `web/` or `src/`, stop it on the Stations page (Dev servers, Stop) before the next capture.
+
+## Layout
+
+- `src/` daemon, CLI, runner (flow execution), T3 integration, tasks, MCP server
+- `web/` React board app
+- `test/` unit and integration tests
+- `e2e/` vibeboard's own Playwright flows, their helpers (`vibeboard.ts`) and the seeded instance (`fixture/`)
+- `examples/demo-web/` the demo app: Home's "Try the demo project", the tests and the e2e seed
+- `brand/` logo and icon assets
+- `docs/` design notes and plans
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Keep the NOTICE file and the attribution in it
+when you redistribute vibeboard or a derivative of it.

@@ -1,0 +1,25 @@
+{
+  "authenticated": true,
+  "auth": {
+    "policy": "remote-reachable",
+    "bootstrapMethods": [
+      "desktop-bootstrap",
+      "one-time-token"
+    ],
+    "sessionMethods": [
+      "browser-session-cookie",
+      "bearer-access-token",
+      "dpop-access-token"
+    ],
+    "sessionCookieName": "t3_session_3773",
+    "serverUpdateScope": "environment:maintain"
+  },
+  "scopes": [
+    "orchestration:read"
+  ],
+  "permissions": [
+    "orchestration:read"
+  ],
+  "sessionMethod": "bearer-access-token",
+  "expiresAt": "2026-10-25T16:16:02.357Z"
+}

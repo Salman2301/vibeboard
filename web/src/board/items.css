@@ -1,0 +1,60 @@
+/* Board items (BoardItems.tsx): images, text blocks, stickies and labels on the whiteboard. Sticky colours are a fixed
+   light palette with dark text in both themes, like board notes. */
+
+.board-item { position: relative; box-sizing: border-box; color: var(--text); }
+.board-item.is-editable { cursor: grab; }
+.board-item.is-editing { cursor: auto; }
+
+.board-item--yellow { --item-bg: #fff3b0; }
+.board-item--pink { --item-bg: #ffd6e8; }
+.board-item--green { --item-bg: #d4f5d0; }
+.board-item--blue { --item-bg: #d6e8ff; }
+.board-item--purple { --item-bg: #e6dcff; }
+.board-item--gray { --item-bg: #ececec; }
+
+/* No overflow: hidden on the card itself: the toolbar sits above it (bottom: 100%) and would be clipped away, which
+   left images and stickies without a delete button. The image and the sticky's text clip themselves instead. */
+.board-item--image { border-radius: var(--radius-md); background: var(--surface-2); box-shadow: 0 6px 16px rgb(0 0 0 / 0.12); }
+.board-item__img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: inherit; user-select: none; pointer-events: none; }
+.board-item__missing { display: grid; place-items: center; height: 100%; color: var(--text-muted); font-size: var(--text-sm); }
+
+.board-item--text { padding: var(--space-2) var(--space-3); font-size: var(--text-lg); line-height: var(--leading-normal); }
+.board-item--sticky {
+  padding: 14px 16px; border-radius: var(--note-radius); background: var(--item-bg); color: #1d1d1f;
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.12); transform: rotate(-0.8deg); font-size: var(--text-md); line-height: var(--leading-normal);
+}
+.board-item--sticky .board-item__text { height: 100%; overflow: hidden; }
+.board-item--label { padding: var(--space-1) var(--space-2); font-size: 44px; font-weight: var(--weight-bold); line-height: 1.15; letter-spacing: -0.01em; }
+.board-item--label .board-item__text { border-left: 6px solid var(--item-bg); padding-left: var(--space-3); }
+
+.board-item__text { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.2em; }
+.board-item__placeholder { color: var(--text-muted); font-style: italic; font-size: var(--text-md); font-weight: var(--weight-regular); }
+.board-item--sticky .board-item__placeholder { color: rgb(0 0 0 / 0.45); }
+.board-item__editor {
+  display: block; width: 100%; min-height: 3em; box-sizing: border-box; resize: none; border: 0; outline: 2px solid var(--focus-ring); border-radius: var(--radius-sm);
+  background: transparent; color: inherit; font: inherit; line-height: inherit; padding: 0;
+}
+.board-item--sticky .board-item__editor { height: 100%; }
+
+.board-item__tools {
+  position: absolute; left: 0; bottom: 100%; margin-bottom: 6px; display: none; align-items: center; gap: 4px; padding: 3px 4px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-md); white-space: nowrap;
+}
+/* A bridge over the gap: the pointer on its way up to the toolbar keeps the card hovered. */
+.board-item__tools::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 8px; }
+.board-item:hover .board-item__tools, .board-item:focus-within .board-item__tools, .board-item.is-selected .board-item__tools { display: inline-flex; }
+.board-item.is-editing .board-item__tools { display: none; }
+/* Selected (a click; Delete/Backspace asks to delete it): ringed and above the cards around it. */
+.board-item.is-selected { outline: 2px solid var(--accent); outline-offset: 3px; }
+.react-flow__node:has(> .board-item.is-selected) { z-index: 10 !important; }
+.board-item__swatch { width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgb(0 0 0 / 0.2); background: var(--item-bg); cursor: pointer; padding: 0; }
+.board-item__swatch.is-on { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+
+.board-item__resize {
+  position: absolute; right: 0; bottom: 0; width: 18px; height: 18px; cursor: nwse-resize; opacity: 0;
+  background: linear-gradient(135deg, transparent 50%, var(--accent) 50%); border-bottom-right-radius: var(--radius-md);
+}
+.board-item:hover .board-item__resize, .board-item.is-selected .board-item__resize { opacity: 0.85; }
+
+/* Design badge on screen cards (a design-system change reaches the screen). */
+.screen-node__design { display: inline-flex; align-items: center; gap: 3px; }

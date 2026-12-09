@@ -1,0 +1,56 @@
+/* The code viewer (web/src/code/CodeViewer.tsx): a full-screen layer above the board and the version viewer. */
+
+.cv-scrim { position: fixed; inset: 0; z-index: calc(var(--z-viewer) + 1); background: var(--scrim-strong); animation: board-fade var(--duration-base) var(--ease-out); }
+.cv {
+  position: fixed; z-index: calc(var(--z-viewer) + 1); top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: min(1240px, 96vw); height: min(960px, 94vh); display: flex; flex-direction: column;
+  background: var(--surface); border-radius: var(--radius-xl); box-shadow: var(--shadow-overlay); overflow: hidden;
+  animation: board-vv-in var(--duration-base) var(--ease-out);
+}
+.cv:focus { outline: none; }
+@media (max-width: 720px) {
+  .cv { inset: 0; top: 0; left: 0; transform: none; width: 100vw; height: 100dvh; border-radius: 0; }
+}
+
+.cv__head { flex: none; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.cv__titles { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cv__path { display: flex; align-items: center; min-width: 0; overflow: hidden; white-space: nowrap; font-family: var(--font-mono); font-size: var(--text-sm); color: var(--text-muted); }
+.cv__seg { flex: none; }
+.cv__seg--file { color: var(--text); font-weight: var(--weight-semibold); }
+.cv__sep { margin: 0 2px; color: var(--text-faint); }
+.cv__dirty { flex: none; width: 8px; height: 8px; margin-left: var(--space-2); border-radius: 50%; background: var(--status-needs-solid); }
+.cv__trail { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; font-size: var(--text-xs); color: var(--text-faint); }
+.cv__crumb { display: inline-flex; align-items: center; gap: 2px; }
+.cv__crumb-btn { border: 0; background: none; padding: 1px 4px; border-radius: var(--radius-xs); font: inherit; font-family: var(--font-mono); color: var(--text-muted); cursor: pointer; }
+.cv__crumb-btn:hover { background: var(--surface-2); color: var(--text); }
+.cv__crumb-btn.is-inner { color: var(--text); font-weight: var(--weight-semibold); }
+.cv__crumb-btn.is-lib { color: var(--text-faint); font-style: italic; }
+.cv__meta { flex: none; display: flex; align-items: center; gap: var(--space-2); }
+.cv__walk { font-size: var(--text-xs); color: var(--text-muted); white-space: nowrap; }
+.cv__walk-btn { border: 0; background: none; padding: 0; font: inherit; color: var(--link); cursor: pointer; }
+.cv__walk-btn:hover { text-decoration: underline; }
+.cv__actions { flex: none; display: flex; align-items: center; gap: var(--space-1); }
+
+.cv__note { flex: none; display: flex; align-items: center; gap: var(--space-2); margin: 0; padding: 6px var(--space-4); font-size: var(--text-sm); color: var(--text-muted); background: var(--surface-2); border-bottom: 1px solid var(--border); }
+.cv__saved { flex: none; display: flex; align-items: center; gap: var(--space-2); padding: 6px var(--space-3) 6px var(--space-4); font-size: var(--text-sm); background: var(--status-done-bg); color: var(--status-done-fg); border-bottom: 1px solid var(--status-done-border); }
+.cv__saved-text { flex: 1; min-width: 0; }
+
+.cv__body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.cv__body--list { overflow: auto; padding: var(--space-3) var(--space-4); }
+.cv__editor { flex: 1; min-height: 0; overflow: hidden; }
+.cv__editor .cm-editor { height: 100%; }
+.cv__wait { flex: 1; display: flex; align-items: center; justify-content: center; }
+
+.cv__find-title { margin: 0; font-size: var(--text-lg); font-weight: var(--weight-bold); }
+.cv__find-sub { margin: 0; font-size: var(--text-sm); color: var(--text-muted); }
+.cv__hits { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.cv__hit { width: 100%; display: grid; grid-template-columns: auto 1fr auto; gap: var(--space-3); align-items: baseline; text-align: left; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); padding: var(--space-2) var(--space-3); cursor: pointer; color: var(--text); }
+.cv__hit:hover { background: var(--surface-2); }
+.cv__hit-path { font-size: var(--text-sm); }
+.cv__hit-text { font-size: var(--text-xs); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.cv__compare { max-height: 60vh; overflow: auto; }
+.cv__compare-legend { margin: 0 0 var(--space-2); font-size: var(--text-xs); display: flex; gap: var(--space-3); }
+
+/* Dialogs and popovers opened from the viewer (unsaved edits, a conflict) stack above it, as toasts do. */
+body:has(.cv) .overlay, body:has(.cv) .popover { z-index: calc(var(--z-viewer) + 2); }
