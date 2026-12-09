@@ -251,6 +251,21 @@ export interface GitDeps {
   warn?(msg: string, data?: unknown): void;
 }
 
+/** A lock on vibeboard's own index older than this was left by a git that died (its `add -A` takes seconds). */
+export const STALE_LOCK_MS = 10 * 60_000;
+
+/**
+ * Removes `<git dir>/vibeboard-index.lock` when it is older than STALE_LOCK_MS. A git killed mid-write leaves it,
+ * and every later `add` into that index then fails ("Another git process seems to be running"), so the checkout's
+ * git state stays unknown for good. The index is vibeboard's own copy, never the repo's real index.
+ */
+export async function removeStaleLock(lock: string, maxAgeMs = STALE_LOCK_MS): Promise<boolean> {
+  const info = await stat(lock).catch(() => null);
+  if (!info || Date.now() - info.mtimeMs < maxAgeMs) return false;
+  await unlink(lock).catch(() => {});
+  return true;
+}
+
 export class GitServiceImpl implements GitService {
   private deps: GitDeps;
   private paths = new Map<string, CheckoutPaths>();
@@ -374,6 +389,7 @@ export class GitServiceImpl implements GitService {
 
   /** Copy the real index over ours when ours is missing or older (keeps stat data between calls). */
   private async syncVibeBoardIndex(paths: CheckoutPaths): Promise<void> {
+    await removeStaleLock(`${paths.vibeboardIndex}.lock`);
     const real = await stat(paths.index).catch(() => null);
     const ours = await stat(paths.vibeboardIndex).catch(() => null);
     if (!real) {
