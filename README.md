@@ -112,7 +112,8 @@ pnpm test:e2e       # vibeboard's own Playwright flows, against a seeded instanc
 pnpm build          # production web bundle into web/dist
 ```
 
-[`CONTRIBUTING.md`](CONTRIBUTING.md) says what to run before a pull request.
+[`CONTRIBUTING.md`](CONTRIBUTING.md) says what to run before a pull request. [`AGENTS.md`](AGENTS.md) is the
+same ground for coding agents: layout, conventions and gotchas.
 
 ### vibeboard's own e2e flows
 
