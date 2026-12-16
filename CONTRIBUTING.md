@@ -21,6 +21,7 @@ pnpm test:e2e    # vibeboard's own flows (see the README), when you change the w
 ```
 
 - Keep each pull request to one change, and add or update a test for it.
+- Using a coding agent? Point it at [`AGENTS.md`](AGENTS.md) (layout, conventions, gotchas).
 - Read [`docs/DESIGN.md`](docs/DESIGN.md) before a larger change, and open an issue first to talk it through.
 - Try the app without touching your real data: set `VIBEBOARD_HOME` to a temporary folder.
 
