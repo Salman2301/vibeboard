@@ -1,13 +1,13 @@
-# vibeboard
+# Vibeboard
 
 **Every screen of your app on one board, kept current by your e2e flows and tied to git. Pin a comment on a
 screen and a coding agent changes it.**
 
-vibeboard runs your end-to-end flows (Playwright for web, Maestro for iOS), lays every screenshot out as a board
+Vibeboard runs your end-to-end flows (Playwright for web, Maestro for iOS), lays every screenshot out as a board
 of user flows, and ties each one to the commit it came from. A comment pinned on a screenshot becomes a
 [T3 Code](https://t3.codes) thread that changes the code. When the agent's turn ends, the flows run again from its
 checkout and the result appears as a *try* next to the screen. You compare the tries, apply the one you like, and
-vibeboard lands it on the branch the screenshot came from.
+Vibeboard lands it on the branch the screenshot came from.
 
 ![The board of the bundled demo app: two flows, four screens, pinned comments and sticky notes, and the comments panel](docs/images/board.png)
 
@@ -27,7 +27,7 @@ vibeboard serve                         # starts vibeboard on http://127.0.0.1:4
 
 On the empty Home page, **Try the demo project** adds a small demo app and captures its screens in a few seconds.
 To add your own app, click **Add your first project** and give the path of a git repository, or run
-`vibeboard init` inside the repository. vibeboard finds the apps and e2e flows and proposes a
+`vibeboard init` inside the repository. Vibeboard finds the apps and e2e flows and proposes a
 `vibeboard.config.json`; nothing is written until you confirm it. If the repository has flows, its board opens
 while they capture. If it has none yet, its setup page opens instead.
 
@@ -39,8 +39,8 @@ so keep the checkout where it is.
 Comments turn into code changes through [T3 Code](https://t3.codes), which runs the coding agents. Without it the
 board, captures, comments and guest links all work; a comment just stays a comment.
 
-1. Start T3 Code on the same machine. vibeboard looks for it at `http://127.0.0.1:3773`.
-2. Pair them: run the command vibeboard shows on Home (or under Settings → Overview → T3 connection),
+1. Start T3 Code on the same machine. Vibeboard looks for it at `http://127.0.0.1:3773`.
+2. Pair them: run the command Vibeboard shows on Home (or under Settings → Overview → T3 connection),
 
    ```sh
    t3 pair --scope orchestration:read --scope orchestration:operate --scope source-control:write --label vibeboard
@@ -55,14 +55,14 @@ board, captures, comments and guest links all work; a comment just stays a comme
 - **Flows** are your own Playwright specs and Maestro flows. Each screenshot becomes a screen on the board, along
   with the git state it was taken at, and each flow becomes a lane.
 - **Comments** pinned on a screen go to T3 Code as threads, with the screenshot and the pinned element.
-- **Tries.** When a thread's turn ends, vibeboard runs the flows again from the thread's checkout and shows the
+- **Tries.** When a thread's turn ends, Vibeboard runs the flows again from the thread's checkout and shows the
   new screenshots next to the old ones. **Apply** lands the try on the branch the screenshot came from.
 - **Stations.** A thread does not get a fresh worktree. It works in one of the project's stations: a few
-  checkouts vibeboard keeps, with `node_modules`, the build caches and the dev servers still there from the last
+  checkouts Vibeboard keeps, with `node_modules`, the build caches and the dev servers still there from the last
   thread. When a thread is applied, discarded or parked, its station takes the next one.
 - **Guests.** A guest link shares a board through a tunnel (zrok, cloudflared or Tailscale Funnel). Guests view
   or comment, as their link allows, and the owner approves what goes to T3.
-- **Agents.** `vibeboard mcp install` registers vibeboard's MCP server with Claude Code, Codex and Claude Desktop,
+- **Agents.** `vibeboard mcp install` registers Vibeboard's MCP server with Claude Code, Codex and Claude Desktop,
   so agents can capture screens, read the board and answer comments.
 
 [`docs/DESIGN.md`](docs/DESIGN.md) has the full design.
@@ -71,14 +71,14 @@ board, captures, comments and guest links all work; a comment just stays a comme
 
 | For | You need |
 | --- | --- |
-| vibeboard itself | Node.js 22.18 or newer, pnpm, git |
+| Vibeboard itself | Node.js 22.18 or newer, pnpm, git |
 | Web captures | Playwright Chromium (`pnpm exec playwright install chromium`) |
 | iOS captures | macOS with Xcode's iOS simulators, Maestro and Java 17 |
-| Comments that change code | [T3 Code](https://t3.codes), paired with vibeboard |
+| Comments that change code | [T3 Code](https://t3.codes), paired with Vibeboard |
 | Sharing with guests (optional) | zrok, cloudflared or Tailscale |
 | Local databases and services (optional) | Docker |
 
-Android is not supported yet. vibeboard is developed on macOS; the test suite also runs on Linux in CI.
+Android is not supported yet. Vibeboard is developed on macOS; the test suite also runs on Linux in CI.
 
 ## CLI
 
@@ -96,10 +96,10 @@ Android is not supported yet. vibeboard is developed on macOS; the test suite al
 
 ## Your data
 
-vibeboard keeps its data (projects, screenshots, comments, settings, credentials) in `~/.vibeboard`. Set
-`VIBEBOARD_HOME` to use another folder, for example a temporary one to try vibeboard without touching your
+Vibeboard keeps its data (projects, screenshots, comments, settings, credentials) in `~/.vibeboard`. Set
+`VIBEBOARD_HOME` to use another folder, for example a temporary one to try Vibeboard without touching your
 data. The daemon listens on `127.0.0.1` only: guests reach a board only through a tunnel you start and a guest
-link you create. vibeboard sends no telemetry.
+link you create. Vibeboard sends no telemetry.
 
 ## Development
 
@@ -115,10 +115,10 @@ pnpm build          # production web bundle into web/dist
 [`CONTRIBUTING.md`](CONTRIBUTING.md) says what to run before a pull request. [`AGENTS.md`](AGENTS.md) is the
 same ground for coding agents: layout, conventions and gotchas.
 
-### vibeboard's own e2e flows
+### Vibeboard's own e2e flows
 
-vibeboard is a project on its own board. `vibeboard.config.json` at the repo root has one app, `web` ("Board"):
-its flows are the Playwright specs in `e2e/`, and its service is a seeded, isolated vibeboard instance.
+Vibeboard is a project on its own board. `vibeboard.config.json` at the repo root has one app, `web` ("Board"):
+its flows are the Playwright specs in `e2e/`, and its service is a seeded, isolated Vibeboard instance.
 `vibeboard init` in the main checkout uses that config as it is. A capture then runs the flows, and every
 `shot()` in them becomes a screen on the board.
 
@@ -150,7 +150,7 @@ Writing a flow:
 - Paint over values that change between runs before a shot: `paintOverSeedValues` (commit SHAs, fixture paths),
   `paintOverTimesSince` (times of what the flow made) and `paintOver`. Two fresh instances then give the same shots.
 
-Between captures vibeboard keeps the instance running, as it does any dev server (the idle minutes are under
+Between captures Vibeboard keeps the instance running, as it does any dev server (the idle minutes are under
 Settings → Tables → Dev servers). The instance keeps the web build and daemon code it started with. After you
 change `web/` or `src/`, stop it on the Stations page (Dev servers, Stop) before the next capture.
 
@@ -159,7 +159,7 @@ change `web/` or `src/`, stop it on the Stations page (Dev servers, Stop) before
 - `src/` daemon, CLI, runner (flow execution), T3 integration, tasks, MCP server
 - `web/` React board app
 - `test/` unit and integration tests
-- `e2e/` vibeboard's own Playwright flows, their helpers (`vibeboard.ts`) and the seeded instance (`fixture/`)
+- `e2e/` Vibeboard's own Playwright flows, their helpers (`vibeboard.ts`) and the seeded instance (`fixture/`)
 - `examples/demo-web/` the demo app: Home's "Try the demo project", the tests and the e2e seed
 - `brand/` logo and icon assets
 - `docs/` design notes and plans
@@ -167,4 +167,4 @@ change `web/` or `src/`, stop it on the Stations page (Dev servers, Stop) before
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Keep the NOTICE file and the attribution in it
-when you redistribute vibeboard or a derivative of it.
+when you redistribute Vibeboard or a derivative of it.
