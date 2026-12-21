@@ -18,7 +18,8 @@
 [data-theme="light"] {
   color-scheme: light;
 }
-[data-theme="dark"] {
+[data-theme="dark"],
+.on-ink {
   color-scheme: dark;
 }
 [data-theme="system"] {
@@ -30,7 +31,13 @@
   }
 }
 
-:root {
+/* The frame around the page: rail and project nav. Ink in both themes; the page lies on it like a sheet. It stands
+   apart from the tokens below, so that .on-ink (which is always the dark side of them) keeps the same frame. */
+:root { --frame: light-dark(#16161a, #08080a); }
+
+/* .on-ink (the frame, the Ask pill) works the tokens out again, so it is dark in the light theme too. */
+:root,
+.on-ink {
   /* ── Brand primitives (theme-independent) ─────────────────────────── */
   --brand-ink: #16161a;
   --brand-lime: #c6f432;
@@ -43,7 +50,7 @@
   --surface: light-dark(#ffffff, #17171b);
   --surface-2: light-dark(#f8f8f5, #1c1c21); /* raised / zebra / inputs */
   --surface-3: light-dark(#f0f0ec, #24242a); /* hover, pressed, selected */
-  --border: light-dark(#d9d9d3, #2c2c33); /* dividers, card edges (decorative) */
+  --border: light-dark(#dddcd5, #2a2a31); /* dividers, card edges (decorative) */
   --border-strong: light-dark(#8c8c94, #6c6c78); /* inputs, controls: ≥3:1 */
   --text: light-dark(#16161a, #f4f4f1);
   --text-muted: light-dark(#6b6b73, #a1a1aa);
@@ -51,6 +58,10 @@
   --text-inverse: light-dark(#ffffff, #16161a);
   --scrim: light-dark(rgb(22 22 26 / 0.32), rgb(0 0 0 / 0.5));
   --scrim-strong: light-dark(rgb(22 22 26 / 0.55), rgb(0 0 0 / 0.7));
+
+  /* How the page lies on the frame. */
+  --sheet-inset: 8px;
+  --sheet-radius: 16px;
 
   /* ── Accent & interaction ─────────────────────────────────────────── */
   --accent: var(--brand-lime); /* brand fill: NEW, latest, fresh highlights */
@@ -152,10 +163,10 @@
 
   /* ── Board ────────────────────────────────────────────────────────── */
   --board-bg: var(--bg);
-  --board-dot: light-dark(#d4d4ce, #26262d);
+  --board-dot: light-dark(#d0d0c9, #28282f);
   --board-dot-size: 1px;
   --board-dot-gap: 24px; /* world px: the grid moves and scales with the board */
-  --board-lane-band: light-dark(rgb(22 22 26 / 0.025), rgb(255 255 255 / 0.025));
+  --board-lane-band: light-dark(rgb(22 22 26 / 0.035), rgb(255 255 255 / 0.03));
   --board-lane-rule: light-dark(#d9d9d3, #26262d);
   --board-section-rule: var(--text);
   --board-section-rule-width: 3px;
@@ -170,6 +181,9 @@
   --board-node-shadow: var(--shadow-md);
   --board-shot-bg: #111111;
   --board-shot-radius: 10px;
+  /* A screenshot lying on the board. */
+  --board-shot-shadow: 0 1px 2px light-dark(rgb(22 22 26 / 0.1), rgb(0 0 0 / 0.5)), 0 14px 36px -12px light-dark(rgb(22 22 26 / 0.28), rgb(0 0 0 / 0.8));
+  --board-shot-shadow-lift: 0 2px 4px light-dark(rgb(22 22 26 / 0.12), rgb(0 0 0 / 0.6)), 0 28px 56px -16px light-dark(rgb(22 22 26 / 0.4), rgb(0 0 0 / 0.9));
 
   /* Comment pin: ink with a lime number, like the mark. State rings use status tokens. */
   --pin-size: 28px;
@@ -239,7 +253,8 @@
   --text-2xl: 22px;
   --text-3xl: 26px; /* lane titles */
   --text-4xl: 32px;
-  --text-5xl: 40px; /* section bands */
+  --text-5xl: 40px;
+  --text-6xl: 56px; /* Home, section bands */
 
   --leading-tight: 1.1;
   --leading-snug: 1.3;
@@ -252,6 +267,7 @@
   --weight-heavy: 800;
 
   --tracking-display: -0.025em; /* 26px and up */
+  --tracking-poster: -0.045em; /* 40px and up */
   --tracking-tight: -0.01em;
   --tracking-caps: 0.08em; /* uppercase small labels */
 
@@ -289,9 +305,9 @@
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* pop-in chips */
 
   /* ── Layout ───────────────────────────────────────────────────────── */
-  --topbar-h: 44px;
+  --topbar-h: 48px;
   --sidebar-w: 360px;
-  --rail-w: 48px; /* project rail */
+  --rail-w: 56px; /* project rail */
   --tabbar-h: 58px; /* phone, plus safe-area */
   --control-h-sm: 28px;
   --control-h-md: 32px;

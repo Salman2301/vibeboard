@@ -172,7 +172,7 @@ export function OverviewSection() {
                   <Link to={paths.task(pmap[t.projectId]?.slug ?? "", t.number)} className="ov-list__name ov-list__link">
                     {t.title}
                   </Link>
-                  <TaskStateChip state={t.state} />
+                  <TaskStateChip state={t.state} kind={t.kind} />
                 </li>
               ))}
             </ul>

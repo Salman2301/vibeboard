@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { HttpError } from "../core/context.ts";
 import type { CommentInput, CommentsService, Ctx, Services } from "../core/context.ts";
+import { DbMemo } from "../core/memo.ts";
 import { newId, now, sha256 } from "../core/util.ts";
 import type { AppConfig } from "../shared/config.ts";
 import { deviceIdsOf } from "../shared/devices.ts";
@@ -27,7 +28,8 @@ export const OWNER: Author = { kind: "owner", name: "Owner" };
 export interface CommentFilter {
   status?: "open" | "resolved" | "all";
   approval?: Approval | "all";
-  screenId?: string;
+  /** null: only the notes on no screen. */
+  screenId?: string | null;
 }
 
 export interface CommentsServiceOptions {
@@ -48,6 +50,8 @@ const excerpt = (text: string, max = 140): string => (text.length > max ? `${tex
 export class CommentsServiceImpl implements CommentsService {
   readonly #ctx: Ctx;
   readonly #store: CommentStore;
+  /** Lists handed out again while the database is unchanged (routes.ts). */
+  readonly memo: DbMemo;
   readonly #onChange: ((projectId: Id, commentId: Id) => void) | undefined;
   readonly #inflight = new Set<Promise<unknown>>();
   readonly #forwarding = new Set<Id>();
@@ -57,6 +61,7 @@ export class CommentsServiceImpl implements CommentsService {
   constructor(ctx: Ctx, options: CommentsServiceOptions = {}) {
     this.#ctx = ctx;
     this.#store = new CommentStore(ctx.db);
+    this.memo = new DbMemo(ctx.db);
     this.#onChange = options.onChange;
   }
 
@@ -70,7 +75,7 @@ export class CommentsServiceImpl implements CommentsService {
   list(projectId: Id, filter: CommentFilter = {}): Comment[] {
     const project = this.#requireProject(projectId);
     const screenIds = filter.screenId ? this.#store.screens(project.id).keysFor(filter.screenId) : null;
-    return this.#store.comments(project.id, { status: filter.status ?? "all", approval: filter.approval ?? "all", screenIds });
+    return this.#store.comments(project.id, { status: filter.status ?? "all", approval: filter.approval ?? "all", screenIds, notes: filter.screenId === null });
   }
 
   get(id: Id): Comment {

@@ -1,6 +1,9 @@
 // vibeboard.config.json `localEnv`: its validation (called from validateConfig in src/board/config-file.ts) and
 // the plan the local environment runs: what the config says, with detection filling what it leaves out. The
-// env merged into captures comes from the config only: an example file's values are shown, never applied.
+// env merged into captures comes from the config, or from detection when the config names no start command
+// (vibeboard's own Postgres, or a SQLite app's database file and local secrets). A relative SQLite `file:` URL
+// becomes an absolute one under the project folder, so every checkout shares one database file.
+import { dirname, isAbsolute, join } from "node:path";
 import type { DetectedStack, LocalEnvConfig, LocalEnvPlan } from "../shared/localenv.ts";
 
 const KEYS = ["enabled", "compose", "up", "down", "seed", "env", "migrate", "cleanup"];
@@ -81,13 +84,43 @@ export function seedTargetProblem(env: Record<string, string>, productionData: b
   return null;
 }
 
-/** The config's localEnv over the detected proposal. */
-export function planOf(configured: LocalEnvConfig | null | undefined, detected: DetectedStack): { plan: LocalEnvPlan; source: "config" | "detected" | "none" } {
+/**
+ * A SQLite URL with an absolute path: `file:./data.db?x` relative to `base` (Prisma resolves it next to the schema,
+ * other clients from the app's folder), so every checkout of the project reads and writes the same database file.
+ */
+export function absoluteFileUrl(value: string, base: string): string {
+  const m = /^file:(?!\/\/)(.*?)(\?.*)?$/i.exec(value.trim());
+  if (!m || !m[1] || isAbsolute(m[1])) return value;
+  return `file:${join(base, m[1])}${m[2] ?? ""}`;
+}
+
+/** A database key's bare relative SQLite path (`DATABASE_URL=data/app.db`), made absolute under `base`; others as given. */
+export function absoluteSqlitePath(key: string, value: string, base: string): string {
+  const v = value.trim();
+  if (!/(^|_)(DATABASE|DB|SQLITE)(_[A-Z0-9]+)*(_URL|_PATH|_FILE)?$/.test(key) || !/^[\w./-]+\.(db|sqlite3?|db3)$/i.test(v) || isAbsolute(v)) return value;
+  return join(base, v);
+}
+
+/** The folders that the plan's SQLite files live in: they must exist before the app opens the file. */
+export function sqliteDirs(env: Record<string, string>): string[] {
+  const dirs = new Set<string>();
+  for (const v of Object.values(env)) {
+    const path = /^file:(\/[^?]*)/i.exec(v)?.[1] ?? (/^\/[^?]*\.(db|sqlite3?|db3)$/i.test(v) ? v : null);
+    if (path) dirs.add(dirname(path));
+  }
+  return [...dirs];
+}
+
+/** The config's localEnv over the detected proposal; `root` (the project folder) makes SQLite file URLs absolute. */
+export function planOf(configured: LocalEnvConfig | null | undefined, detected: DetectedStack, root?: string): { plan: LocalEnvPlan; source: "config" | "detected" | "none" } {
   const c = configured ?? {};
   const p = detected.proposal;
   const compose = c.compose ?? p.compose ?? [];
   // Compose files given in the config without commands: run compose on exactly those.
   const fromCompose = c.compose && c.compose.length ? composeCommand(c.compose) : null;
+  // The detected env comes with vibeboard's own database (the managed Postgres) or a SQLite file: it applies
+  // while the config names no other way to start the stack, under the config's own env.
+  const detectedUp = !c.up && !fromCompose;
   const plan: LocalEnvPlan = {
     compose,
     up: c.up ?? (fromCompose ? `${fromCompose} up -d` : null) ?? p.up ?? null,
@@ -95,8 +128,12 @@ export function planOf(configured: LocalEnvConfig | null | undefined, detected: 
     seed: c.seed ?? p.seed ?? null,
     migrate: c.migrate ?? detected.scripts.find((x) => x.kind === "migrate")?.run ?? (detected.prisma ? "npx prisma migrate deploy" : null),
     cleanup: c.cleanup ?? null,
-    env: { ...(c.env ?? {}) },
+    env: { ...(detectedUp ? (p.env ?? {}) : {}), ...(c.env ?? {}) },
   };
-  const source = configured ? "config" : plan.up || plan.seed || compose.length ? "detected" : "none";
+  if (root) {
+    const base = detected.prisma ? dirname(join(root, detected.prisma.schema)) : root;
+    for (const [k, v] of Object.entries(plan.env)) plan.env[k] = absoluteSqlitePath(k, absoluteFileUrl(v, base), base);
+  }
+  const source = configured ? "config" : plan.up || plan.seed || compose.length || Object.keys(plan.env).length ? "detected" : "none";
   return { plan, source };
 }

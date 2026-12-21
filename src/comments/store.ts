@@ -97,6 +97,8 @@ export interface CommentQuery {
   status: CommentStatus | "all";
   approval: Approval | "all";
   screenIds: string[] | null;
+  /** Only the ones on no screen (board notes). */
+  notes?: boolean;
 }
 
 export interface NewComment {
@@ -274,6 +276,7 @@ export class CommentStore {
     };
     if (query.status !== "all") filter("status = ?", query.status);
     if (query.approval !== "all") filter("approval = ?", query.approval);
+    if (query.notes) where.push("screen_id IS NULL");
     if (query.screenIds) filter("screen_id IN (SELECT value FROM json_each(?))", toJson(query.screenIds));
     const rows = this.#db.prepare(`SELECT * FROM comments WHERE ${where.join(" AND ")} ORDER BY number`).all(...values) as unknown as CommentRow[];
     return this.#hydrate(rows, this.screens(projectId));

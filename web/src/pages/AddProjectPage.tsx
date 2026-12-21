@@ -1,9 +1,11 @@
-// Add project: (1) choose a repo or a T3 project, (2) review the detected vibeboard.config.json as a
+// Add project: (1) choose a repo, a T3 project, a tested template or a pasted repository (cloned first), (2) review the detected vibeboard.config.json as a
 // form (or JSON), (3) add it. Its existing flows start capturing and the board opens; a repo without flows
 // opens its setup page instead (Get started), where T3 can explore the app and write the first ones.
 import { useEffect, useState } from "react";
 import type { VibeBoardConfig, AppConfig, ServiceConfig } from "../../../src/shared/config";
 import type { Project } from "../../../src/shared/types";
+import type { AppTemplate } from "../../../src/shared/templates";
+import { parseRepoRef } from "../../../src/shared/templates";
 import { api, errorMessage } from "../api";
 import { Page } from "../shell/Page";
 import { useT3, useViewer } from "../state";
@@ -40,12 +42,22 @@ export function AddProjectPage() {
     try {
       setDetected(await api.detectProject(p));
       setStep("review");
+      // The path rides in the URL, so a reload (or Back from the board) comes back to this review, not an empty form.
+      const url = new URL(window.location.href);
+      url.searchParams.set("root", p);
+      window.history.replaceState(window.history.state, "", url);
     } catch (err) {
       setDetectError(errorMessage(err));
     } finally {
       setDetecting(false);
     }
   };
+
+  useEffect(() => {
+    const fromUrl = new URL(window.location.href).searchParams.get("root");
+    if (fromUrl) void detect(fromUrl);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (viewer?.role !== "owner") return null;
   const order: Step[] = ["choose", "review"];
@@ -77,7 +89,12 @@ export function AddProjectPage() {
         <ReviewStep
           root={root}
           detected={detected}
-          onBack={() => setStep("choose")}
+          onBack={() => {
+            const url = new URL(window.location.href);
+            url.searchParams.delete("root");
+            window.history.replaceState(window.history.state, "", url);
+            setStep("choose");
+          }}
           onAdded={openNewProject}
         />
       )}
@@ -136,6 +153,8 @@ function ChooseStep({ root, setRoot, onDetect, detecting, error }: { root: strin
         </p>
       </section>
 
+      <TemplatesSection onCloned={(path) => { setRoot(path); onDetect(path); }} busy={detecting} />
+
       <section className="wiz__cands" aria-labelledby="cands-title">
         <h3 className="wiz__sub" id="cands-title">
           Or pick a T3 project that isn't in vibeboard yet
@@ -180,6 +199,106 @@ function ChooseStep({ root, setRoot, onDetect, detecting, error }: { root: strin
         )}
       </section>
     </div>
+  );
+}
+
+// A tested template, or any repository the owner pastes: cloned into a folder (its remote named `upstream`, so
+// nothing is pushed back to it), then detected like a local repo.
+function TemplatesSection({ onCloned, busy }: { onCloned: (root: string) => void; busy: boolean }) {
+  const [data, setData] = useState<{ templates: AppTemplate[]; cloneParent: string } | null>(null);
+  const [parent, setParent] = useState("");
+  const [pasted, setPasted] = useState("");
+  const [cloning, setCloning] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    api
+      .templates()
+      .then((d) => {
+        if (!live) return;
+        setData(d);
+        setParent(d.cloneParent);
+      })
+      .catch(() => live && setData({ templates: [], cloneParent: "" }));
+    return () => {
+      live = false;
+    };
+  }, []);
+  const clone = async (key: string, repo: string) => {
+    setCloning(key);
+    setError(null);
+    try {
+      const r = await api.cloneRepo(repo, parent.trim() || undefined);
+      onCloned(r.root);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setCloning(null);
+    }
+  };
+  const ref = pasted.trim() ? parseRepoRef(pasted) : null;
+  const disabled = busy || cloning !== null;
+  return (
+    <section className="wiz__cands" aria-labelledby="tpl-title">
+      <h3 className="wiz__sub" id="tpl-title">
+        Or start from a template
+      </h3>
+      <p className="wiz__p muted">Full-stack apps vibeboard was tested on. vibeboard clones it, then Get started sets up its database, test accounts and first flows.</p>
+      <form
+        className="wiz__path"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (ref) void clone("pasted", pasted);
+        }}
+      >
+        <TextField
+          label="Repository to clone"
+          hideLabel
+          icon="git-branch"
+          mono
+          placeholder="Paste a GitHub URL or owner/repo"
+          value={pasted}
+          onChange={(e) => setPasted(e.target.value)}
+          error={pasted.trim() && !ref ? "Paste a GitHub URL, owner/repo, or a git URL." : null}
+          spellCheck={false}
+          autoComplete="off"
+        />
+        <Button type="submit" variant="secondary" icon="plus" loading={cloning === "pasted"} disabled={!ref || disabled}>
+          Clone
+        </Button>
+      </form>
+      {!data ? (
+        <div className="cands">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} height={76} radius={12} />
+          ))}
+        </div>
+      ) : (
+        <ul className="cands" aria-label="Templates">
+          {data.templates.map((t) => (
+            <li key={t.id}>
+              <button type="button" className={cx("cand", cloning === t.id && "is-busy")} onClick={() => void clone(t.id, t.repo)} disabled={disabled} title={t.repo}>
+                <Monogram name={t.title} color="#2f855a" size={36} />
+                <span className="cand__text">
+                  <span className="cand__title">{t.title}</span>
+                  <span className="cand__root">{t.stack}</span>
+                  <span className="cand__blurb muted">{t.blurb}</span>
+                  {t.note && <span className="cand__blurb cand__note">{t.note}</span>}
+                </span>
+                {cloning === t.id ? <Spinner size={16} className="cand__go" /> : <Icon name="arrow-right" size={16} className="cand__go" />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {data && (
+        <div className="wiz__clone-to">
+          <TextField label="Clone into" mono size="sm" value={parent} onChange={(e) => setParent(e.target.value)} hint="Each clone gets its own folder here. Its GitHub repo is kept as the upstream remote, so vibeboard never pushes to it." spellCheck={false} autoComplete="off" />
+        </div>
+      )}
+      {cloning && <p className="muted">Cloning… a big repository can take a minute.</p>}
+      {error && <Callout tone="error" title="Couldn't clone it">{error}</Callout>}
+    </section>
   );
 }
 
@@ -238,9 +357,12 @@ function ReviewStep({ root, detected, onBack, onAdded }: { root: string; detecte
   const [name, setName] = useState(detected.config.name ?? root.split("/").pop() ?? "");
   const [json, setJson] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  // On by default: thread checkouts start from a commit, so an uncommitted config is missing there and Apply collides with it.
+  const [commitConfig, setCommitConfig] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const parseErr = json !== null ? jsonError(json) : null;
+  const writes = !(detected.notes.some((n) => n.includes("using it as is")) && json === null && JSON.stringify(cfg) === JSON.stringify(detected.config));
   const effective: VibeBoardConfig | null = json === null ? cfg : parseErr ? null : (JSON.parse(json) as VibeBoardConfig);
   const problems = effective ? validate(effective) : [];
 
@@ -263,7 +385,7 @@ function ReviewStep({ root, detected, onBack, onAdded }: { root: string; detecte
     setError(null);
     try {
       const final = { ...effective, name: name.trim() || effective.name };
-      const p = await api.addProject({ root, name: name.trim() || undefined, config: final });
+      const p = await api.addProject({ root, name: name.trim() || undefined, config: final, commitConfig: writes && commitConfig });
       await onAdded(p);
     } catch (err) {
       setError(errorMessage(err));
@@ -286,7 +408,7 @@ function ReviewStep({ root, detected, onBack, onAdded }: { root: string; detecte
           <ul className="wiz__notes" aria-label="What vibeboard found">
             {detected.notes.map((n, i) => (
               <li key={i}>
-                <Icon name="check" size={14} stroke={2.4} /> {n}
+                <Icon name={n.startsWith("No app detected") ? "warning" : "check"} size={14} stroke={2.4} /> {n}
               </li>
             ))}
           </ul>
@@ -382,7 +504,11 @@ function ReviewStep({ root, detected, onBack, onAdded }: { root: string; detecte
         <Button variant="ghost" icon="arrow-left" onClick={onBack}>
           Back
         </Button>
-        <span className="wiz__hint muted">{detected.notes.some((n) => n.includes("using it as is")) && json === null && JSON.stringify(cfg) === JSON.stringify(detected.config) ? "Adds the project. Its committed vibeboard.config.json stays as it is." : "Adds the project and writes vibeboard.config.json to the repository."}</span>
+        {writes ? (
+          <Switch checked={commitConfig} onChange={setCommitConfig} label="Commit vibeboard.config.json" description="On the checked-out branch, so threads start with it. Off: it stays uncommitted until you commit it." />
+        ) : (
+          <span className="wiz__hint muted">Adds the project. Its committed vibeboard.config.json stays as it is.</span>
+        )}
         <Button variant="primary" size="lg" icon="plus" loading={adding} disabled={!effective || problems.length > 0} onClick={() => void add()}>
           Add project
         </Button>

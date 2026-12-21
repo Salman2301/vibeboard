@@ -201,7 +201,7 @@ test("App pages", async ({ page }, testInfo) => {
   const card = page.locator("article.home-card", { hasText: SEED.project.name });
   await expect(card).toBeVisible();
   await expect(page.getByRole("heading", { name: "Needs you" })).toBeVisible();
-  await expect(page.locator(".needs__count")).toHaveText("2 things");
+  await expect(page.getByRole("img", { name: "2 things", exact: true })).toHaveText("2");
   await expect(card.getByRole("list", { name: `Latest screens of ${SEED.project.name}` }).getByRole("img")).toHaveCount(SEED.screens.length);
 
   await card.getByRole("button", { name: `${SEED.project.name} actions` }).click();

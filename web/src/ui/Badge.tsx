@@ -1,6 +1,6 @@
 // Badges / chips and the status vocabulary of vibeboard (labels + tones for every state).
 import type { ReactNode } from "react";
-import type { RunStatus, ScreenBadge, TaskState, ThreadState } from "../../../src/shared/types";
+import type { RunStatus, ScreenBadge, TaskKind, TaskState, ThreadState } from "../../../src/shared/types";
 import { Icon, type IconName } from "./icons";
 import { cx } from "./util";
 
@@ -117,8 +117,16 @@ export function ThreadStateChip({ state, size, className }: { state: ThreadState
   return <StateChip meta={THREAD_STATE[state]} size={size} className={className} />;
 }
 
-export function TaskStateChip({ state, size, className, tryNumber }: { state: TaskState; size?: "sm" | "md"; className?: string; /** "Try 2 ready" */ tryNumber?: number | null }) {
-  const meta = TASK_STATE[state];
+/** A design thread draws on the canvas instead of answering: its finished state reads "Designed". */
+const DESIGNED: StateMeta = { label: "Designed", tone: "done", icon: "check", description: "The designer finished drawing on the canvas" };
+
+/** How a thread's state reads for its kind: TASK_STATE, except a finished design thread reads "Designed". */
+export function taskStateMeta(state: TaskState, kind?: TaskKind): StateMeta {
+  return state === "answered" && kind === "design" ? DESIGNED : TASK_STATE[state];
+}
+
+export function TaskStateChip({ state, size, className, tryNumber, kind }: { state: TaskState; size?: "sm" | "md"; className?: string; /** "Try 2 ready" */ tryNumber?: number | null; kind?: TaskKind }) {
+  const meta = taskStateMeta(state, kind);
   const label = state === "review" && tryNumber ? `Try ${tryNumber} ready` : undefined;
   return <StateChip meta={meta} size={size} label={label} className={className} />;
 }

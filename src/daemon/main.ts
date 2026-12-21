@@ -5,6 +5,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from "node:net";
 import { module as boardModule } from "../board/index.ts";
 import { module as commentsModule } from "../comments/index.ts";
+import { module as designModule } from "../design/index.ts";
 import { createEventBus } from "../core/bus.ts";
 import type { Ctx, McpRegistry, Module, Services } from "../core/context.ts";
 import { openDb } from "../core/db.ts";
@@ -43,7 +44,7 @@ export type McpServerFactory = (ctx: Ctx) => McpServer | Promise<McpServer>;
  * events in start()); pages and setup come after tasks (they launch and follow tasks). The MCP endpoint (/mcp) and its HTTP routes (/api/mcp/*) are mounted by
  * startDaemon itself, before any module, so every module can register tools in init.
  */
-export const MODULES: readonly Module[] = [platformModule, shareModule, boardModule, commentsModule, runnerModule, t3Module, tasksModule, pagesModule, setupModule, localEnvModule];
+export const MODULES: readonly Module[] = [platformModule, shareModule, boardModule, commentsModule, runnerModule, t3Module, tasksModule, pagesModule, setupModule, localEnvModule, designModule];
 
 const MODULE_STOP_TIMEOUT_MS = 10_000;
 const DEFAULT_VITE_URL = "http://localhost:5173";

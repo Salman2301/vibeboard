@@ -1,6 +1,6 @@
 // Home: what needs you across projects, then every project with its latest screens and counters. With no
 // project yet, one next step: add a repo (or try the bundled demo). T3 pairing waits until there is a board.
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import type { Comment, ProjectSummary, Shot, Task } from "../../../src/shared/types";
 import { Link, navigate, paths } from "../router";
 import { Page } from "../shell/Page";
@@ -37,15 +37,16 @@ export function HomePage() {
         )
       }
     >
-      {owner && hasProjects && <T3ConnectCard />}
       {owner && projects && projects.length > 0 && <NeedsYou />}
+      {owner && hasProjects && <T3ConnectCard />}
       {owner && projects && projects.length > 0 && <SetupProposalNudges projects={projects} />}
       {error && !projects ? (
         <ErrorState title="Couldn't load your projects" error={error} onRetry={reload} size="page" />
       ) : loading ? (
         <div className="home__grid" aria-busy="true">
           {[0, 1].map((i) => (
-            <div key={i} className="pcard home-card">
+            <div key={i} className="home-card">
+              <Skeleton height={300} radius={20} />
               <div className="home-card__head">
                 <Skeleton width={44} height={44} radius={12} />
                 <div style={{ flex: 1 }}>
@@ -53,8 +54,6 @@ export function HomePage() {
                   <Skeleton width="60%" height={12} style={{ marginTop: 8 }} />
                 </div>
               </div>
-              <Skeleton height={132} radius={10} />
-              <Skeleton height={44} radius={10} />
             </div>
           ))}
         </div>
@@ -272,21 +271,28 @@ function NeedsYou() {
     <section className="needs" aria-labelledby="needs-title">
       <header className="needs__head">
         <h2 className="needs__title" id="needs-title">
-          <span className={cx("needs__pulse", items.length > 0 && "is-on")} aria-hidden="true" />
-          Needs you
+          {items.length ? "Needs you" : "Nothing needs you"}
         </h2>
-        {items.length > 0 && <span className="needs__count">{plural(items.length, "thing")}</span>}
+        {items.length > 0 && (
+          <span className="needs__count" role="img" aria-label={plural(items.length, "thing")}>
+            {items.length}
+          </span>
+        )}
       </header>
       {items.length === 0 ? (
-        <div className="needs__empty">
-          <Icon name="check-circle" size={18} />
-          <span>You're all caught up. Tries to review, threads waiting on an answer and guest comments to approve show up here.</span>
-        </div>
+        <p className="needs__empty">Tries to review, threads waiting on an answer and guest comments to approve show up here.</p>
       ) : (
         <ul className="needs__list">
           {items.map((it) => (
             <li key={it.id}>
               <Link to={it.to} className={cx("need", `need--${it.tone}`)}>
+                {it.thumbs && it.thumbs.length > 0 && (
+                  <span className="need__thumbs" aria-hidden="true">
+                    {it.thumbs.map((s) => (
+                      <img key={s.id} src={thumbUrl(s, 160, 2)} alt="" width={s.width} height={s.height} loading="lazy" decoding="async" />
+                    ))}
+                  </span>
+                )}
                 <span className="need__top">
                   <span className={cx("need__icon", `tone-${it.tone}`)} aria-hidden="true">
                     <Icon name={it.icon} size={14} stroke={2.1} />
@@ -298,13 +304,7 @@ function NeedsYou() {
                 <span className="need__body">{plainText(it.body)}</span>
                 <span className="need__foot">
                   <ProjectChip project={pmap[it.projectId]} size={14} />
-                  {it.thumbs && it.thumbs.length > 0 && (
-                    <span className="need__thumbs" aria-hidden="true">
-                      {it.thumbs.map((s) => (
-                        <img key={s.id} src={thumbUrl(s, 64, 2)} alt="" width={s.width} height={s.height} loading="lazy" />
-                      ))}
-                    </span>
-                  )}
+                  <Icon name="arrow-right" size={16} className="need__go" />
                 </span>
               </Link>
             </li>
@@ -316,6 +316,16 @@ function NeedsYou() {
 }
 
 // ---------------------------------------------------------------- project card
+
+const STATS: { of: (p: ProjectSummary) => number; label: string; tone?: "try" | "agent" | "pending" | "error" | "unexpected"; icon?: IconName; to: (slug: string, owner: boolean) => string; ownerOnly?: boolean }[] = [
+  { of: (p) => p.tasksReview, label: "to review", tone: "try", icon: "sparkle", to: (s) => paths.board(s, { panel: "tasks" }) },
+  { of: (p) => p.tasksWorking, label: "working", tone: "agent", to: (s) => paths.board(s, { panel: "tasks" }) },
+  { of: (p) => p.pendingApproval, label: "to approve", tone: "pending", to: (s) => paths.board(s, { panel: "comments" }), ownerOnly: true },
+  { of: (p) => p.failingFlows, label: "failing", tone: "error", to: (s, owner) => (owner ? paths.projectRuns(s) : paths.board(s)) },
+  { of: (p) => p.unexpectedChanges, label: "unexpected", tone: "unexpected", to: (s) => paths.board(s) },
+  { of: (p) => p.runsActive, label: "running", tone: "agent", icon: "play", to: (s) => paths.projectRuns(s), ownerOnly: true },
+  { of: (p) => p.openComments, label: "comments", icon: "comment", to: (s) => paths.board(s, { panel: "comments" }) },
+];
 
 function ProjectCard({ project: p, owner }: { project: ProjectSummary; owner: boolean }) {
   const board = paths.board(p.slug);
@@ -329,7 +339,8 @@ function ProjectCard({ project: p, owner }: { project: ProjectSummary; owner: bo
     { id: "prompts", label: "Project prompts", icon: "settings", onSelect: () => navigate(paths.settings("prompts")) },
   ];
   return (
-    <article className="pcard home-card" aria-labelledby={`proj-${p.id}`}>
+    <article className="home-card" aria-labelledby={`proj-${p.id}`} style={{ "--project": p.color } as CSSProperties}>
+      <ShotStrip project={p} />
       <header className="home-card__head">
         <Link to={board} className="home-card__mono" tabIndex={-1} aria-hidden="true">
           <Monogram name={p.name} color={p.color} size={44} src={p.icon ? api.iconUrl(p.slug) : null} />
@@ -379,16 +390,10 @@ function ProjectCard({ project: p, owner }: { project: ProjectSummary; owner: bo
         </Link>
       )}
 
-      <ShotStrip project={p} />
-
+      {/* Only what there is something to do about; a quiet project shows no zeros. */}
       <div className="home-card__stats">
-        <Stat n={p.tasksReview} label="to review" tone="try" icon="sparkle" to={paths.board(p.slug, { panel: "tasks" })} />
-        <Stat n={p.tasksWorking} label="working" tone="agent" to={paths.board(p.slug, { panel: "tasks" })} />
-        <Stat n={p.openComments} label="comments" icon="comment" to={paths.board(p.slug, { panel: "comments" })} />
-        {owner && <Stat n={p.pendingApproval} label="to approve" tone="pending" to={paths.board(p.slug, { panel: "comments" })} />}
-        <Stat n={p.failingFlows} label="failing" tone="error" to={owner ? paths.projectRuns(p.slug) : board} />
-        <Stat n={p.unexpectedChanges} label="unexpected" tone="unexpected" to={board} />
-        {owner && <Stat n={p.runsActive} label="running" tone="agent" icon="play" to={paths.projectRuns(p.slug)} />}
+        {STATS.map(({ of, to, ownerOnly, ...stat }) => (of(p) > 0 && (owner || !ownerOnly) ? <Stat key={stat.label} n={of(p)} to={to(p.slug, owner)} {...stat} /> : null))}
+        {STATS.every(({ of }) => of(p) === 0) && <span className="home-card__quiet">All quiet</span>}
       </div>
 
       <footer className="home-card__foot">
@@ -419,12 +424,12 @@ function ShotStrip({ project: p }: { project: ProjectSummary }) {
     );
   return (
     <ul className="home-strip" aria-label={`Latest screens of ${p.name}`}>
-      {p.latestShots.slice(0, 6).map((s) => {
+      {p.latestShots.slice(0, 4).map((s) => {
         const wide = s.width > s.height;
         return (
           <li key={s.id} className={cx("home-strip__item", wide && "is-wide")}>
             <Link to={paths.board(p.slug, { screen: s.screenId })} className="home-strip__link" title={s.screenId}>
-              <img src={thumbUrl(s, wide ? 236 : 120, 2)} alt={s.screenId} width={s.width} height={s.height} loading="lazy" decoding="async" />
+              <img src={thumbUrl(s, wide ? 420 : 180, 2)} alt={s.screenId} width={s.width} height={s.height} loading="lazy" decoding="async" />
               {s.version !== null && s.version > 1 && <span className="home-strip__v">v{s.version}</span>}
             </Link>
           </li>

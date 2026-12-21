@@ -150,7 +150,7 @@ export function Canvas({ nodes, edges, setNodes, defaultViewport, readOnly, canC
     const el = wrap.current;
     if (!el) return;
     el.style.setProperty("--board-zoom", String(v.zoom));
-    el.dataset.tier = v.zoom < 0.28 ? "far" : v.zoom < 0.6 ? "mid" : "near";
+    el.dataset.tier = v.zoom < 0.4 ? "far" : v.zoom < 0.7 ? "mid" : "near";
   };
 
   return (
@@ -160,7 +160,15 @@ export function Canvas({ nodes, edges, setNodes, defaultViewport, readOnly, canC
         edges={edges}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
-        onNodesChange={(changes: NodeChange<BoardNode>[]) => setNodes((ns) => applyNodeChanges(changes, ns))}
+        onNodesChange={(changes: NodeChange<BoardNode>[]) =>
+          // Board items are not in this list (their own store keeps them): a change about one must not make a new list,
+          // or measuring an item would draw the board again, which measures it again, forever.
+          setNodes((ns) => {
+            const known = new Set(ns.map((n) => n.id));
+            const ours = changes.filter((c) => !("id" in c) || known.has(c.id));
+            return ours.length ? applyNodeChanges(ours, ns) : ns;
+          })
+        }
         defaultViewport={defaultViewport}
         minZoom={0.04}
         maxZoom={2.5}

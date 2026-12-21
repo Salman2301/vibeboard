@@ -17,7 +17,7 @@ import { captureKey } from "./capture-key.ts";
 import { captureEnv, type CapturePlan } from "./devices.ts";
 import { remaining, skippedOutcome, type FlowJob, type FlowOutcome, type FlowRunner } from "./flowrun.ts";
 import { stripAnsi } from "./runlog.ts";
-import { errorTail } from "./procs.ts";
+import { errorTail, type ProcessAdapter } from "./procs.ts";
 import { flowsFolderOf } from "./flowstore.ts";
 
 const CONFIG_NAMES = ["playwright.config.ts", "playwright.config.mts", "playwright.config.js", "playwright.config.mjs", "playwright.config.cjs"];
@@ -73,6 +73,11 @@ export function wrapperConfigSource(input: {
   devices?: CaptureDevice[] | null;
   /** The project the devices run in (app.playwright.projects[0]). */
   project?: string | null;
+  /**
+   * Captures: retries of a failing test (config run.retries). Null: at least one, or the repo's own when higher. A
+   * flaky flow (a slow page, a race) then still captures, marked flaky; passing tests never run twice.
+   */
+  retries?: number | null;
 }): string {
   const fixedDir = input.testDir ? JSON.stringify(input.testDir) : null;
   const lines = [
@@ -93,11 +98,11 @@ export function wrapperConfigSource(input: {
     // A capture's failure keeps a screenshot (the board shows it on the failing lane) unless the repo chose otherwise.
     `const withBase = (use) => ({ ${input.open ? "" : 'screenshot: "only-on-failure", '}...(use || {}), ${input.open ? `headless: ${input.headed === false}, ` : ""}...(baseURL ? { baseURL } : {}) });`,
     `const own = (p) => ({ ...p, testDir: ${fixedDir ?? "p.testDir ? abs(p.testDir) : undefined"},${fixedDir ? ' testMatch: "**/*.@(spec|test).?(c|m)[jt]s?(x)", testIgnore: undefined,' : ""} use: withBase(p.use) });`,
-    ...(input.devices ? deviceProjectsSource(input.devices, input.project ?? null) : []),
+    ...(input.devices ? deviceProjectsSource(input.devices, input.project ?? null) : input.project ? [] : oneProjectSource()),
     `export default {`,
     `  ...base,`,
     // One browser at a time, no retry behind the owner's back, nothing after the first failure, no time limit.
-    ...(input.open ? [`  workers: 1,`, `  fullyParallel: false,`, `  retries: 0,`, `  maxFailures: 1,`, `  globalTimeout: 0,`] : []),
+    ...(input.open ? [`  workers: 1,`, `  fullyParallel: false,`, `  retries: 0,`, `  maxFailures: 1,`, `  globalTimeout: 0,`] : [`  retries: ${typeof input.retries === "number" ? Math.max(0, Math.floor(input.retries)) : "Math.max(1, base.retries ?? 0)"},`]),
     `  testDir: ${fixedDir ?? `abs(base.testDir ?? ${input.repoConfig ? "configDir" : JSON.stringify(input.defaultTestDir)})`},`,
     // The repo's testMatch/testIgnore name its own folders (e2e/**): store specs would never match them.
     ...(fixedDir ? [`  testMatch: "**/*.@(spec|test).?(c|m)[jt]s?(x)",`, `  testIgnore: undefined,`] : []),
@@ -108,11 +113,33 @@ export function wrapperConfigSource(input: {
     `  outputDir: ${JSON.stringify(input.outputDir)},`,
     `  reporter: [["list"], ["json", { outputFile: ${JSON.stringify(input.reportFile)} }]],`,
     `  use: withBase(base.use),`,
-    input.devices ? `  projects: [...repoProjects.filter((p) => setup.has(p.name)).map(own), ...devices.map(onDevice)],` : `  projects: Array.isArray(base.projects) ? base.projects.map(own) : undefined,`,
+    input.devices
+      ? `  projects: [...repoProjects.filter((p) => setup.has(p.name)).map(own), ...devices.map(onDevice)],`
+      : input.project
+        ? `  projects: Array.isArray(base.projects) ? base.projects.map(own) : undefined,`
+        : `  projects: repoProjects.length ? repoProjects.filter((p) => keep.has(p.name)).map(own) : undefined,`,
     `};`,
     ``,
   );
   return lines.join("\n");
+}
+
+/**
+ * Without devices or a configured project: one of the repo's projects, with the setup projects it depends on. A repo
+ * whose config runs every test in chromium, chromium-record and chromium-replay (or chromium, firefox, webkit) would
+ * otherwise run each flow three times against one dev server, and only the first project's result counts anyway.
+ * The one kept: a project no other depends on, "chromium" or a Chrome one first.
+ */
+function oneProjectSource(): string[] {
+  return [
+    `const repoProjects = Array.isArray(base.projects) ? base.projects : [];`,
+    `const needs = (p) => [...(Array.isArray(p.dependencies) ? p.dependencies : []), ...(p.teardown ? [p.teardown] : [])];`,
+    `const roots = repoProjects.filter((p) => !repoProjects.some((o) => needs(o).includes(p.name)));`,
+    `const first = roots.find((p) => p.name === "chromium") || roots.find((p) => /chrome|chromium/i.test(p.name || "")) || roots[0];`,
+    `const keep = new Set();`,
+    `const visit = (p) => { for (const name of needs(p)) if (!keep.has(name)) { keep.add(name); const dep = repoProjects.find((o) => o.name === name); if (dep) visit(dep); } };`,
+    `if (first) { keep.add(first.name); visit(first); }`,
+  ];
 }
 
 /**
@@ -283,6 +310,7 @@ async function outcomeOf(
   let access: FlowOutcome["access"] | undefined;
   let retried = false;
   let ran = false;
+  let attempts = 1;
   // Images a spec attached under other names: not screens, but the likely reason a passing flow shows nothing.
   const otherImages = new Set<string>();
   const on = device ? ` (on ${device.id})` : "";
@@ -295,6 +323,7 @@ async function outcomeOf(
       const stopped = (last?.attachments ?? []).some((a) => a.name === "vibeboard-stop");
       if (!last || (test.status === "skipped" && !stopped)) continue;
       ran = true;
+      attempts = Math.max(attempts, results.length);
       if (test.status === "flaky") retried = true;
       // A screenshot's map, and the settings the runtime's capture() took it with, come from the same result
       // (JSON: never through the PNG path below).
@@ -343,7 +372,7 @@ async function outcomeOf(
   const note = !files.length && otherImages.size
     ? `no board screenshot: it attached ${[...otherImages].map((n) => `"${n}"`).join(", ")}, but a screen is an attachment named "vibeboard:<screen-id>" (shot() from vibeboard.ts does that)`
     : undefined;
-  return { ...of, status: failure ? "failed" : "passed", files, failure, attempts: 1, retried: !failure && retried, ...(note ? { note } : {}), ...(failure && access ? { access } : {}) };
+  return { ...of, status: failure ? "failed" : "passed", files, failure, attempts, retried: !failure && retried, ...(note ? { note } : {}), ...(failure && access ? { access } : {}) };
 }
 
 /** The annotation expectAccess() adds before it fails: the role signed in cannot reach the screen. */
@@ -415,7 +444,9 @@ async function writeAttachment(dir: string, name: string, body: string, ext = ".
  */
 export function playwrightInvocation(input: { wrapper: string; projects: string[]; files: string[]; open?: OpenAt | null; capture?: CapturePlan | null; stopAfter?: StopAfter | null }): { args: string[]; env: Record<string, string> } {
   const projects = input.capture?.devices ? [] : input.open ? input.projects.slice(0, 1) : input.projects;
-  const args = ["test", "-c", input.wrapper, ...projects.flatMap((p) => ["--project", p]), ...input.files.map(specFilter)];
+  // The file filters come first: `--project <name...>` is variadic, so filters after it are read as project names
+  // ("Project(s) \"…\.spec\.ts$\" not found").
+  const args = ["test", ...input.files.map(specFilter), "-c", input.wrapper, ...projects.map((p) => `--project=${p}`)];
   const env: Record<string, string> = { VIBEBOARD_SHOT_RUNTIME: SHOT_RUNTIME };
   const capture = input.capture ? captureEnv(input.capture) : null;
   if (capture) env.VIBEBOARD_CAPTURE = capture;
@@ -424,8 +455,66 @@ export function playwrightInvocation(input: { wrapper: string; projects: string[
   return { args, env };
 }
 
+/** The browser folders `playwright install --dry-run chromium` names (Install location: …). */
+export function installLocations(dryRun: string): string[] {
+  return [...dryRun.matchAll(/^\s*Install location:\s*(.+?)\s*$/gm)].map((m) => m[1]);
+}
+
+/** The run failed because its Playwright's browser build is not installed (a repo's own, newer Playwright). */
+export const MISSING_BROWSER = /Executable doesn't exist at [^\n]*ms-playwright|Looks like Playwright Test or Playwright was just (?:installed or )?updated/i;
+
+/** Playwright binaries whose chromium is known to be installed (one check per binary and daemon lifetime). */
+const browsersReady = new Set<string>();
+
+/**
+ * Makes sure the chromium build this Playwright expects is installed: a repo that brings its own Playwright (a version
+ * vibeboard never installed browsers for) otherwise fails every flow with "Executable doesn't exist". Installs it
+ * when a folder `install --dry-run` names is missing; `force` installs without asking (after such a failure).
+ */
+export async function ensurePlaywrightBrowser(procs: ProcessAdapter, bin: { file: string; prefix: string[]; env: Record<string, string> }, cwd: string, log: (line: string) => void, force = false): Promise<boolean> {
+  const key = [bin.file, ...bin.prefix].join(" ");
+  if (!force && browsersReady.has(key)) return false;
+  const env = { ...process.env, ...bin.env };
+  if (!force) {
+    const dry = await procs.exec(bin.file, [...bin.prefix, "install", "--dry-run", "chromium"], { cwd, env, timeoutMs: 30_000 });
+    const places = dry.code === 0 ? installLocations(dry.stdout).filter((p) => !/ffmpeg/i.test(p)) : [];
+    if (!places.length || places.every((p) => existsSync(p))) {
+      if (dry.code === 0) browsersReady.add(key);
+      return false;
+    }
+  }
+  log(`installing the chromium build this checkout's Playwright needs (\`playwright install chromium\`)`);
+  const res = await procs.exec(bin.file, [...bin.prefix, "install", "chromium"], { cwd, env, timeoutMs: 10 * 60_000, onLine: log });
+  if (res.code !== 0) {
+    log(`playwright install chromium failed (exit ${res.code})`);
+    return false;
+  }
+  browsersReady.add(key);
+  return true;
+}
+
 export function makePlaywrightRunner(baseURL: string | null, open: OpenAt | null = null, stopAfter: StopAfter | null = null): FlowRunner {
+  const once = runPlaywrightOnce(baseURL, open, stopAfter);
   return async (jobs, rc) => {
+    const outcomes = await once(jobs, rc, true);
+    // Every flow failed on a missing browser build (the dry-run check could not tell): install it and run them again, once.
+    const broken = outcomes.filter((o) => o.status === "failed" && MISSING_BROWSER.test(o.failure?.message ?? ""));
+    if (!broken.length) return outcomes;
+    const standAsIs = async () => {
+      for (const o of broken) await rc.afterFlow(o);
+      return outcomes;
+    };
+    if (rc.signal.aborted) return standAsIs();
+    const bin = playwrightBin(rc.checkout);
+    if (!(await ensurePlaywrightBrowser(rc.procs, bin, rc.checkout, rc.log, true).catch(() => false))) return standAsIs();
+    rc.log(`running ${broken.length} flow(s) again with the browser installed`);
+    const again = await once(jobs.filter((j) => broken.some((o) => o.flowId === j.flowId)), rc, false);
+    return outcomes.map((o) => again.find((a) => a.flowId === o.flowId && a.device === o.device) ?? o);
+  };
+}
+
+function runPlaywrightOnce(baseURL: string | null, open: OpenAt | null, stopAfter: StopAfter | null): (jobs: FlowJob[], rc: Parameters<FlowRunner>[1], report: boolean) => Promise<FlowOutcome[]> {
+  return async (jobs, rc, notify) => {
     const present = jobs.filter((j) => existsSync(j.file));
     const missing: FlowOutcome[] = jobs
       .filter((j) => !existsSync(j.file))
@@ -443,9 +532,11 @@ export function makePlaywrightRunner(baseURL: string | null, open: OpenAt | null
     const capture = rc.capture ? { ...rc.capture, devices } : null;
     await writeFile(
       wrapper,
-      wrapperConfigSource({ repoConfig, defaultTestDir: flowsFolderOf(rc.checkout, rc.app), testDir, baseURL, outputDir: join(rc.runDir, "pw"), reportFile, runId: rc.runId, open: !!open, headed: open?.headed !== false, devices, project: projects[0] ?? null }),
+      wrapperConfigSource({ repoConfig, defaultTestDir: flowsFolderOf(rc.checkout, rc.app), testDir, baseURL, outputDir: join(rc.runDir, "pw"), reportFile, runId: rc.runId, open: !!open, headed: open?.headed !== false, devices, project: projects[0] ?? null, retries: rc.flowRetries ?? null }),
     );
     const bin = playwrightBin(rc.checkout);
+    // The repo's own Playwright may want a browser build vibeboard never installed (vibeboard's own has its browsers).
+    if (bin.file !== OWN_BIN && bin.file !== "npx") await ensurePlaywrightBrowser(rc.procs, bin, rc.checkout, rc.log).catch(() => false);
     // Store specs live outside the checkout: their imports (the app's own packages) resolve from its node_modules.
     const storeEnv = store ? { NODE_PATH: [join(rc.checkout, "node_modules"), bin.env.NODE_PATH ?? process.env.NODE_PATH].filter(Boolean).join(delimiter) } : {};
     const run = playwrightInvocation({ wrapper, projects, files: present.map((j) => j.file), open, capture, stopAfter });
@@ -483,7 +574,8 @@ export function makePlaywrightRunner(baseURL: string | null, open: OpenAt | null
     const covered = devices && capture?.primary ? { ids: devices.map((d) => d.id), primary: capture.primary } : null;
     const outcomes = await outcomesFromReport(report, present, join(rc.runDir, "attachments"), projects, covered);
     if (res.timedOut) for (const o of outcomes) if (o.status === "passed" && !o.files.length) o.status = "failed";
-    for (const o of outcomes) await rc.afterFlow(o);
+    // afterFlow only for outcomes that stand: a browser-missing failure is run again first.
+    for (const o of outcomes) if (!notify || !(o.status === "failed" && MISSING_BROWSER.test(o.failure?.message ?? ""))) await rc.afterFlow(o);
     return [...missing, ...outcomes];
   };
 }

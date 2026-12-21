@@ -27,6 +27,10 @@ export function useNow(): number {
   return useSyncExternalStore(subscribe, () => now);
 }
 
+// Making a formatter is the slow part (toLocaleString makes one per call), and lists show thousands of times.
+const DAY = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+const DAY_YEAR = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
+const FULL = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
 const rtf = typeof Intl !== "undefined" ? new Intl.RelativeTimeFormat("en", { numeric: "auto", style: "short" }) : null;
 
 /** "just now", "3 min ago", "yesterday", "in 5 days", then a date. */
@@ -43,13 +47,13 @@ export function formatRelative(date: string | number | Date, at: number = Date.n
   if (abs < 86400 * 7) return rtf.format(Math.round(diff / 86400), "day");
   if (abs < 86400 * 30) return rtf.format(Math.round(diff / (86400 * 7)), "week");
   const d = new Date(t);
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: d.getFullYear() === new Date(at).getFullYear() ? undefined : "numeric" });
+  return (d.getFullYear() === new Date(at).getFullYear() ? DAY : DAY_YEAR).format(d);
 }
 
 /** Full date for titles: "Sat, Oct 25, 2026, 9:41 PM". */
 export function formatDateTime(date: string | number | Date): string {
   const d = new Date(date);
-  return Number.isFinite(d.getTime()) ? d.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+  return Number.isFinite(d.getTime()) ? FULL.format(d) : "";
 }
 
 /** "42s", "3m 05s", "1h 12m". */

@@ -116,6 +116,30 @@ function versionsByScreen(db: DatabaseSync, projectId: Id, only?: Set<string>): 
   return map;
 }
 
+/**
+ * The version each screen shows on a branch, per device, without reading the histories: the newest taken on `branch`,
+ * else the newest on the base branch, else the newest of all (`fromBase` for the last two).
+ */
+function branchPicks(db: DatabaseSync, projectId: Id, branch: string, baseBranch: string, only?: Set<string>): PerDevice<Picked> {
+  const ids = only ? [...only] : [];
+  const rows = all<ShotRow & { on_branch: number | null }>(
+    db,
+    `SELECT s.*, v.on_branch FROM (
+       SELECT screen_id, device, MAX(version) AS newest, MAX(CASE WHEN branch = ? THEN version END) AS on_branch, MAX(CASE WHEN branch = ? THEN version END) AS on_base
+         FROM shots WHERE project_id = ? AND kind = 'baseline' AND version IS NOT NULL AND tainted = 0${only ? ` AND screen_id IN (${placeholders(ids.length)})` : ""}
+        GROUP BY screen_id, device) v
+     JOIN shots s ON s.project_id = ? AND s.screen_id = v.screen_id AND s.device = v.device AND s.version = coalesce(v.on_branch, v.on_base, v.newest)`,
+    branch,
+    baseBranch,
+    projectId,
+    ...ids,
+    projectId,
+  );
+  const picked: PerDevice<Picked> = new Map();
+  for (const { on_branch, ...row } of rows) slot(picked, row.screen_id, row.device, () => ({ row, fromBase: on_branch === null }));
+  return picked;
+}
+
 /** The newest untainted current shot per screen and device captured on a page's worktree. */
 function pagePicks(db: DatabaseSync, projectId: Id, pageId: Id, only?: Set<string>): PerDevice<Picked> {
   const ids = only ? [...only] : null;
@@ -156,18 +180,11 @@ export class BoardAssembler {
   /** The current shot of each screen, per device, for a lens. */
   async currentShots(project: Project, lens: Lens, state: GitState | null, only?: Set<string>): Promise<PerDevice<Picked>> {
     if (lens.kind === "page") return pagePicks(this.deps.db, project.id, lens.pageId, only);
+    if (lens.kind === "working" && state?.branch) return branchPicks(this.deps.db, project.id, state.branch, project.baseBranch, only);
     const versions = versionsByScreen(this.deps.db, project.id, only);
     const histories = [...versions].flatMap(([screenId, devices]) => [...devices].map(([device, rows]) => ({ screenId, device, rows })));
     const picked: PerDevice<Picked> = new Map();
     const pick = (screenId: string, device: string, value: Picked) => slot(picked, screenId, device, () => value);
-    if (lens.kind === "working" && state?.branch) {
-      for (const { screenId, device, rows } of histories) {
-        const onBranch = rows.find((r) => r.branch === state.branch);
-        if (onBranch) pick(screenId, device, { row: onBranch, fromBase: false });
-        else pick(screenId, device, { row: rows.find((r) => r.branch === project.baseBranch) ?? rows[0], fromBase: true });
-      }
-      return picked;
-    }
     const sha = lens.kind === "ref" ? lens.sha : state?.head;
     if (!sha) {
       for (const { screenId, device, rows } of histories) pick(screenId, device, { row: rows[0], fromBase: false });
@@ -207,15 +224,21 @@ export class BoardAssembler {
     const openCounts = this.openCommentCounts(project.id, guest, (id) => aliasOf.get(id) ?? id);
 
     // Removed flows stay (greyed) while their screens still have open comments.
+    const flowById = new Map(flowRows.map((f) => [f.id, f]));
     const shownFlows = flowRows.filter((f) => !f.removedAt || screenRows.some((s) => s.flowId === f.id && (openCounts.get(s.id) ?? 0) > 0));
     const shownFlowIds = new Set(shownFlows.map((f) => f.id));
-    const screens = screenRows.filter((s) => shownFlowIds.has(s.flowId) && (!s.removedAt || (openCounts.get(s.id) ?? 0) > 0 || flowRows.find((f) => f.id === s.flowId)?.removedAt));
+    const screens = screenRows.filter((s) => shownFlowIds.has(s.flowId) && (!s.removedAt || (openCounts.get(s.id) ?? 0) > 0 || flowById.get(s.flowId)?.removedAt));
     const selected = opts.only ? screens.filter((s) => opts.only?.has(s.id)) : screens;
     const picked = await this.currentShots(project, lens, state, opts.only);
     const candidates = this.candidates(project, opts.only);
     const takers = new Map<string, Flow[]>();
-    for (const f of shownFlows) for (const id of f.screenIds) takers.set(aliasOf.get(id) ?? id, [...(takers.get(aliasOf.get(id) ?? id) ?? []), f]);
-    const flowById = new Map(flowRows.map((f) => [f.id, f]));
+    for (const f of shownFlows)
+      for (const id of f.screenIds) {
+        const screenId = aliasOf.get(id) ?? id;
+        const taking = takers.get(screenId);
+        if (taking) taking.push(f);
+        else takers.set(screenId, [f]);
+      }
     const flakySince = this.flakyShots(project.id);
     const versionCount: PerDevice<number> = new Map();
     for (const r of all<{ screen_id: string; device: string; n: number }>(db, "SELECT screen_id, device, COUNT(*) AS n FROM shots WHERE project_id = ? AND version IS NOT NULL GROUP BY screen_id, device", project.id)) {
@@ -223,13 +246,22 @@ export class BoardAssembler {
     }
     const now = Date.now();
     const pageChanges = new Map<string, Promise<string[] | null>>();
+    // Screens of one flow captured in one run are stale for the same reasons: worked out once per board.
+    const known = new Map<string, Promise<{ stale: boolean; files: string[] }>>();
+    const stalenessAgainst = (current: Shot, seen: { tree: string; inputsKey: string | null }, against: GitState, watched: WatchedBy) => {
+      const watch = watchGlobs(watched);
+      const key = JSON.stringify([current.app, seen.tree, seen.inputsKey, watch]);
+      let answer = known.get(key);
+      if (!answer) known.set(key, (answer = this.staleness(project, config, current.app, seen, against, watch)));
+      return answer;
+    };
     const pageState = lens.kind === "page" ? (opts.pageState ?? null) : null;
     const seenAt = (pick: Picked, current: Shot) => ({ tree: pick.row.confirmed_tree || current.git.tree, inputsKey: pick.row.confirmed_inputs_key ?? current.git.inputsKey });
     const stalenessOf = async (pick: Picked | null, current: Shot | null, watched: WatchedBy): Promise<{ stale: boolean; files: string[] }> =>
       lens.kind === "working" && current && pick && state
-        ? await this.staleness(project, config, current, seenAt(pick, current), state, watched)
+        ? await stalenessAgainst(current, seenAt(pick, current), state, watched)
         : pageState && current && pick && current.git.inputsKey
-          ? await this.staleness(project, config, current, seenAt(pick, current), pageState, watched)
+          ? await stalenessAgainst(current, seenAt(pick, current), pageState, watched)
           : lens.kind === "page" && current
             ? await this.pageStaleness(project, config, current, lens.sha, watched, pageChanges)
             : { stale: false, files: [] };
@@ -300,8 +332,7 @@ export class BoardAssembler {
     const edges = all<EdgeRow>(db, "SELECT * FROM edges WHERE project_id = ? ORDER BY flow_id, id", project.id)
       .map(toEdge)
       .filter((e: Edge) => shownFlowIds.has(e.flowId) && shownScreenIds.has(e.from) && shownScreenIds.has(e.to));
-    const flowsForView = guest ? shownFlows.map(guestFlow) : shownFlows;
-    for (const section of sections) section.lanes = section.lanes.map((lane) => ({ ...lane, flow: flowsForView.find((f) => f.id === lane.flow.id) ?? lane.flow }));
+    if (guest) for (const section of sections) section.lanes = section.lanes.map((lane) => ({ ...lane, flow: guestFlow(lane.flow) }));
     return {
       project: guest ? guestProject(project) : project,
       lens,
@@ -337,12 +368,11 @@ export class BoardAssembler {
    * or the owner flow's own file, subflows and helpers). `seen`: the newest git state the current image was
    * reproduced at (its capture, or a later confirming run).
    */
-  private async staleness(project: Project, config: VibeBoardConfig | null, current: Shot, seen: { tree: string; inputsKey: string | null }, state: GitState, watched: WatchedBy): Promise<{ stale: boolean; files: string[] }> {
+  private async staleness(project: Project, config: VibeBoardConfig | null, appId: string, seen: { tree: string; inputsKey: string | null }, state: GitState, watch: string[]): Promise<{ stale: boolean; files: string[] }> {
     if (state.quality === "unknown") return { stale: false, files: [] };
-    const app = config?.apps[current.app];
-    const nowKey = state.inputs[current.app];
+    const app = config?.apps[appId];
+    const nowKey = state.inputs[appId];
     const inputsMoved = Boolean(seen.inputsKey && nowKey && seen.inputsKey !== nowKey);
-    const watch = watchGlobs(watched);
     const treesDiffer = Boolean(seen.tree && state.tree && seen.tree !== state.tree);
     if (!inputsMoved && (watch.length === 0 || !treesDiffer)) return { stale: false, files: [] };
     let changed: string[] = [];
@@ -420,7 +450,7 @@ export class BoardAssembler {
     if (!comments) return [];
     let notes: Comment[];
     try {
-      notes = comments.list(projectId, { status: "open" }).filter((c) => c.screenId === null);
+      notes = comments.list(projectId, { status: "open", screenId: null }).filter((c) => c.screenId === null);
     } catch {
       return [];
     }

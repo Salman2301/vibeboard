@@ -1,7 +1,7 @@
 // Opens ~/.vibeboard/vibeboard.db and brings its schema up to date. The daemon is the only writer.
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, type StatementSync } from "node:sqlite";
 import { now } from "./util.ts";
 
 export interface Migration {
@@ -129,6 +129,15 @@ const POST_MIGRATION_SQL = [
   "CREATE INDEX IF NOT EXISTS shots_page ON shots(project_id, page_id, screen_id)",
   // A version number is unique per screen and device (each device has its own history).
   "CREATE UNIQUE INDEX IF NOT EXISTS shots_device_version ON shots(project_id, screen_id, device, version) WHERE version IS NOT NULL",
+  // The board's reads: which version each screen shows, the tries, what changed unexpectedly, flaky captures, the newest shots.
+  "CREATE INDEX IF NOT EXISTS shots_board ON shots(project_id, screen_id, device, version, branch) WHERE kind = 'baseline' AND version IS NOT NULL AND tainted = 0",
+  "CREATE INDEX IF NOT EXISTS shots_candidate ON shots(project_id, created_at) WHERE kind = 'iteration' AND state = 'candidate'",
+  "CREATE INDEX IF NOT EXISTS shots_unexpected ON shots(project_id) WHERE unexpected = 1 AND intended IS NULL",
+  "CREATE INDEX IF NOT EXISTS shots_flaky ON shots(project_id, device, screen_id, created_at) WHERE flaky = 1",
+  "CREATE INDEX IF NOT EXISTS shots_latest ON shots(project_id, device, created_at) WHERE version IS NOT NULL",
+  "CREATE INDEX IF NOT EXISTS shots_current ON shots(project_id, screen_id) WHERE state = 'current'",
+  "CREATE INDEX IF NOT EXISTS comments_open ON comments(project_id, screen_id) WHERE status = 'open' AND deleted_at IS NULL",
+  "CREATE INDEX IF NOT EXISTS runs_newest ON runs(queued_at)",
 ].join(";\n");
 
 export const SCHEMA_VERSION = MIGRATIONS.reduce((max, m) => Math.max(max, m.version), 1);
@@ -148,11 +157,36 @@ export function openDb(home: string, opts: { migrations?: readonly Migration[] }
     db.exec("PRAGMA journal_mode = WAL");
     db.exec("PRAGMA synchronous = NORMAL");
     db.exec("PRAGMA foreign_keys = ON");
+    // 32 MB of pages in memory (SQLite's default is 2 MB), and sorts there instead of in temp files.
+    db.exec("PRAGMA cache_size = -32768");
+    db.exec("PRAGMA temp_store = MEMORY");
     applySchema(db, opts.migrations ?? MIGRATIONS);
   } catch (err) {
     db.close();
     throw err;
   }
+  return keepStatements(db);
+}
+
+/** Prepared statements kept per connection; the least recently used go past this. */
+const MAX_STATEMENTS = 400;
+
+/**
+ * Makes `db.prepare` hand out the statement it prepared before for the same SQL: compiling one costs more than running
+ * most of them. Safe because every statement here is run to its end at once (`all`, `get`, `run`; never `iterate`).
+ */
+export function keepStatements(db: DatabaseSync): DatabaseSync {
+  const prepare = db.prepare.bind(db);
+  const kept = new Map<string, StatementSync>();
+  db.prepare = (sql: string, ...rest) => {
+    if (rest.length > 0) return prepare(sql, ...rest);
+    let statement = kept.get(sql);
+    if (statement) kept.delete(sql);
+    else statement = prepare(sql);
+    kept.set(sql, statement);
+    if (kept.size > MAX_STATEMENTS) kept.delete(kept.keys().next().value as string);
+    return statement;
+  };
   return db;
 }
 

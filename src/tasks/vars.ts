@@ -1,6 +1,9 @@
 // Prompt variables built from real data: the project and its config, the commented shot and
-// screen, flows, failures and runs. Every template gets the common block.
+// screen, flows, failures and runs, and the design canvas's frames (design and build threads). Every template gets
+// the common block.
+import { HttpError } from "../core/context.ts";
 import type { Ctx, PromptVars } from "../core/context.ts";
+import { designDevice, type DesignBuildScope, type DesignFrame, type DesignFrameExport, type DesignPlatform } from "../shared/design.ts";
 import type { VibeBoardConfig } from "../shared/config.ts";
 import { appDevices, deviceName } from "../shared/devices.ts";
 import { splitCount, splitPlan } from "../shared/flowsteps.ts";
@@ -49,6 +52,43 @@ export interface ExploreInput {
   roles: string[];
   frontier: FrontierItem[];
   page: Page | null;
+}
+
+/** A build thread takes at most this many frames. */
+export const MAX_BUILD_FRAMES = 24;
+/** Each frame's HTML in a build prompt is cut after this many characters (the agent reads the rest with design_read_frame). */
+export const MAX_BUILD_HTML = 40_000;
+/** The design prompt lists at most this many of the other frames on the canvas. */
+const MAX_EXISTING_FRAMES = 100;
+
+/**
+ * What a design or build thread was started with (kept with its launch args). design: the frames to rework, the
+ * platform and device of new frames. build: the frames, the scope, the owner's notes, the frames' screen ids (the
+ * turn-end capture's asked screens) and the apps they build into, as of the launch.
+ */
+export interface StoredDesign {
+  frameIds: string[];
+  platform?: DesignPlatform;
+  device?: string | null;
+  scope?: DesignBuildScope;
+  notes?: string;
+  screenIds?: string[];
+  apps?: string[];
+}
+
+/** The project app a frame builds into: its own appId when the config has it, else the first app of its platform; null when none runs on it. */
+export function designApp(config: VibeBoardConfig | null, frame: Pick<DesignFrame, "appId" | "platform">): string | null {
+  const apps = config?.apps ?? {};
+  if (frame.appId && apps[frame.appId]) return frame.appId;
+  return Object.entries(apps).find(([, a]) => a.platform === frame.platform)?.[0] ?? null;
+}
+
+/** A frame's HTML for a build prompt, cut after `max` characters (at a tag end when one is close). */
+export function capHtml(html: string, max = MAX_BUILD_HTML): { html: string; truncated: boolean } {
+  if (html.length <= max) return { html, truncated: false };
+  const cut = html.slice(0, max);
+  const tagEnd = cut.lastIndexOf(">");
+  return { html: tagEnd >= max - 2000 ? cut.slice(0, tagEnd + 1) : cut, truncated: true };
 }
 
 export interface HealInput {
@@ -105,7 +145,7 @@ export class PromptVarsBuilder {
       return "";
     }
     if (!rec || rec.state !== "attached") return "";
-    return `Your worktree is station ${rec.slot + 1}, a checkout vibeboard keeps warm: its dependencies are installed, and captures run right there, on your code as it is. Run an install only when you change the dependencies (in the foreground, never while a capture runs), stay on your branch, and leave node_modules and the build caches in place.`;
+    return `Your worktree is station ${rec.slot + 1}, a checkout vibeboard keeps warm: its dependencies are installed, and captures run right there, on your code as it is. Run an install only when you change the dependencies (in the foreground, never while a capture runs), stay on your branch, and leave node_modules, a virtualenv (.venv) and the build caches in place.`;
   }
 
   /** The sign-up rule (Setup → Sign-ins), or "" while fresh test accounts are off or refused. */
@@ -494,6 +534,110 @@ export class PromptVarsBuilder {
     };
   }
 
+  /** The project's design canvas frames ([] without the design module or on an error). */
+  designFrames(projectId: Id): DesignFrame[] {
+    try {
+      return this.#ctx.services.design?.list(projectId) ?? [];
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * The AI designer (design thread): the request, the platform and device new frames get, the frames to rework and the
+   * other frames on the canvas (frames that went away are left out), and what was attached.
+   */
+  designVars(project: Project, task: TaskIdentity, input: { request: string; author: string; design: StoredDesign; context: DescribedContext }): PromptVars {
+    const all = this.designFrames(project.id);
+    const byId = new Map(all.map((f) => [f.id, f]));
+    const rework = input.design.frameIds.map((id) => byId.get(id)).filter((f): f is DesignFrame => f !== undefined);
+    const taken = new Set(rework.map((f) => f.id));
+    const others = all.filter((f) => !taken.has(f.id));
+    const preset = designDevice(input.design.device);
+    return {
+      ...this.common(project, task),
+      request: input.request,
+      author: input.author,
+      design: {
+        platform: input.design.platform ?? rework[0]?.platform ?? "web",
+        device: preset ? `${preset.label} (${preset.width}×${preset.height})` : "",
+        frames: rework.map((f) => ({ id: f.id, name: f.name, screenId: f.screenId, platform: f.platform, width: f.width, height: f.height })),
+        existing: others.slice(0, MAX_EXISTING_FRAMES).map((f) => ({ id: f.id, name: f.name, kind: f.kind, screen: f.kind === "screen", screenId: f.screenId, platform: f.platform })),
+        existingMore: Math.max(0, others.length - MAX_EXISTING_FRAMES),
+      },
+      context: input.context.blocks.map((b) => ({ kind: b.kind, title: b.title, text: b.text })),
+      images: input.context.images.map((i) => ({ name: i.name })),
+    };
+  }
+
+  /**
+   * Build: the frames as the design module exports them (frames deleted since the launch are left out; none left is
+   * an error), each with the app it builds into, its navigation with frame names, its element specs and its HTML
+   * (capped at MAX_BUILD_HTML), the scope, the owner's notes, and everything a change (ask) gets.
+   */
+  buildVars(project: Project, task: TaskIdentity, input: { author: string; design: StoredDesign; context: DescribedContext }): PromptVars {
+    const design = this.#ctx.services.design;
+    const all = this.designFrames(project.id);
+    const known = new Set(all.map((f) => f.id));
+    const ids = input.design.frameIds.filter((id) => known.has(id));
+    if (!design || !ids.length) throw new HttpError(409, "The frames to build are no longer on the design canvas.", "frames_gone");
+    const frames = design.exportFrames(project.id, ids);
+    const scope = input.design.scope ?? "ui";
+    return {
+      ...this.common(project, task),
+      request: input.design.notes ?? "",
+      author: input.author,
+      design: this.#buildDesign(project.id, frames, all, scope),
+      context: input.context.blocks.map((b) => ({ kind: b.kind, title: b.title, text: b.text })),
+      images: input.context.images.map((i) => ({ name: i.name })),
+    };
+  }
+
+  /** The `design.*` variables of a build prompt. */
+  #buildDesign(projectId: Id, frames: DesignFrameExport[], all: DesignFrame[], scope: DesignBuildScope): PromptVars {
+    const config = this.config(projectId);
+    const byId = new Map(all.map((f) => [f.id, f]));
+    const target = (to: string): string => {
+      if (to === "back") return "back";
+      const frame = byId.get(to);
+      return frame ? `${frame.name} (@${frame.screenId})` : to;
+    };
+    const screenIds = [...new Set(frames.map((f) => f.screenId))];
+    return {
+      scope,
+      scopeFull: scope === "full",
+      count: frames.length,
+      screenIds: screenIds.map((id) => `"${id}"`).join(", "),
+      frames: frames.map((f) => {
+        const appId = designApp(config, f);
+        const app = appId ? config?.apps[appId] : undefined;
+        const preset = designDevice(f.device);
+        const { html, truncated } = capHtml(f.html);
+        return {
+          id: f.id,
+          name: f.name,
+          screenId: f.screenId,
+          platform: f.platform,
+          deviceLabel: preset?.label ?? "Custom size",
+          width: f.width,
+          height: f.height,
+          appId: appId ?? "",
+          appTitle: app?.title ?? "",
+          runner: app?.runner ?? "",
+          flowsDir: app ? (app.flowStore ?? app.flowsDir) : "",
+          route: f.route ?? "",
+          start: f.start,
+          notes: f.notes,
+          links: f.links.map((l) => ({ from: l.from, nodeId: l.nodeId, to: target(l.to), transition: l.transition })),
+          specs: f.specs.map((s) => ({ nodeId: s.nodeId, name: s.name, role: s.spec.role ?? "", action: s.spec.action ?? "", data: s.spec.data ?? "", notes: s.spec.notes ?? "", component: s.component ?? "" })),
+          components: f.components.join(", "),
+          html,
+          htmlTruncated: truncated,
+        };
+      }),
+    };
+  }
+
   healVars(project: Project, task: TaskIdentity & { title: string }, input: HealInput): PromptVars {
     return {
       ...this.common(project, task),
@@ -609,6 +753,20 @@ export class PromptVarsBuilder {
         return this.initVars(project, task);
       case "seed":
         return this.seedVars(project, task);
+      case "design": {
+        const first = this.designFrames(projectId)[0];
+        const platform = first?.platform ?? "web";
+        return this.designVars(project, task, { request: "", author: "Owner", design: { frameIds: [], platform, device: first?.device ?? null }, context: EMPTY_CONTEXT });
+      }
+      case "build": {
+        const screens = this.designFrames(projectId).filter((f) => f.kind === "screen").slice(0, 3);
+        if (!screens.length) return { ...this.common(project, task), request: "", author: "Owner", design: { scope: "ui", scopeFull: false, count: 0, screenIds: "", frames: [] } };
+        try {
+          return this.buildVars(project, task, { author: "Owner", design: { frameIds: screens.map((f) => f.id), scope: "ui", notes: "" }, context: EMPTY_CONTEXT });
+        } catch {
+          return this.common(project, task);
+        }
+      }
     }
   }
 }
@@ -620,6 +778,9 @@ function componentVars(c: ComponentTarget | null | undefined): PromptVars {
 }
 
 const round = (n: number): number => Math.round(n * 10) / 10;
+
+/** Nothing attached (previews). */
+const EMPTY_CONTEXT: DescribedContext = { blocks: [], screenIds: [], flowIds: [], images: [] };
 
 /** A screen shown as more than its flow's own role: another role ticked, or another primary. */
 const severalRoles = (v: ScreenRoles): boolean => v.primary !== v.base || v.ticked.some((r) => r !== v.base);

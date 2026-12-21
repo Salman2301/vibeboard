@@ -139,6 +139,23 @@ test("an open session holds its table while the screen is open and releases it o
   }
 });
 
+test("opening the same screen again while it opens or is open returns that session, not a second queued run", async () => {
+  const { fx, runner } = await setup();
+  try {
+    const first = await runner.openScreen(fx.project.id, "checkout", {}, OWNER);
+    const again = await runner.openScreen(fx.project.id, "checkout", {}, OWNER);
+    assert.equal(again.id, first.id);
+    await until(runner, first.id, (r) => r.interactive, "the screen to be ready");
+    assert.equal((await runner.openScreen(fx.project.id, "checkout", {}, OWNER)).id, first.id);
+    assert.equal(runner.runs(fx.project.id, { active: true }).length, 1);
+    runner.done(first.id);
+    await runner.wait(first.id);
+  } finally {
+    await runner.stop();
+    fx.cleanup();
+  }
+});
+
 test("a held session nobody uses ends after the idle limit", async () => {
   const { fx, runner } = await setup(0.004);
   try {

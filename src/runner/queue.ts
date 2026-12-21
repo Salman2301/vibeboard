@@ -1,6 +1,7 @@
 // Queue policy, kept pure so it is easy to test: task captures > manual > automatic,
 // FIFO within a priority, and automatic runs of one app coalesce to the newest.
-import type { Id, RunPriority, RunTrigger } from "../shared/types.ts";
+import type { Id, RunPriority, RunStatus, RunTrigger } from "../shared/types.ts";
+import { ACTIVE_RUN_STATUSES } from "../shared/types.ts";
 
 export const PRIORITY_RANK: Record<RunPriority, number> = { task: 0, manual: 1, auto: 2 };
 
@@ -50,4 +51,36 @@ export function mergeFlowIds(...lists: string[][]): string[] {
   const out: string[] = [];
   for (const list of lists) for (const id of list) if (!out.includes(id)) out.push(id);
   return out;
+}
+
+export interface PendingRun extends CoalesceCandidate {
+  trigger: RunTrigger;
+}
+
+/**
+ * The flows of a commit recapture that no queued or running run of the same project, app and checkout covers
+ * yet. Applying a try queues its own recapture (trigger "confirm") of the commit it lands; the git watcher then
+ * sees the same commit and must not capture those flows a second time.
+ */
+export function uncoveredFlows(flowIds: readonly string[], pending: readonly PendingRun[], incoming: { projectId: Id; app: string; checkout: string }): string[] {
+  // Any run not finished counts: one that left the queue a moment ago is leasing a table or starting its servers.
+  const covered = new Set(pending.filter((r) => ACTIVE_RUN_STATUSES.includes(r.status as RunStatus) && r.projectId === incoming.projectId && r.app === incoming.app && r.checkout === incoming.checkout).flatMap((r) => r.flowIds));
+  return flowIds.filter((id) => !covered.has(id));
+}
+
+/**
+ * What a confirm recapture does to queued commit recaptures of the same project, app and checkout: a run whose
+ * flows it all covers is cancelled (`cancel`), one with more keeps only the rest (`trim`, run id → flows left).
+ */
+export function supersededByConfirm<T extends PendingRun>(queued: readonly T[], incoming: { projectId: Id; app: string; checkout: string; flowIds: readonly string[] }): { cancel: T[]; trim: Map<Id, string[]> } {
+  const mine = new Set(incoming.flowIds);
+  const cancel: T[] = [];
+  const trim = new Map<Id, string[]>();
+  for (const r of queued) {
+    if (r.status !== "queued" || r.trigger !== "commit" || r.projectId !== incoming.projectId || r.app !== incoming.app || r.checkout !== incoming.checkout) continue;
+    const rest = r.flowIds.filter((id) => !mine.has(id));
+    if (rest.length === 0) cancel.push(r);
+    else if (rest.length < r.flowIds.length) trim.set(r.id, rest);
+  }
+  return { cancel, trim };
 }

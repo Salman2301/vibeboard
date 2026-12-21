@@ -6,7 +6,7 @@ import { navigate, paths, routeProject, useRoute } from "../router";
 import { setTheme, useConnection, useT3, useTheme, useViewer } from "../state";
 import { api } from "../api";
 import { Avatar, Menu, Spinner, Tooltip, cx, useIsPhone, type IconName, type MenuItem, toast } from "../ui";
-import { openShortcuts, openUnlock, useShell } from "./shellStore";
+import { navIsColumn, openShortcuts, openUnlock, useShell } from "./shellStore";
 
 const isLoopback = typeof window !== "undefined" && ["localhost", "127.0.0.1", "[::1]", "::1"].includes(window.location.hostname);
 
@@ -151,8 +151,7 @@ export function GlobalCluster() {
   const owner = viewer?.role === "owner";
   // Desktop: the project nav's footer says how T3 is; without the nav column, just its dot.
   const slug = routeProject(useRoute());
-  const navPinned = useShell((s) => s.navPinned);
-  const navShown = !!slug && navPinned;
+  const navShown = !!slug && useShell(navIsColumn);
   return (
     <div className="global-cluster">
       <ConnectionPill />

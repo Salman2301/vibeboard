@@ -3,7 +3,7 @@
 import type { Board, Task } from "../../../src/shared/types";
 import { useRuns } from "../state";
 import { RunStatusChip, plural } from "../ui";
-import { runLine, turnEndRuns } from "./turnCapture";
+import { appCount, runLine, turnEndRuns } from "./turnCapture";
 
 export function TurnEndCapture({ task, slug, board }: { task: Task; slug: string; board: Board | null }) {
   const runs = useRuns(slug, { task: task.id });
@@ -12,7 +12,7 @@ export function TurnEndCapture({ task, slug, board }: { task: Task; slug: string
   const title = (app: string) => board?.sections.find((s) => s.app.id === app)?.app.title ?? app;
   return (
     <div className="turn-capture" role="status" aria-live="polite">
-      <div className="turn-capture__title">The agent is done. vibeboard is capturing its changes{list.length ? ` on ${plural(list.length, "app")}` : ""}.</div>
+      <div className="turn-capture__title">The agent is done. vibeboard is capturing its changes{list.length ? ` on ${plural(appCount(list), "app")}` : ""}.</div>
       {list.length > 0 && (
         <ul className="turn-capture__runs">
           {list.map((r) => (

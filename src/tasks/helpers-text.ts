@@ -36,7 +36,7 @@ name: vibeboard launch
           direction: DOWN
 `;
 
-export const SHOT_TS = `// vibeboard-helper v2
+export const SHOT_TS = `// vibeboard-helper v3
 // vibeboard: Playwright helpers for the board. A screen is an attachment named "vibeboard:<screen>".
 //   await shot(page, testInfo, "checkout-coupon");   or   await shot(page, "checkout-coupon");
 // Under vibeboard the runtime the daemon ships (VIBEBOARD_SHOT_RUNTIME) takes the shot: from the top of the page,
@@ -185,11 +185,30 @@ async function forgetSignIn(page: Page, saved: SavedSignIn): Promise<void> {
 export async function expectAccess(page: Page, check: Locator | string | ((page: Page) => Promise<boolean>), opts: { timeout?: number; testInfo?: TestInfo } = {}): Promise<void> {
   const timeout = opts.timeout ?? 10_000;
   if (await reached(page, check, timeout)) return;
+  // A page the server refused or broke (429 rate limit, 500) is not the role lacking access: a plain failure.
+  const trouble = await serverTrouble(page);
+  if (trouble) throw new Error(\`the server answered \${trouble} instead of the page, so access was not checked\`);
   // The run reads this annotation from the report: a failure here is "no access", one before it a broken flow.
   (opts.testInfo ?? test.info()).annotations.push({ type: "vibeboard-access", description: "none" });
   const what = typeof check === "function" ? "the access check" : String(check);
   const as = process.env.VIBEBOARD_ROLE ? \` signed in as \${process.env.VIBEBOARD_ROLE}\` : "";
   throw new Error(\`no access\${as}: \${what} did not show within \${timeout} ms\`);
+}
+
+/** "429 Too Many Requests" or "500 …" when the page's own load (or its text) says the server refused it; else null. */
+async function serverTrouble(page: Page): Promise<string | null> {
+  const status = await page
+    .evaluate(() => {
+      const nav = performance.getEntriesByType("navigation")[0] as (PerformanceEntry & { responseStatus?: number }) | undefined;
+      return nav?.responseStatus ?? 0;
+    })
+    .catch(() => 0);
+  if (status === 429 || status >= 500) return status === 429 ? "429 Too Many Requests" : \`\${status}\`;
+  const text = await page.locator("body").innerText({ timeout: 1_000 }).catch(() => "");
+  const head = text.slice(0, 400);
+  if (/too many requests|rate limit(ed)? exceeded/i.test(head)) return "429 Too Many Requests";
+  if (/^\\s*(internal server error|502 bad gateway|503 service unavailable|504 gateway time-?out)\\b/im.test(head)) return head.trim().split("\\n")[0];
+  return null;
 }
 
 async function reached(page: Page, check: Locator | string | ((page: Page) => Promise<boolean>), timeout: number): Promise<boolean> {

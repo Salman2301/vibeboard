@@ -6,7 +6,7 @@ import { initAsk, openAsk } from "../board/askStore";
 import { SETTINGS_SECTIONS, navigate, paths, routeBoardPath, routeProject, useRoute } from "../router";
 import { action, getState, loadBoard, loadPages, loadTasks, toggleTheme, useAppStore, useProjects, useViewer } from "../state";
 import { Icon, Kbd, Monogram, Portal, cx, toast, useFocusTrap, useLayer, usePresence, type IconName } from "../ui";
-import { TASK_STATE } from "../ui/Badge";
+import { taskStateMeta } from "../ui/Badge";
 import { closePalette, openNewPage, openShortcuts, useShell } from "./shellStore";
 
 interface Cmd {
@@ -95,7 +95,7 @@ function PaletteMain({ initialQuery }: { initialQuery: string }) {
     if (num && slug) {
       const n = Number(num[1]);
       const t = tasks.find((x) => x.number === n);
-      out.push({ id: `jump-task-${n}`, group: "Jump to", title: t ? `Thread #${n}: ${t.title}` : `Thread #${n}`, subtitle: t ? TASK_STATE[t.state].label : undefined, icon: "sparkle", keywords: q, run: () => navigate(paths.task(slug, n)) });
+      out.push({ id: `jump-task-${n}`, group: "Jump to", title: t ? `Thread #${n}: ${t.title}` : `Thread #${n}`, subtitle: t ? taskStateMeta(t.state, t.kind).label : undefined, icon: "sparkle", keywords: q, run: () => navigate(paths.task(slug, n)) });
       out.push({ id: `jump-comment-${n}`, group: "Jump to", title: `Comment #${n}`, icon: "comment", keywords: q, run: () => navigate(routeBoardPath(route, { comment: n }) ?? paths.board(slug, { comment: n })) });
     }
     if (slug && owner) {
@@ -222,7 +222,7 @@ function PaletteMain({ initialQuery }: { initialQuery: string }) {
     }
     if (slug)
       for (const t of tasks.slice(0, q ? 50 : 6))
-        out.push({ id: `task-${t.id}`, group: "Threads", title: `#${t.number} ${t.title}`, subtitle: TASK_STATE[t.state].label, icon: "sparkle", keywords: `task thread ${t.number} ${t.kind}`, run: () => navigate(paths.task(slug, t.number)) });
+        out.push({ id: `task-${t.id}`, group: "Threads", title: `#${t.number} ${t.title}`, subtitle: taskStateMeta(t.state, t.kind).label, icon: "sparkle", keywords: `task thread ${t.number} ${t.kind}`, run: () => navigate(paths.task(slug, t.number)) });
     const goto: [string, IconName, string, string?, boolean?][] = [
       ["Home", "home", paths.home(), "g h", true],
       ["Inbox", "inbox", paths.inbox(), "g i", owner],
@@ -231,11 +231,11 @@ function PaletteMain({ initialQuery }: { initialQuery: string }) {
       ["Add project", "plus", paths.newProject(), "g n", owner],
     ];
     if (slug) {
-      goto.unshift(["Board", "board", paths.board(slug), "g b", true]);
+      goto.unshift(["Board", "board", paths.board(slug), "g b", true], ["Open design canvas", "frame", paths.design(slug), undefined, true]);
       if (owner) goto.splice(1, 0, ["Project runs", "play", paths.projectRuns(slug), undefined, true], ["Setup", "settings", paths.setup(slug), undefined, true], ["Sign-ins", "users", paths.setup(slug, "sign-ins"), undefined, true]);
       if (!owner) goto.splice(1, 0, ["Your comments", "comment", paths.mine(slug), undefined, true]);
     }
-    for (const [title, icon, to, shortcut, show] of goto) if (show) out.push({ id: `go-${title}`, group: "Go to", title, icon, shortcut, run: () => navigate(to) });
+    for (const [title, icon, to, shortcut, show] of goto) if (show) out.push({ id: `go-${title}`, group: "Go to", title, icon, shortcut, keywords: to.endsWith("/design") ? "design frames screens prototype ai build" : undefined, run: () => navigate(to) });
     if (owner)
       for (const s of SETTINGS_SECTIONS) out.push({ id: `settings-${s.id}`, group: "Settings", title: `Settings: ${s.label}`, subtitle: s.description, icon: "settings", keywords: s.description, run: () => navigate(paths.settings(s.id)) });
     return out;

@@ -3,6 +3,12 @@
 import type { Board, BoardScreen, Comment, Id, Shot, Task, TaskState } from "../../../src/shared/types.ts";
 
 /** Task states where the agent (or vibeboard for it) is busy. */
+/** The thread number of a work page address like `work/task-12`, or null for any other page. */
+export function taskOfWorkSlug(page: { kind: string; slug: string }): number | null {
+  const m = page.kind === "work" ? /^task-(\d+)$/.exec(page.slug) : null;
+  return m ? Number(m[1]) : null;
+}
+
 export const LIVE_TASK_STATES: readonly TaskState[] = ["waiting-t3", "sending", "preparing", "working", "needs-you", "capturing", "review", "applying"];
 export const BUSY_TASK_STATES: readonly TaskState[] = ["sending", "preparing", "working", "capturing", "applying"];
 
@@ -141,8 +147,8 @@ export function tokenize(text: string): MentionToken[] {
   let last = 0;
   for (const m of text.matchAll(MENTION_RE)) {
     const i = m.index ?? 0;
-    // A mention must not follow a word character (emails, paths).
-    if (m[0].startsWith("@") && i > 0 && /[\w./-]/.test(text[i - 1])) continue;
+    // A mention must not follow a word character (emails, pnpm@8, paths) nor be a scoped package (@scope/pkg).
+    if (m[0].startsWith("@") && ((i > 0 && /[\w./-]/.test(text[i - 1])) || text[i + m[0].length] === "/")) continue;
     if (i > last) out.push({ kind: "text", text: text.slice(last, i) });
     if (m[1]) out.push({ kind: "task", raw: m[0], number: Number(m[1]) });
     else if (m[2]) out.push({ kind: "screen", raw: m[0], id: m[2].toLowerCase(), device: m[3] ? m[3].toLowerCase() : null, version: m[4] ? Number(m[4]) : null });

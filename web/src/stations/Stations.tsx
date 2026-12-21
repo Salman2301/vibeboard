@@ -70,7 +70,7 @@ export function StationStrip({ slug }: { slug: string }) {
   );
 }
 
-const STACK_TONE: Record<StationStack["state"], string> = { up: "is-ok", partial: "is-warn", down: "is-down", starting: "is-busy", "no-docker": "is-down", off: "is-off" };
+const STACK_TONE: Record<StationStack["state"], string> = { up: "is-ok", partial: "is-warn", down: "is-down", starting: "is-busy", "no-docker": "is-down", unknown: "is-warn", off: "is-off" };
 
 /** The local stack in a sentence: "acme · pg :5432 · redis · 3/3", "The local stack is down · Start". Nothing when the project has none. */
 export function StackLine({ slug, stack, compact }: { slug: string; stack: StationStack; compact?: boolean }) {

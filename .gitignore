@@ -8,3 +8,4 @@ playwright-report/
 
 # Local launch material (videos, recording tools, notes)
 docs/launch/
+native/pixels/target/

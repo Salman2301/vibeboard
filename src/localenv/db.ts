@@ -30,7 +30,11 @@ export interface DbConn {
   composeProject: string | null;
 }
 
+/** A bare SQLite file path (`/abs/app.db`, `data/app.sqlite`), as written by DATABASE_URL=… without a scheme. */
+const SQLITE_PATH = /^[\w./~-]+\.(db|sqlite3?|db3)$/i;
+
 export function engineOf(value: string): DbEngine | null {
+  if (SQLITE_PATH.test(value.trim())) return "sqlite";
   const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(value.trim())?.[1].toLowerCase();
   if (!scheme) return null;
   if (scheme === "postgres" || scheme === "postgresql") return "postgres";
@@ -39,9 +43,9 @@ export function engineOf(value: string): DbEngine | null {
   return null;
 }
 
-function readEnvFiles(root: string): Record<string, string> {
+function readEnvFiles(root: string, files = ENV_FILES): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const f of ENV_FILES) {
+  for (const f of files) {
     let text = "";
     try {
       text = readFileSync(join(root, f), "utf8");
@@ -61,6 +65,9 @@ export function databaseUrl(root: string, env: Record<string, string>): { value:
   for (const k of KEYS) if (env[k] && engineOf(env[k])) return { value: env[k], from: "localEnv" };
   const files = readEnvFiles(root);
   for (const k of KEYS) if (files[k] && engineOf(files[k])) return { value: files[k], from: "env-file" };
+  // An example file's SQLite path is a file in the repo, never a remote server: fine to read from.
+  const example = readEnvFiles(root, [".env.example", ".env.sample"]);
+  for (const k of KEYS) if (example[k] && engineOf(example[k]) === "sqlite") return { value: example[k], from: "env-file" };
   return null;
 }
 
@@ -77,6 +84,23 @@ export function parseDbUrl(value: string, engine: DbEngine, root: string): DbCon
   } catch {
     return { ...empty, host: "?" };
   }
+}
+
+const MONGO_KEY = /^MONGO\w*(URI|URL)$/i;
+
+/**
+ * For an app on MongoDB (a mongo service, or a mongodb:// URL under a MONGO*_URI/URL key): what the Database card
+ * says instead of "No database found", since it browses Postgres, MySQL and SQLite only. null when there is no Mongo.
+ */
+export function mongoNote(root: string, env: Record<string, string>, services: StackService[]): string | null {
+  const mongo = services.find((s) => s.kind === "mongo");
+  const files = { ...readEnvFiles(root, [".env.example", ".env.sample"]), ...readEnvFiles(root), ...env };
+  const url = Object.entries(files).find(([k, v]) => MONGO_KEY.test(k) && /^mongodb(\+srv)?:\/\//i.test(v))?.[1] ?? null;
+  if (!mongo && !url) return null;
+  const only = "The Database card browses Postgres, MySQL and SQLite only.";
+  if (mongo?.state === "running") return `MongoDB is running (${mongo.service}${mongo.ports[0] ? ` :${mongo.ports[0].host}` : ""}). ${only}`;
+  if (mongo) return `MongoDB (${mongo.service}) is not running. ${only}`;
+  return `The app uses MongoDB. ${only}`;
 }
 
 export interface DetectInput {
@@ -96,7 +120,10 @@ export function detectDb(input: DetectInput): { info: DbInfo; conn: DbConn | nul
   let conn: DbConn | null = url && engine ? parseDbUrl(url.value, engine, input.root) : null;
   if (!conn) {
     const svc = services.find((s) => s.kind === "postgres" || s.kind === "mysql");
-    if (!svc) return none("No database found. Set DATABASE_URL in localEnv.env, or start a compose database.");
+    if (!svc) {
+      const mongo = mongoNote(input.root, input.env, services);
+      return none(mongo ?? "No database found. Set DATABASE_URL in localEnv.env, or start a compose database.");
+    }
     engine = svc.kind === "mysql" ? "mysql" : "postgres";
     conn = parseDbUrl(`${engine}://localhost:${svc.ports[0]?.host ?? ""}`, engine, input.root);
   }

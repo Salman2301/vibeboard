@@ -188,7 +188,9 @@ function SessionCard({ slug, session, run }: { slug: string; session: OpenSessio
 
   const table = run?.tableId ? (tables?.tables.find((t) => t.id === run.tableId) ?? null) : null;
   const device = table && table.platform !== "web" ? table.device.name : null;
-  const { headline, ready, progress, stoppedAt } = sessionStatus(run, { title, platform, device, busy });
+  // Queued: say what holds the tables it could use, so a wait is never a mystery.
+  const heldBy = run?.status === "queued" ? (tables?.tables ?? []).filter((t) => t.platform === platform && t.lease).map((t) => t.lease?.holder.label ?? t.name) : [];
+  const { headline, ready, progress, stoppedAt } = sessionStatus(run, { title, platform, device, busy, heldBy });
   const detail = ready ? [title, session?.signedInAs, device, stoppedAt].filter(Boolean).join(" · ") : (session?.signedInAs ?? null);
 
   const done = async () => {

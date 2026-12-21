@@ -8,7 +8,7 @@ import { HttpError } from "../core/context.ts";
 import type { Ctx, PromptsService, PromptVars } from "../core/context.ts";
 import { now } from "../core/util.ts";
 import type { Id, ModelSelection, PromptName, PromptTemplate, RuntimeMode } from "../shared/types.ts";
-import { PROMPT_NAMES } from "../shared/types.ts";
+import { PROMPT_NAMES, isApprovalOnly } from "../shared/types.ts";
 import { budgetFooter } from "./explore.ts";
 import { PROMPT_META } from "./prompt-meta.ts";
 import type { TaskStore } from "./store.ts";
@@ -130,6 +130,7 @@ export class PromptsServiceImpl implements PromptsService {
     this.#check(name);
     validate(body);
     if (opts.runtimeMode != null && !RUNTIME_MODES.includes(opts.runtimeMode)) throw new HttpError(400, `runtimeMode must be one of ${RUNTIME_MODES.join(", ")}`, "invalid_runtime_mode");
+    if (opts.runtimeMode != null && isApprovalOnly(name)) throw new HttpError(400, `The ${name} prompt always asks first in the main checkout: it takes no runtime mode.`, "invalid_runtime_mode");
     if (scope === "project") {
       if (!projectId) throw new HttpError(400, "A project is needed for a project prompt", "project_required");
       const previous = this.#projectOverride(name, projectId);

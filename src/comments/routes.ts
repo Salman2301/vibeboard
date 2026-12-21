@@ -41,6 +41,9 @@ async function jsonBody(rc: RequestCtx): Promise<Record<string, unknown>> {
   return body as Record<string, unknown>;
 }
 
+/** An unchanged list is only kept this long, so a page nobody has open does not hold it. */
+const COMMENTS_KEPT_MS = 5 * 60_000;
+
 /** The route's comment, in the route's project, visible to the viewer; 404 otherwise. */
 function commentIn(rc: RequestCtx, service: CommentsServiceImpl): { project: Project; comment: Comment } {
   const project = rc.project();
@@ -57,12 +60,13 @@ function shown(service: CommentsServiceImpl, comment: Comment, rc: RequestCtx): 
 
 function listComments(rc: RequestCtx, service: CommentsServiceImpl): Comment[] {
   const project = rc.project();
-  const comments = service.list(project.id, {
+  const filter = {
     status: oneOf(rc.query.get("status"), STATUSES, "status"),
     approval: oneOf<Approval | "all">(rc.query.get("approval"), [...APPROVALS, "all"], "approval"),
     screenId: rc.query.get("screen") || undefined,
-  });
-  return commentsForViewer(comments, rc.viewer);
+  };
+  // Everything a comment shows is in the database.
+  return service.memo.now(JSON.stringify([project.id, filter, rc.viewer.role === "owner" ? null : rc.viewer]), [], COMMENTS_KEPT_MS, () => commentsForViewer(service.list(project.id, filter), rc.viewer));
 }
 
 async function createComment(rc: RequestCtx, service: CommentsServiceImpl): Promise<Comment> {

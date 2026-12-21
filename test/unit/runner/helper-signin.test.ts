@@ -41,6 +41,18 @@ before(async () => {
       res.writeHead(302, { location: "/login" });
       return void res.end();
     }
+    if (req.url === "/busy") {
+      res.writeHead(429, { "content-type": "text/plain" });
+      return void res.end("Too many requests, please try again later.");
+    }
+    if (req.url === "/broken") {
+      res.writeHead(500, { "content-type": "text/html" });
+      return void res.end("<h1>Something went wrong</h1>");
+    }
+    if (req.url === "/oops") {
+      res.writeHead(200, { "content-type": "text/html" });
+      return void res.end("<pre>Internal Server Error</pre>");
+    }
     res.writeHead(200, { "content-type": "text/html" });
     res.end(req.url === "/billing" ? "<h1>Billing</h1>" : `<p>${req.url}</p>`);
   });
@@ -86,7 +98,7 @@ test("an older generated helper is replaced, an edited one left alone", () => {
   const config = { version: 1, apps: { web: { title: "Web", platform: "web", runner: "playwright", flowsDir: "e2e", inputs: [] } } } as unknown as VibeBoardConfig;
   const file = helperFiles(config).find((f) => f.path === "e2e/vibeboard.ts");
   assert.ok(file);
-  assert.equal(file.replaces.length, 2, "the texts of 0.1.0 and of the runtime capture()");
+  assert.equal(file.replaces.length, 3, "the texts of 0.1.0, of the runtime capture() and of v2");
   assert.ok(!file.replaces.includes(helperHash(SHOT_TS)));
   assert.equal(helperAction(null, file), "write");
   assert.equal(helperAction(SHOT_TS, file), "current");
@@ -190,4 +202,17 @@ test("expectAccess(): passes when the screen shows; else the vibeboard-access an
   });
   assert.deepEqual(info.annotations, [{ type: "vibeboard-access", description: "none" }]);
   await assert.rejects(helper.expectAccess(page, async () => false, { timeout: 100, testInfo: info }), /no access.*the access check did not show/);
+});
+
+test("expectAccess(): a refused (429) or broken (500) page is a plain failure naming the status, never \"no access\"", async (t) => {
+  if (skip || !browser) return t.skip(skip || "no browser");
+  const page = await (await browser.newContext()).newPage();
+  const info = { annotations: [] as { type: string; description?: string }[] };
+  await page.goto(`${base}/busy`);
+  await assert.rejects(helper.expectAccess(page, "h1", { timeout: 200, testInfo: info }), (e: Error) => /429 Too Many Requests/.test(e.message) && !/no access/.test(e.message));
+  await page.goto(`${base}/broken`);
+  await assert.rejects(helper.expectAccess(page, page.getByRole("heading", { name: "Billing" }), { timeout: 200, testInfo: info }), /answered 500/);
+  await page.goto(`${base}/oops`);
+  await assert.rejects(helper.expectAccess(page, "h2", { timeout: 200, testInfo: info }), /answered Internal Server Error/);
+  assert.deepEqual(info.annotations, []);
 });

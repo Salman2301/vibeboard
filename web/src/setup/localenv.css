@@ -33,7 +33,8 @@
 .envchip.is-green .envchip__dot, .envpop__dot.is-green { background: var(--status-done-solid); }
 .envchip.is-amber .envchip__dot { background: var(--status-needs-solid); }
 .envchip.is-red .envchip__dot { background: var(--status-error-solid); }
-.envchip--compact { flex: 0 1 auto; max-width: 150px; }
+.envchip--compact { flex: 0 1 auto; max-width: min(150px, 45%); }
+.pnav__head .envchip--compact { max-width: none; min-width: 24px; overflow: hidden; }
 .envpop { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); font-size: var(--text-sm); }
 .envpop p { margin: 0; }
 .envpop__lead { color: var(--text); }
@@ -73,6 +74,7 @@
 .onb__wait { flex: none; color: var(--status-needs-solid); }
 .onb__num { flex: none; width: 12px; color: var(--text-faint); font-size: var(--text-xs); }
 .onb__label { flex: none; font-weight: var(--weight-semibold); }
+@media (max-width: 767px) { .onb__label { flex: 0 1 auto; } }
 .onb__reason { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--text-sm); }
 .onb__row.is-failed .onb__reason { color: var(--status-error-fg); }
 .onb__link { flex: none; font-size: var(--text-xs); color: var(--accent-text); }
@@ -107,7 +109,7 @@
 .warm-dialog__chip .btn__label { display: inline-flex; align-items: center; gap: var(--space-1); }
 .onb__foot { display: flex; align-items: center; gap: var(--space-3); padding-top: var(--space-1); }
 .onb__muted { color: var(--text-muted); font-size: var(--text-sm); }
-.onbstrip { display: flex; align-items: center; gap: var(--space-2); height: 26px; padding: 0 var(--space-3); background: var(--status-agent-bg); color: var(--status-agent-fg); border-bottom: 1px solid var(--status-agent-border); font-size: var(--text-sm); }
+.onbstrip { display: flex; align-items: center; gap: var(--space-2); flex: none; height: 30px; margin: 0 var(--sheet-inset) var(--sheet-inset); padding: 0 var(--space-3); border-radius: 10px; background: var(--status-agent-bg); color: var(--status-agent-fg); font-size: var(--text-sm); }
 .onbstrip__text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .onbstrip__open { flex: none; font-weight: var(--weight-semibold); color: inherit; text-decoration: underline; }
-.onbstrip--home { margin-bottom: var(--space-2); border: 1px solid var(--status-agent-border); border-radius: var(--radius-md); }
+.onbstrip--home { height: 36px; margin: 0 0 var(--space-2); }

@@ -96,3 +96,15 @@ test("an unmanaged container holding the port is reported as unmanaged; ours up 
   assert.deepEqual(mixed.conflicts.map((c) => c.port), [5432]);
   assert.equal(mixed.tone, "red");
 });
+
+test("vibeboard's own Postgres (outside compose) is this project's stack, not an unmanaged conflict", async () => {
+  const repo = createTempRepo({ "package.json": "{}" });
+  const env = { POSTGRES_URL: "postgres://postgres:postgres@127.0.0.1:55476/postgres" };
+  const run = fake([ps("vibeboard-app-abc123-postgres", "postgres:17-alpine", "127.0.0.1:55476->5432/tcp", null)]);
+  const s = await resolveStack({ projectId: "p", root: repo.root, composeFiles: [], env, adopted: null, dockerRunning: true, run, ownContainers: ["vibeboard-app-abc123-postgres"] });
+  assert.equal(s.owner, "this");
+  assert.deepEqual(s.conflicts, []);
+  assert.deepEqual(s.services.map((x) => x.container), ["vibeboard-app-abc123-postgres"]);
+  const without = await resolveStack({ projectId: "p", root: repo.root, composeFiles: [], env, adopted: null, dockerRunning: true, run });
+  assert.equal(without.owner, "unmanaged");
+});

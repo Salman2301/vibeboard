@@ -38,7 +38,7 @@ import { deviceIdsOf } from "../shared/devices.ts";
 import { ensurePageWorktree, fetchPage, pageCheckoutPath, pageTip, pageWorktreesDir, runFlowsFrom, setRunFlowsFrom, vibeboardCheckout } from "./pagecheckout.ts";
 import { bindProbe, PortAllocator, type PortProbe } from "./ports.ts";
 import { realProcesses, stopGroup, type ProcessAdapter } from "./procs.ts";
-import { coalescible, mergeFlowIds, outranks, priorityFor, sortQueue } from "./queue.ts";
+import { coalescible, mergeFlowIds, outranks, priorityFor, sortQueue, supersededByConfirm, uncoveredFlows } from "./queue.ts";
 import { tailFile } from "./runlog.ts";
 import { deleteLease, EMPTY_PROGRESS, insertLease, insertRun, leaseOfTable, leases as allLeases, loadRun, queryRuns, saveRun, updateLease, type TableRow } from "./store.ts";
 import { TableManager } from "./tables.ts";
@@ -445,9 +445,15 @@ export class RunnerServiceImpl implements RunnerService {
     this.holdBackSignIns(project, config, flowsRoot, flows, byApp);
     const priority = priorityFor(req.trigger, req.taskId, req.priority);
     const created: Run[] = [];
-    for (const [appKey, flowIds] of byApp) {
+    for (const [appKey, wanted] of byApp) {
       const app = config.apps[appKey];
       await this.ensureTablesFor(app, project.id);
+      // One recapture per landed commit: Apply's confirm run and the git watcher's commit run both ask for it. Decided
+      // after the last await, so from here to insertRun nothing interleaves: a request arriving a moment later sees
+      // this run in the queue (it came 0.3 s apart and both ran when the check sat before the await).
+      const flowIds = req.trigger === "commit" ? uncoveredFlows(wanted, this.pendingRuns(project.id, appKey), { projectId: project.id, app: appKey, checkout }) : wanted;
+      if (flowIds.length === 0) continue;
+      if (req.trigger === "confirm") this.supersedeCommitRuns(project.id, appKey, checkout, flowIds);
       let mergedFlowIds = flowIds;
       let queuedAt = now();
       let devices = devicesOf?.get(appKey) ?? null;
@@ -602,6 +608,30 @@ export class RunnerServiceImpl implements RunnerService {
     const unknown = wanted.filter((d) => !known.has(d));
     if (unknown.length) throw new HttpError(400, `No device ${unknown.map((d) => `"${d}"`).join(", ")} to capture on (${listed.join("; ") || "only Playwright apps have devices"}).`, "unknown_device");
     return out;
+  }
+
+  private pendingRuns(projectId: Id, app: string) {
+    return queryRuns(this.ctx.db, { projectId, app, statuses: ACTIVE_RUN_STATUSES, limit: 100 }).map((r) => r.run);
+  }
+
+  /** A confirm recapture takes over the flows of queued commit recaptures of the same commit and checkout. */
+  private supersedeCommitRuns(projectId: Id, app: string, checkout: string, flowIds: string[]): void {
+    const queued = this.pendingRuns(projectId, app).filter((r) => r.status === "queued");
+    const { cancel, trim } = supersededByConfirm(queued, { projectId, app, checkout, flowIds });
+    for (const old of cancel) {
+      old.status = "cancelled";
+      old.error = "Covered by the recapture after applying a try.";
+      old.finishedAt = now();
+      saveRun(this.ctx.db, old);
+      this.emitRun(old);
+    }
+    for (const old of queued) {
+      const rest = trim.get(old.id);
+      if (!rest) continue;
+      old.flowIds = rest;
+      saveRun(this.ctx.db, old);
+      this.emitRun(old);
+    }
   }
 
   /** Queued automatic runs replaced by a newer one for the same project, app and checkout. */
@@ -1131,6 +1161,14 @@ export class RunnerServiceImpl implements RunnerService {
     }
     this.holdBackSignIns(project, config, flowsRoot, flows, new Map([[flow.app, [flow.id]]]));
     const as = this.openRole(project, config, flow, screen, input.role);
+    // The same screen asked again while its open is still queued or opening: that run, not a second one in the queue.
+    const others = queryRuns(this.ctx.db, { statuses: ACTIVE_RUN_STATUSES, limit: 1000 })
+      .map(({ run }) => run)
+      .filter((r) => r.trigger === "open" && sameAuthor(r.requestedBy, requestedBy));
+    const same = others.find((r) => r.projectId === project.id && r.checkout === where.checkout && openTarget(this.ctx.db, r.id)?.screenId === screen.id && (openTarget(this.ctx.db, r.id)?.device ?? undefined) === device);
+    if (same) return this.run(same.id);
+    // One open session per person: opening another screen ends the one left open (its browser is what this needs).
+    for (const r of others) this.endOpen(r.id, `${requestedBy.name || "You"} opened ${screen.id} instead.`);
     await this.ensureTablesFor(app, project.id);
     const req: CaptureRequest = { projectId: project.id, trigger: "open", priority: "manual", requestedBy };
     const run = this.newRun({ project, appKey: flow.app, app, checkout: where.checkout, flowIds: [flow.id], priority: "manual", req, queuedAt: now(), pageId: where.pageId });
@@ -1142,6 +1180,19 @@ export class RunnerServiceImpl implements RunnerService {
     this.tablesChanged();
     this.schedule();
     return this.run(run.id);
+  }
+
+  /** Ends an open run another open replaces: a held session closes, one still queued or opening is cancelled. */
+  private endOpen(runId: Id, why: string): void {
+    const state = this.active.get(runId);
+    if (!state) {
+      const run = this.run(runId);
+      if (isActive(run.status)) this.cancel(runId);
+      return;
+    }
+    if (state.open?.ready) state.open.end("done");
+    else this.stopRun(state, { status: "cancelled", message: why });
+    this.update(state, { now: true });
   }
 
   /**
@@ -1598,4 +1649,9 @@ export class RunnerServiceImpl implements RunnerService {
     if (!rel || rel.startsWith("..") || isAbsolute(rel)) return null;
     return rel.split(sep).join("/");
   }
+}
+
+/** The same person asked for both runs (the owner, or one guest by name). */
+function sameAuthor(a: Author | null | undefined, b: Author | null | undefined): boolean {
+  return !!a && !!b && a.kind === b.kind && (a.kind === "owner" || a.name === b.name);
 }

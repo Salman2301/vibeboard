@@ -509,7 +509,7 @@ export function AskBar() {
   const answer = <Answer />;
 
   const pill: ReactNode = (
-    <button type="button" className={cx("ask-pill", phone && "ask-pill--phone", (count > 0 || hasText) && "ask-pill--draft")} onClick={() => openAsk()} aria-label="Ask T3" aria-keyshortcuts="t">
+    <button type="button" className={cx("ask-pill on-ink", phone && "ask-pill--phone", (count > 0 || hasText) && "ask-pill--draft")} onClick={() => openAsk()} aria-label="Ask T3" aria-keyshortcuts="t">
       <span className="ask-pill__spark" aria-hidden="true">
         <Icon name="sparkle" size={15} />
       </span>

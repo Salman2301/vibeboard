@@ -32,6 +32,7 @@ Steps:
 
 Verify only through capture: never use simulator, emulator or device tools, never take screenshots by hand, never start your own Metro or dev server for screenshots. vibeboard captures your worktree when your turn ends; the new flows show on the board as proposed (dashed) lanes, and applying the task adds them to {{task.target}}.
 Change only flow files and their helpers (the shared sign-in, and the helper below if it is missing); do not change the app's code. Do not commit, push or merge.
+When a capture fails because of vibeboard.config.json (the dev server's start command, the install step, an env var the app needs), fix it in your worktree's copy of vibeboard.config.json and say so in your summary: that copy comes back in the try. Never edit files in the owner's checkout outside your worktree. A second dev server (an API beside the web app) starts with the web app's captures only when the app's service references it, for example `"env": { "API_URL": "${services.api.url}" }`.
 {{#if productionData}}
 {{productionData}}
 {{/if}}{{#if signUp}}

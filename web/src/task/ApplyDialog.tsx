@@ -31,7 +31,7 @@ export function ApplyDialog({ open, onClose, task, slug, iteration, initialMode 
   const [retryKey, setRetryKey] = useState(0);
   const [mode, setMode] = useState<"merge" | "pr">(initialMode);
   const [selected, setSelected] = useState<Record<string, boolean>>({});
-  const [push, setPush] = useState(true);
+  const [push, setPush] = useState(false);
   const [override, setOverride] = useState(false);
   const [phase, setPhase] = useState<Phase>("form");
   const [busy, setBusy] = useState(false);
@@ -47,8 +47,9 @@ export function ApplyDialog({ open, onClose, task, slug, iteration, initialMode 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, iteration, initialMode, prTask]);
 
+  // Pushing publishes: it is on only when the owner's policy says Always (a cloned template's origin is someone else's).
   useEffect(() => {
-    setPush(pushPolicy !== "never");
+    setPush(pushPolicy === "always");
   }, [pushPolicy, open]);
 
   useEffect(() => {
@@ -69,6 +70,28 @@ export function ApplyDialog({ open, onClose, task, slug, iteration, initialMode 
   }, [open, task.id, iteration, retryKey]);
 
   const p = plan.data;
+  // "Commit X first": commits just those files on the base checkout (the owner's click), unless other changes are
+  // already staged there, which a commit would sweep in: then the Git panel, where they can choose.
+  const [committing, setCommitting] = useState(false);
+  const [commitError, setCommitError] = useState<string | null>(null);
+  const commitWip = async (files: string[]) => {
+    setCommitting(true);
+    setCommitError(null);
+    try {
+      const base = (await api.pages(slug)).find((pg) => pg.base);
+      if (!base) throw new Error("No main checkout page.");
+      const status = await api.pageGitStatus(slug, base.id);
+      const others = status.files.filter((f) => f.staged && !files.includes(f.path));
+      if (others.length) throw new Error(`Other changes are staged on ${status.branch ?? "main"} (${others.map((f) => f.path).slice(0, 3).join(", ")}). Commit in the Git panel instead.`);
+      await api.pageGitStage(slug, base.id, { paths: files });
+      await api.pageGitCommit(slug, base.id, { message: `Add ${files.join(", ")}`, confirm: true });
+      setRetryKey((k) => k + 1);
+    } catch (err) {
+      setCommitError(errorMessage(err));
+    } finally {
+      setCommitting(false);
+    }
+  };
   const chosen = useMemo(() => (p ? p.files.filter((f) => selected[f.path]) : []), [p, selected]);
   const totals = useMemo(() => chosen.reduce((acc, f) => ({ add: acc.add + (f.additions ?? 0), del: acc.del + (f.deletions ?? 0) }), { add: 0, del: 0 }), [chosen]);
   const flagsPresent = useMemo(() => [...new Set((p?.files ?? []).flatMap((f) => f.flags))], [p]);
@@ -86,7 +109,7 @@ export function ApplyDialog({ open, onClose, task, slug, iteration, initialMode 
     setBusy(true);
     setSubmitError(null);
     try {
-      await api.applyTask(task.id, { iteration, mode, push: mode === "pr" ? true : push, files: chosen.map((f) => f.path), overrideRegressions: override || undefined });
+      await api.applyTask(task.id, { iteration, mode, push: mode === "pr" ? true : push && p.hasOrigin, files: chosen.map((f) => f.path), overrideRegressions: override || undefined });
       setPhase("progress");
     } catch (err) {
       setSubmitError(errorMessage(err));
@@ -212,10 +235,43 @@ export function ApplyDialog({ open, onClose, task, slug, iteration, initialMode 
             )}
           </div>
 
-          {conflicted && (
+          {conflicted && p.wipConflicts.length > 0 && (
+            <Callout
+              tone="warning"
+              title={`Commit ${p.wipConflicts.length === 1 ? p.wipConflicts[0] : plural(p.wipConflicts.length, "file")} first`}
+              actions={
+                <>
+                  <Button size="sm" variant="primary" icon="git-commit" loading={committing} onClick={() => void commitWip(p.wipConflicts)}>
+                    Commit {p.wipConflicts.length === 1 ? "it" : "them"} now
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      onClose();
+                      navigate(paths.board(slug, { panel: "git" }));
+                    }}
+                  >
+                    Open the Git panel
+                  </Button>
+                </>
+              }
+            >
+              {p.wipConflicts.length === 1 ? "This file has" : "These files have"} uncommitted changes in your checkout, and the agent changed{" "}
+              {p.wipConflicts.length === 1 ? "it" : "them"} too. Commit {p.wipConflicts.length === 1 ? "it" : "them"} on {p.target}, then apply.
+              {commitError && <span className="apply__error"> {commitError}</span>}
+              <ul className="apply__list mono">
+                {p.wipConflicts.map((c) => (
+                  <li key={c}>{c}</li>
+                ))}
+              </ul>
+            </Callout>
+          )}
+
+          {conflicted && p.wipConflicts.length < p.conflicts.length && (
             <Callout
               tone="error"
-              title={`Conflicts with ${p.target} in ${plural(p.conflicts.length, "file")}`}
+              title={`Conflicts with ${p.target} in ${plural(p.conflicts.length - p.wipConflicts.length, "file")}`}
               actions={
                 <>
                   <Button size="sm" icon="sparkle" onClick={() => void askRebase()}>
@@ -231,7 +287,7 @@ export function ApplyDialog({ open, onClose, task, slug, iteration, initialMode 
             >
               Nothing was touched. The merge was computed in memory and these files conflict:
               <ul className="apply__list mono">
-                {p.conflicts.map((c) => (
+                {p.conflicts.filter((c) => !p.wipConflicts.includes(c)).map((c) => (
                   <li key={c}>
                     <button type="button" className="apply__open mono" title={`Open ${c} from the try in the code viewer`} onClick={() => openFile(c)}>
                       {c}
@@ -331,7 +387,8 @@ export function ApplyDialog({ open, onClose, task, slug, iteration, initialMode 
             </Callout>
           )}
 
-          {mode === "merge" && (
+          {mode === "merge" && !p.hasOrigin && <p className="apply__push muted">This repo has no origin remote: the try lands on your local {p.target} only.</p>}
+          {mode === "merge" && p.hasOrigin && (
             <div className="apply__push">
               <Switch
                 checked={pushPolicy === "always" ? true : pushPolicy === "never" ? false : push}

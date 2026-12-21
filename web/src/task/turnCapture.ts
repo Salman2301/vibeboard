@@ -21,3 +21,8 @@ export function runLine(r: Run): string {
   const file = p.flowId.split("/").pop() ?? p.flowId;
   return [`flow ${p.flowIndex} of ${p.flowCount}`, file, p.step].filter(Boolean).join(" · ");
 }
+
+/** How many distinct apps the runs capture: one app can have several runs (one per station or flow group). */
+export function appCount(runs: Run[]): number {
+  return new Set(runs.map((r) => r.app)).size;
+}

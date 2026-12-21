@@ -7,6 +7,11 @@ import { richBlocks } from "./richBlocks";
 const INLINE =
   /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(https?:\/\/[^\s)]+)|(@task#\d+|@[a-z0-9][a-z0-9-]*(?:@[a-z][a-z0-9-]*)?(?:\s+v\d+)?)|((?:\.{0,2}\/)?(?:[\w.-]+\/)+[\w.-]+\.[a-z0-9]{1,6}(?::\d+)?)|(#\d+\b)/gi;
 
+/** An `@` inside a word (an email, pnpm@8) or a scoped package (@playwright/test) is not a mention. */
+export function notMention(text: string, at: number, match: string): boolean {
+  return (at > 0 && /[\w./-]/.test(text[at - 1])) || text[at + match.length] === "/";
+}
+
 function inline(text: string, keyBase: string): ReactNode[] {
   const out: ReactNode[] = [];
   let last = 0;
@@ -24,7 +29,7 @@ function inline(text: string, keyBase: string): ReactNode[] {
           {url.replace(/^https?:\/\//, "")}
         </a>,
       );
-    else if (mention) out.push(<span key={k} className="rt__mention">{mention}</span>);
+    else if (mention && !notMention(text, at, all)) out.push(<span key={k} className="rt__mention">{mention}</span>);
     else if (path) out.push(<span key={k} className="rt__path" title={path}>{path}</span>);
     else if (ref) out.push(<span key={k} className="rt__ref">{ref}</span>);
     else out.push(all);
@@ -53,6 +58,21 @@ export function RichText({ text, className }: { text: string; className?: string
           <p key={`h${key}`} className="rt__h">
             {inline(b.text, `h${key}`)}
           </p>,
+        );
+      } else if (b.kind === "table") {
+        blocks.push(
+          <div key={`t${key}`} className="rt__table-wrap">
+            <table className="rt__table">
+              <thead>
+                <tr>{b.head.map((c, k) => <th key={k}>{inline(c, `th${key}-${k}`)}</th>)}</tr>
+              </thead>
+              <tbody>
+                {b.rows.map((r, n) => (
+                  <tr key={n}>{r.map((c, k) => <td key={k}>{inline(c, `td${key}-${n}-${k}`)}</td>)}</tr>
+                ))}
+              </tbody>
+            </table>
+          </div>,
         );
       } else if (b.kind === "list") {
         const items = b.items.map((it, k) => <li key={k}>{inline(it, `l${key}-${k}`)}</li>);

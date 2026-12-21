@@ -572,3 +572,12 @@
 .image-frame--try .image-frame__viewport { outline: 2px solid var(--status-iteration-solid); outline-offset: 3px; }
 .image-frame--error .image-frame__viewport { outline: 2px solid var(--status-error-solid); outline-offset: 3px; }
 .image-frame--unexpected .image-frame__viewport { outline: 2px solid var(--status-unexpected-solid); outline-offset: 3px; }
+
+/* Paths cut at the start (direction: rtl) keep their own order: a left-to-right mark at each end stops a leading or
+   trailing dot (".env.local.example") from jumping to the other side. */
+.diff__path::before, .diff__path::after,
+.gtree-wt__path::before, .gtree-wt__path::after,
+.gtree-path__dir::before, .gtree-path__dir::after,
+.apply-file__path::before, .apply-file__path::after,
+.work-git__path::before, .work-git__path::after,
+.work-fileview__path::before, .work-fileview__path::after { content: "\200E"; }

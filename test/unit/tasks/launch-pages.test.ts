@@ -196,6 +196,30 @@ test("the turn-end capture skips flows the task's checkout does not have", async
   }
 });
 
+test("the turn-end capture leaves out another thread's proposed flows when it widens to a changed app", async () => {
+  const h = harness();
+  try {
+    const task = await h.tasks.launch(h.project.id, "explore", {}, owner);
+    const flows = [
+      { id: "e2e/home.spec.ts", path: "e2e/home.spec.ts", app: "web", proposedBy: null, screenIds: ["home"], watch: ["README.md"], quarantined: false },
+      { id: "e2e/other.spec.ts", path: "e2e/home.spec.ts", app: "web", proposedBy: "tsk_other", screenIds: ["other"], watch: ["README.md"], quarantined: false },
+    ];
+    (h.ctx.services.board as unknown as { flows: () => unknown[] }).flows = () => flows;
+    const asked: string[][] = [];
+    Object.assign(h.ctx.services.runner, { capture: async (req: { flowIds: string[] }) => (asked.push(req.flowIds), []) });
+    const worktree = join(mkdtempSync(join(tmpdir(), "vibeboard-fork-")), "wt");
+    h.repo.git("worktree", "add", "-q", "--detach", worktree, h.mainSha);
+    writeFileSync(join(worktree, "README.md"), "# changed\n");
+    h.repo.git("-C", worktree, "commit", "-qam", "readme");
+    Object.assign(h.ctx.services.git, { changedBetween: async () => ["README.md"] });
+    h.core.store.updateTask(task.id, { state: "working", worktreePath: worktree });
+    await h.tasks.turnEnded(task.id);
+    assert.deepEqual(asked, [["e2e/home.spec.ts"]]);
+  } finally {
+    h.cleanup();
+  }
+});
+
 test("after a daemon restart, a task left capturing cancels the leftover runs and captures again", async () => {
   const h = harness();
   try {
@@ -388,6 +412,82 @@ test("Apply of a PR task creates the PR's branch from its ref by compare-and-swa
     assert.equal(h.repo.git("show", `${landed}:README.md`), "# fixed header");
     assert.equal(h.repo.git("rev-parse", "HEAD"), h.featureSha, "the owner's branch did not move");
     assert.match(h.repo.git("status", "--porcelain"), /e2e\/home\.spec\.ts/, "nor their uncommitted work");
+  } finally {
+    h.tasks.applier.stopTimers();
+    h.cleanup();
+  }
+});
+
+test("a try that adds a file the owner has untracked in the landing checkout asks to commit it first, before Apply", async () => {
+  const h = harness();
+  try {
+    for (const [k, v] of [["user.name", "vibeboard test"], ["user.email", "test@vibeboard.local"], ["commit.gpgsign", "false"]]) h.repo.git("config", k, v);
+    h.repo.git("checkout", "-q", "main");
+    const wt = join(mkdtempSync(join(tmpdir(), "vibeboard-try-")), "wt");
+    h.repo.git("worktree", "add", "-q", "--detach", wt, h.mainSha);
+    writeFileSync(join(wt, "vibeboard.config.json"), '{ "apps": { "web": {} } }\n');
+    h.repo.git("-C", wt, "add", "-A");
+    h.repo.git("-C", wt, "commit", "-qm", "try 1");
+    const trySha = h.repo.git("-C", wt, "rev-parse", "HEAD");
+    h.repo.git("worktree", "remove", "--force", wt);
+    // Add project wrote it on main and nobody committed it; the thread's checkout never had it.
+    writeFileSync(join(h.repo.root, "vibeboard.config.json"), '{ "apps": {} }\n');
+    (h.ctx.services.git as { changedBetween: (root: string, a: string, b: string) => Promise<string[]> }).changedBetween = async (root, a, b) =>
+      h.repo.git("-C", root, "diff", "--name-only", a, b).split("\n").filter(Boolean);
+    (h.ctx.services.git as unknown as { worktrees: () => Promise<{ path: string; branch: string }[]> }).worktrees = async () => [{ path: h.repo.root, branch: "refs/heads/main" }];
+
+    const task = await h.tasks.launch(h.project.id, "ask", { text: "Explore", targetBranch: "main" }, owner);
+    h.core.store.updateTask(task.id, { forkSha: h.mainSha, state: "review" });
+    h.core.store.insertIteration({ n: 1, taskId: task.id, ref: `refs/vibeboard/tasks/${task.id}/1`, sha: trySha, tree: h.repo.git("rev-parse", `${trySha}^{tree}`), label: "Try 1", summary: "", source: "agent", shotIds: [], runIds: [], regressions: [], missing: [], model: null, behindBy: 0, createdAt: new Date().toISOString(), seenAt: null });
+
+    const plan = await h.tasks.planApply(task.id, 1);
+    assert.deepEqual(plan.wipConflicts, ["vibeboard.config.json"]);
+    assert.ok(plan.conflicts.includes("vibeboard.config.json"));
+  } finally {
+    h.tasks.applier.stopTimers();
+    h.cleanup();
+  }
+});
+
+test("a try that changed a file the owner never committed asks to commit it first, not to rebase", async () => {
+  const h = harness();
+  try {
+    for (const [k, v] of [["user.name", "vibeboard test"], ["user.email", "test@vibeboard.local"], ["commit.gpgsign", "false"]]) h.repo.git("config", k, v);
+    // The fork of a dirty main: Add project wrote vibeboard.config.json and nobody committed it.
+    const wt = join(mkdtempSync(join(tmpdir(), "vibeboard-try-")), "wt");
+    h.repo.git("worktree", "add", "-q", "--detach", wt, h.mainSha);
+    writeFileSync(join(wt, "vibeboard.config.json"), '{ "apps": {} }\n');
+    h.repo.git("-C", wt, "add", "-A");
+    h.repo.git("-C", wt, "commit", "-qm", "vibeboard fork of main");
+    const forkSha = h.repo.git("-C", wt, "rev-parse", "HEAD");
+    // The agent's try adds a localEnv section to it.
+    writeFileSync(join(wt, "vibeboard.config.json"), '{ "apps": {}, "localEnv": {} }\n');
+    h.repo.git("-C", wt, "commit", "-qam", "try 1");
+    const trySha = h.repo.git("-C", wt, "rev-parse", "HEAD");
+    h.repo.git("worktree", "remove", "--force", wt);
+    (h.ctx.services.git as { changedBetween: (root: string, a: string, b: string) => Promise<string[]> }).changedBetween = async (root, a, b) =>
+      h.repo.git("-C", root, "diff", "--name-only", a, b).split("\n").filter(Boolean);
+
+    const task = await h.tasks.launch(h.project.id, "ask", { text: "Set up a local environment", targetBranch: "main" }, owner);
+    h.core.store.updateTask(task.id, { forkSha, state: "review" });
+    h.core.store.insertIteration({ n: 1, taskId: task.id, ref: `refs/vibeboard/tasks/${task.id}/1`, sha: trySha, tree: h.repo.git("rev-parse", `${trySha}^{tree}`), label: "Try 1", summary: "", source: "agent", shotIds: [], runIds: [], regressions: [], missing: [], model: null, behindBy: 0, createdAt: new Date().toISOString(), seenAt: null });
+
+    const plan = await h.tasks.planApply(task.id, 1);
+    assert.deepEqual(plan.conflicts, ["vibeboard.config.json"]);
+    assert.deepEqual(plan.wipConflicts, ["vibeboard.config.json"]);
+    assert.equal(plan.hasOrigin, false, "a temp repo (like a cloned template) has no origin: nothing to push");
+    await assert.rejects(h.tasks.apply({ taskId: task.id, iteration: 1, mode: "merge", push: false }, owner), /vibeboard\.config\.json has uncommitted changes in your checkout.*Commit it on main first/);
+
+    // Once the owner commits the file on main, the same try applies cleanly.
+    h.repo.git("checkout", "-q", "main");
+    writeFileSync(join(h.repo.root, "vibeboard.config.json"), '{ "apps": {} }\n');
+    h.repo.git("add", "vibeboard.config.json");
+    h.repo.git("commit", "-qm", "Add vibeboard config");
+    const after = await h.tasks.planApply(task.id, 1);
+    assert.deepEqual(after.conflicts, []);
+    assert.deepEqual(after.wipConflicts, []);
+    const config = after.files.find((f) => f.path === "vibeboard.config.json");
+    assert.ok(config && !config.flags.includes("user-wip") && config.selected, "only the agent's change is left in it, so it is ticked");
   } finally {
     h.tasks.applier.stopTimers();
     h.cleanup();

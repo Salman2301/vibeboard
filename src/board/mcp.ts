@@ -13,6 +13,8 @@ import type { BoardServiceImpl } from "./board.ts";
 import type { ImageStore } from "./images.ts";
 import type { ProjectsServiceImpl } from "./projects.ts";
 import { resolveVariant, variantLabel } from "./roles.ts";
+import { cloneRepo, defaultCloneParent } from "./clone.ts";
+import { APP_TEMPLATES } from "../shared/templates.ts";
 
 /** Longest side of images handed to agents (full-page web shots can be very tall). */
 const MAX_IMAGE_SIDE = 2000;
@@ -316,20 +318,41 @@ export function registerBoardMcp(mcp: McpRegistry, deps: McpDeps): void {
   mcp.tool({
     name: "add_project",
     title: "Add a project",
-    description: "Register a git repository (its root). Detects apps and e2e flows (Maestro .maestro dirs, Playwright) and writes vibeboard.config.json when the repo has none. Adding an already registered repo returns it.",
+    description:
+      "Register a git repository: a local root, or a repo to clone first (a template id from list_templates, a GitHub URL, owner/repo or a git URL; cloned with its remote named upstream so nothing is pushed to it). Detects apps and e2e flows (Maestro .maestro dirs, Playwright) and writes vibeboard.config.json when the repo has none. Adding an already registered repo returns it.",
     inputSchema: {
       type: "object",
-      properties: { root: { type: "string", description: "Absolute path of the repository root." }, name: { type: "string", description: "Display name (default: from package.json or the folder)." } },
-      required: ["root"],
+      properties: {
+        root: { type: "string", description: "Absolute path of the repository root." },
+        repo: { type: "string", description: "Instead of root: a template id, GitHub URL, owner/repo or git URL to clone." },
+        folder: { type: "string", description: "With repo: the absolute folder the clone goes into (default: where most projects live, else ~/vibeboard-apps)." },
+        name: { type: "string", description: "Display name (default: from package.json or the folder)." },
+        commitConfig: { type: "boolean", description: "Commit the vibeboard.config.json vibeboard writes, on the checked-out branch (default: true for a clone, false for a local root)." },
+      },
     },
     annotations: { destructiveHint: false, idempotentHint: true },
     handler: guarded(async (args) => {
-      const root = str(args.root);
-      if (!root) throw new Error("root is required");
-      const project = await projects.add({ root, name: str(args.name) });
+      let root = str(args.root);
+      const repo = str(args.repo);
+      if (!root && repo) {
+        const template = APP_TEMPLATES.find((t) => t.id === repo);
+        const folder = str(args.folder) ?? defaultCloneParent(projects.list().map((p) => p.root), ctx.home);
+        root = (await cloneRepo(template?.repo ?? repo, folder)).root;
+      }
+      if (!root) throw new Error("root or repo is required");
+      const project = await projects.add({ root, name: str(args.name), commitConfig: typeof args.commitConfig === "boolean" ? args.commitConfig : !str(args.root) && !!repo });
       const flows = board.flows(project.id);
       return ok(`Added ${project.name} (/p/${project.slug}/board).`, { project: await projectView(project), flows: flows.map((f) => f.id), configError: project.configError });
     }),
+  });
+
+  mcp.tool({
+    name: "list_templates",
+    title: "List app templates",
+    description: "Open-source full-stack apps vibeboard was tested on end to end. Add one with add_project and its id as repo.",
+    inputSchema: { type: "object", properties: {} },
+    annotations: { readOnlyHint: true, idempotentHint: true },
+    handler: guarded(async () => ok(`${APP_TEMPLATES.length} template(s).`, { templates: APP_TEMPLATES })),
   });
 
   mcp.tool({

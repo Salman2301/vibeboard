@@ -17,6 +17,8 @@ import type { ImageStore } from "./images.ts";
 import { iconDataUrl, iconFile, iconMime } from "./icon.ts";
 import { isHash, MAX_VARIANT_FOLD, MAX_VARIANT_WIDTH } from "./images.ts";
 import { ensureDemoRepo } from "./demo.ts";
+import { cloneRepo, defaultCloneParent } from "./clone.ts";
+import { APP_TEMPLATES } from "../shared/templates.ts";
 import { importFlowBoard } from "./import-flowboard.ts";
 import { guestProject, guestShot } from "./lens.ts";
 import type { ProjectsServiceImpl } from "./projects.ts";
@@ -86,9 +88,8 @@ export function registerBoardRoutes(router: Router, deps: RouteDeps): void {
   const { ctx, projects, git, board, images } = deps;
 
   const summaries = async (list: Project[], viewer: Viewer): Promise<ProjectSummary[]> => {
-    const out: ProjectSummary[] = [];
-    for (const p of list) out.push(forViewer(await projects.summary(p.id), viewer));
-    return out;
+    const all = await Promise.all(list.map((p) => projects.summary(p.id)));
+    return all.map((p) => forViewer(p, viewer));
   };
 
   // ---------------------------------------------------------------- projects
@@ -103,16 +104,27 @@ export function registerBoardRoutes(router: Router, deps: RouteDeps): void {
   );
 
   router.post("/api/projects", async (rc) => {
-    const body = await rc.body<{ root?: unknown; name?: unknown; config?: unknown }>();
+    const body = await rc.body<{ root?: unknown; name?: unknown; config?: unknown; commitConfig?: unknown }>();
     const root = stringField(body, "root", true) as string;
     const name = stringField(body, "name", false);
     const config = body?.config === undefined || body?.config === null ? undefined : (body.config as VibeBoardConfig);
-    return projects.add({ root, name, config });
+    return projects.add({ root, name, config, commitConfig: body?.commitConfig === true });
   });
 
   router.post("/api/projects/detect", async (rc) => {
     const root = stringField(await rc.body(), "root", true) as string;
     return projects.detect(root);
+  });
+
+  // Add project's "Start from a template": the tested templates and the folder clones go into by default.
+  router.get("/api/templates", async () => ({ templates: APP_TEMPLATES, cloneParent: defaultCloneParent(projects.list().map((p) => p.root), ctx.home) }));
+
+  // Clone a template or a pasted repository (remote named `upstream`, see clone.ts); the web then detects it.
+  router.post("/api/projects/clone", async (rc) => {
+    const body = await rc.body();
+    const repo = stringField(body, "repo", true) as string;
+    const parent = stringField(body, "parent", false) ?? defaultCloneParent(projects.list().map((p) => p.root), ctx.home);
+    return cloneRepo(repo, parent);
   });
 
   // Home's "Try the demo project": the bundled demo app as a git repo under <home>/demo/pulse, added (or the
@@ -208,7 +220,10 @@ export function registerBoardRoutes(router: Router, deps: RouteDeps): void {
 
   // ---------------------------------------------------------------- board, screens, images
 
-  router.get("/api/p/:project/board", (rc) => board.boardFor(rc.project().id, { ref: rc.query.get("ref") ?? undefined }, rc.viewer), { access: "viewer" });
+  router.get("/api/p/:project/board", (rc) => {
+    const ref = rc.query.get("ref");
+    return ref ? board.boardFor(rc.project().id, { ref }, rc.viewer) : board.sharedBoard(rc.project().id, rc.viewer);
+  }, { access: "viewer" });
 
   router.get(
     "/api/p/:project/screens/:screen",

@@ -3,12 +3,13 @@ import { useMemo, useState } from "react";
 import type { Comment } from "../../../src/shared/types";
 import { useComments } from "../state";
 import { StationLine, WorkingDot } from "../task/Station";
-import { Avatar, Badge, EmptyState, ErrorState, Icon, IconButton, RelativeTime, SkeletonText, TextField, cx, plural } from "../ui";
+import { Avatar, Badge, EmptyState, ErrorState, Icon, IconButton, RelativeTime, SkeletonText, TextField, cx, plural, useEvent, useGrowing } from "../ui";
 import { setFilter, useBoardUi } from "./boardStore";
 import { CommentModeBar, ComposerPanel } from "./ComposerPanel";
 import { useBoardCtx } from "./context";
 import { BUSY_TASK_STATES, PIN_STATE_LABEL, isUnread, latestTask, matchesFilter, pinState, truncate, type CommentFilterId, type PinState } from "./model";
 import { RichText } from "./RichText";
+import { commentParts, scoped, textParts } from "./scoped";
 import { thumbUrl } from "./shotImage";
 import { Thread } from "./Thread";
 
@@ -42,7 +43,8 @@ const STATE_TONE: Record<PinState, "neutral" | "agent" | "needs" | "try" | "erro
   rejected: "stale",
 };
 
-function CommentItem({ c, selected, onOpen }: { c: Comment; selected: boolean; onOpen: () => void }) {
+/** A row of the list. It is drawn again only when its comment, its thread or a mention in it changes. */
+const CommentItem = scoped(function CommentRow({ c, selected, onOpen }: { c: Comment; selected: boolean; onOpen: (c: Comment) => void }) {
   const ctx = useBoardCtx();
   const task = latestTask(c, ctx.tasks);
   const state = pinState(c, task);
@@ -51,7 +53,7 @@ function CommentItem({ c, selected, onOpen }: { c: Comment; selected: boolean; o
   const tryN = task?.state === "review" && task.iterations.length ? task.iterations[task.iterations.length - 1].n : null;
   return (
     <li>
-      <button type="button" className={cx("c-item", `c-item--${state}`, selected && "is-selected", unread && "is-unread")} onClick={onOpen} aria-current={selected || undefined}>
+      <button type="button" className={cx("c-item", `c-item--${state}`, selected && "is-selected", unread && "is-unread")} onClick={() => onOpen(c)} aria-current={selected || undefined}>
         <span className="c-item__top">
           <span className={cx("c-item__n", `thread__num--${state}`)}>#{c.number || "…"}</span>
           <span className="c-item__author">{c.author.name}</span>
@@ -91,7 +93,7 @@ function CommentItem({ c, selected, onOpen }: { c: Comment; selected: boolean; o
       </button>
     </li>
   );
-}
+}, (ctx, { c }) => [...commentParts(ctx, c), ...textParts(ctx, c.text)]);
 
 /**
  * The Comments tab. `composing` (desktop): comment mode lives here. A pin draft turns the tab into the composer; comment
@@ -143,6 +145,19 @@ export function CommentsPanel({ selected, onOpen, onDeselect, onClose, composing
   }, [all, filter, q, ctx.tasks, ctx.screens, ctx.board.screens, ctx.apps, screenIds]);
 
   const total = groups.reduce((n, g) => n + g.items.length, 0);
+  // Long lists draw as you scroll.
+  const { shown, more } = useGrowing(total, `${filter} ${q}`);
+  const drawn = useMemo(() => {
+    let left = shown;
+    const out: typeof groups = [];
+    for (const g of groups) {
+      if (left <= 0) break;
+      out.push(g.items.length > left ? { ...g, items: g.items.slice(0, left) } : g);
+      left -= g.items.length;
+    }
+    return out;
+  }, [groups, shown]);
+  const openItem = useEvent(onOpen);
   const filters = FILTERS.filter((f) => (!f.owner || ctx.owner) && (f.id !== "orphaned" || counts.orphaned > 0));
   // The open thread shows here, in place of the list (the board flies to its pin).
   const detail = selected ? (res.data ?? []).find((c) => c.number === selected) : null;
@@ -193,7 +208,8 @@ export function CommentsPanel({ selected, onOpen, onDeselect, onClose, composing
             {q ? `No comment matches “${q}”.` : EMPTY[filter]}
           </EmptyState>
         ) : (
-          groups.map((g) => (
+          <>
+          {drawn.map((g) => (
             <section key={g.key} className="c-group" aria-label={g.title}>
               <h3 className="c-group__head">
                 <span className={cx("c-group__thumb", g.wide && "is-wide")}>{g.thumb ? <img src={g.thumb} alt="" loading="lazy" decoding="async" /> : <Icon name={g.key === "notes" ? "comment" : "pin"} size={12} />}</span>
@@ -202,11 +218,13 @@ export function CommentsPanel({ selected, onOpen, onDeselect, onClose, composing
               </h3>
               <ul className="c-group__list">
                 {g.items.map((c) => (
-                  <CommentItem key={c.id} c={c} selected={selected === c.number} onOpen={() => onOpen(c)} />
+                  <CommentItem key={c.id} c={c} selected={selected === c.number} onOpen={openItem} />
                 ))}
               </ul>
             </section>
-          ))
+          ))}
+          {more && <div key={shown} ref={more} className="side-panel__more" aria-hidden="true" />}
+          </>
         )}
       </div>
     </div>

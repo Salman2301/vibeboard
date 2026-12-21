@@ -35,3 +35,10 @@ test("text after a list is its own paragraph; blank and whitespace-only text has
   assert.deepEqual(richBlocks("\n\n  \n"), []);
   assert.deepEqual(richBlocks("-not a bullet\n2026 was a year"), [{ kind: "p", lines: ["-not a bullet", "2026 was a year"] }]);
 });
+
+test("a pipe table becomes a table block: the first row is the head and the --- rule is dropped", () => {
+  assert.deepEqual(richBlocks("Results:\n\n| Flow | Result |\n|---|:---:|\n| home | passed |\n| login | failed |"), [
+    { kind: "p", lines: ["Results:"] },
+    { kind: "table", head: ["Flow", "Result"], rows: [["home", "passed"], ["login", "failed"]] },
+  ]);
+});

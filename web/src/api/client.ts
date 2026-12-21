@@ -4,6 +4,8 @@
 import type { VibeBoardConfig } from "../../../src/shared/config";
 import type { SeedStatus } from "../../../src/shared/seed";
 import type { LocalEnvStatus } from "../../../src/shared/localenv";
+import type { AppTemplate } from "../../../src/shared/templates";
+import type { DesignBatchBody, DesignBatchResult, DesignBuildBody, DesignDoc, DesignFrame, DesignFrameInput, DesignGenerateBody, DesignImportBody, DesignPutBody } from "../../../src/shared/design";
 import type {
   Account,
   MemoryNote,
@@ -119,9 +121,16 @@ export async function request<T>(method: string, path: string, body?: unknown, i
   const data = text ? safeJson(text) : null;
   if (!res.ok) {
     const err = data as { error?: string; code?: string; details?: Record<string, unknown> } | null;
-    throw new ApiError(res.status, err?.error ?? `${method} ${path} failed (${res.status})`, err?.code, err?.details);
+    throw new ApiError(res.status, err?.error ?? `${method} ${path} failed (${res.status})`, err?.code, err?.details ?? extraFields(err));
   }
   return data as T;
+}
+
+/** An error body's fields beside error and code (e.g. a design 409's `current`), or undefined when there are none. */
+function extraFields(err: Record<string, unknown> | null): Record<string, unknown> | undefined {
+  if (!err || typeof err !== "object" || Array.isArray(err)) return undefined;
+  const { error: _e, code: _c, ...rest } = err;
+  return Object.keys(rest).length ? rest : undefined;
 }
 
 function safeJson(text: string): unknown {
@@ -217,7 +226,9 @@ export const api = {
 
   // ---------------------------------------------------------------- projects, board, git
   projects: () => request<ProjectSummary[]>("GET", "/api/projects"),
-  addProject: (input: { root: string; name?: string; config?: VibeBoardConfig }) => request<Project>("POST", "/api/projects", input),
+  addProject: (input: { root: string; name?: string; config?: VibeBoardConfig; commitConfig?: boolean }) => request<Project>("POST", "/api/projects", input),
+  templates: () => request<{ templates: AppTemplate[]; cloneParent: string }>("GET", "/api/templates"),
+  cloneRepo: (repo: string, parent?: string) => request<{ root: string; url: string; existed: boolean }>("POST", "/api/projects/clone", { repo, parent }),
   detectProject: (root: string) => request<{ config: VibeBoardConfig; notes: string[] }>("POST", "/api/projects/detect", { root }),
   /** The bundled demo app as a project (made on first use; the same project after). */
   createDemo: () => request<Project>("POST", "/api/demo"),
@@ -394,6 +405,26 @@ export const api = {
   approveReply: (project: string, id: Id, reply: Id, approval: Approval) => request<Comment>("POST", `${p(project)}/comments/${enc(id)}/replies/${enc(reply)}/approval`, { approval }),
   uploadAttachment: (project: string, file: File) =>
     request<Attachment>("POST", `${p(project)}/attachments`, file, { headers: { "content-type": file.type || "application/octet-stream", "x-filename": enc(file.name) } }),
+
+  // ---------------------------------------------------------------- design canvas (docs/plans/design-canvas.md)
+  designDoc: (project: string) => request<DesignDoc>("GET", `${p(project)}/design`),
+  designFrame: (project: string, id: string) => request<DesignFrame>("GET", `${p(project)}/design/frames/${enc(id)}`),
+  createDesignFrame: (project: string, input: DesignFrameInput) => request<DesignFrame>("POST", `${p(project)}/design/frames`, input),
+  /** Upsert: baseVersion null creates a missing frame; a stale baseVersion answers 409 design_conflict (details or body: DesignConflict). */
+  putDesignFrame: (project: string, id: string, body: DesignPutBody) => request<DesignFrame>("PUT", `${p(project)}/design/frames/${enc(id)}`, body),
+  deleteDesignFrame: (project: string, id: string) => request<{ ok: true }>("DELETE", `${p(project)}/design/frames/${enc(id)}`),
+  designBatch: (project: string, body: DesignBatchBody) => request<DesignBatchResult>("POST", `${p(project)}/design/batch`, body),
+  importDesign: (project: string, body: DesignImportBody) => request<DesignFrame>("POST", `${p(project)}/design/import`, body),
+  /** The frame as a standalone HTML document (ids: data-id on every element). */
+  designFrameHtmlUrl: (project: string, id: string, opts: { ids?: boolean } = {}) => `${p(project)}/design/frames/${enc(id)}/html${qs({ ids: opts.ids ? 1 : undefined })}`,
+  /** Store the canvas render (PNG) of a frame at a version. */
+  putDesignSnapshot: (project: string, id: string, version: number, png: Blob) =>
+    request<{ ok: true }>("PUT", `${p(project)}/design/frames/${enc(id)}/snapshot${qs({ version })}`, png, { headers: { "content-type": "image/png" } }),
+  designSnapshotUrl: (project: string, id: string, version?: number) => `${p(project)}/design/frames/${enc(id)}/snapshot${qs({ v: version })}`,
+  /** Start the AI designer (a `design` thread). */
+  generateDesign: (project: string, body: DesignGenerateBody) => request<Task>("POST", `${p(project)}/design/generate`, body),
+  /** Start a `build` thread for frames. */
+  buildDesign: (project: string, body: DesignBuildBody) => request<Task>("POST", `${p(project)}/design/build`, body),
 
   // ---------------------------------------------------------------- runs, tables
   runs: (project: string, filter: { active?: boolean; limit?: number; flow?: string; task?: Id } = {}) => request<Run[]>("GET", `${p(project)}/runs${qs(filter)}`),

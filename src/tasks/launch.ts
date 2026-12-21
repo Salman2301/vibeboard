@@ -1,13 +1,14 @@
 // Starting tasks: a comment sent to T3 (new thread, an existing task, or an existing thread),
-// and ask (task bar) / explore / new-flow / split-flow / merge-roles / fix-flow / regression / init jobs. The task row (with its launch
-// key) is written before any network call; T3 being down parks the task in the outbox. Explore forks from
-// the base branch and lands there; a task with a baseRef (a PR head) forks from that ref; init reads the
-// main checkout (root mode).
+// and ask (task bar) / explore / new-flow / split-flow / merge-roles / fix-flow / regression / init jobs, plus the design
+// canvas's design (the AI designer) and build threads. The task row (with its launch key) is written before any
+// network call; T3 being down parks the task in the outbox. Explore forks from the base branch and lands there; a
+// task with a baseRef (a PR head) forks from that ref; init, question and design read the main checkout (root mode).
 import { existsSync } from "node:fs";
 import { HttpError } from "../core/context.ts";
 import type { LaunchArgs, SendTarget } from "../core/context.ts";
 import { newId, now, uuid } from "../core/util.ts";
 import type { Author, Comment, Flow, GitState, Id, ModelSelection, Page, Project, PromptName, Reply, RoleMerge, RuntimeMode, Shot, Task, TaskContextRef, TaskKind } from "../shared/types.ts";
+import { isApprovalOnly } from "../shared/types.ts";
 import type { LaunchWorkspace } from "../t3/commands.ts";
 import { checkContext, describeContext, type DescribedContext } from "./context.ts";
 import type { Attachment3, TaskCore } from "./core.ts";
@@ -23,6 +24,8 @@ import { localEnvOf } from "../setup/seed.ts";
 import { seedBlocked } from "../shared/seed.ts";
 import { splitCount, splitPlan } from "../shared/flowsteps.ts";
 import { parseVariant } from "../shared/variants.ts";
+import { DESIGN_PLATFORMS, designDevice, defaultDevice, type DesignFrame, type DesignPlatform } from "../shared/design.ts";
+import { designApp, MAX_BUILD_FRAMES, type StoredDesign } from "./vars.ts";
 
 type JobKind = Exclude<TaskKind, "comment">;
 
@@ -32,6 +35,8 @@ interface Job {
   slug: string;
   flowId: string | null;
   plan?: TaskPlan;
+  /** design and build: the frames and settings it was started with, as kept with the launch args. */
+  design?: StoredDesign;
 }
 
 /** The launch args as kept in kv `task-args:<id>` (core.pageArgs reads the page and budget fields for Task). */
@@ -50,6 +55,8 @@ interface StoredArgs {
   baseRef?: string | null;
   /** The checkout the thread runs in (LaunchArgs.checkoutPath), kept to launch it there. */
   checkoutPath?: string | null;
+  /** design and build threads: the frames, platform, device, scope and notes (see StoredDesign). */
+  design?: StoredDesign;
 }
 
 const argsKey = (taskId: Id): string => `task-args:${taskId}`;
@@ -213,8 +220,9 @@ export class Launcher {
       targetBranch: plan.targetBranch,
       branch: plan.mode === "worktree" ? (own ? own.branch : await this.#freeBranch(project.root, taskBranch(job.slug, number))) : null,
       model: args.model ?? template.model ?? settings.t3.defaultModel ?? null,
-      // A question only reads: the agent asks before it touches anything.
-      runtimeMode: kind === "question" ? "approval-required" : (args.runtimeMode ?? template.runtimeMode ?? settings.t3.runtimeMode ?? null),
+      // A question only reads and a design thread only draws on the canvas, both in the main checkout: the agent asks
+      // before it touches anything there (git safety). vibeboard's own MCP tools are allowed, so drawing never waits.
+      runtimeMode: isApprovalOnly(kind) ? "approval-required" : (args.runtimeMode ?? template.runtimeMode ?? settings.t3.runtimeMode ?? null),
     });
     row.flowId = job.flowId;
     if (job.plan) row.plan = job.plan;
@@ -231,8 +239,9 @@ export class Launcher {
       roles: explore?.roles ?? [],
       frontierIds: explore?.frontier.map((item) => item.id) ?? [],
       // Explore always forks from the base branch: a baseRef means nothing to it.
-      baseRef: kind === "explore" ? null : (args.baseRef ?? null),
+      baseRef: kind === "explore" || kind === "design" ? null : (args.baseRef ?? null),
       checkoutPath: own && !own.root ? own.path : null,
+      ...(job.design ? { design: job.design } : {}),
     };
     core.store.transaction(() => {
       core.store.insertTask(row);
@@ -241,11 +250,14 @@ export class Launcher {
     });
     core.emit(row.id);
     core.ctx.log.info("tasks: job launched", { taskId: row.id, kind, mode: plan.mode, target: plan.targetBranch, by: by.name });
+    if (kind === "build" && job.design) this.#markBuilt(project, row, job.design);
     if (explore) queueFrontier(core, project.id, explore.frontier, row.id);
     if (page && !explore) this.#attach(project, page, row.id);
     const forked = own ? await this.#forkFromCheckout(row, project, own.path) : plan.pin ? await this.#setFork(row, project, () => this.#pin(project.root, forkRef(row.id), plan.pin as string)) : await this.#forkFromState(row, project, state);
     if (!forked) return core.task(row.id);
     if (kind === "ask") this.#prewarm(project, core.row(row.id));
+    // A build warms the apps its frames build into (each once).
+    if (kind === "build") for (const app of job.design?.apps?.length ? job.design.apps : [undefined]) this.#prewarm(project, core.row(row.id), app);
     await this.deliver(row.id);
     return core.task(row.id);
   }
@@ -262,8 +274,8 @@ export class Launcher {
       if (args.baseRef) throw new HttpError(409, "Project setup reads the main checkout as it is: it cannot fork from a ref.", "root_mode");
       return { mode: "root", pin: null, targetBranch: project.baseBranch };
     }
-    // A question reads the project as it is and changes nothing: no worktree.
-    if (kind === "question") return { mode: "root", pin: null, targetBranch: state.branch ?? project.baseBranch };
+    // A question reads the project as it is and changes nothing; a design thread writes to the canvas only: no worktree.
+    if (kind === "question" || kind === "design") return { mode: "root", pin: null, targetBranch: state.branch ?? project.baseBranch };
     if (kind === "explore") {
       if (taskMode === "root") return { mode: "root", pin: null, targetBranch: project.baseBranch };
       const base = await revParse(project.root, `refs/heads/${project.baseBranch}`);
@@ -297,6 +309,15 @@ export class Launcher {
     const checkout = realpathOr(located.checkout);
     const state = await core.services.git.state(project.id, checkout);
     return { path: checkout, root: checkout === realpathOr(project.root), branch: state.branch ?? null };
+  }
+
+  /** Record on the frames that this thread builds them (the canvas shows "Building · thread #n"). Never throws. */
+  #markBuilt(project: Project, row: TaskRow, design: StoredDesign): void {
+    try {
+      this.#core.services.design?.markBuilt(project.id, design.frameIds, { taskId: row.id, taskNumber: row.number, scope: design.scope ?? "ui", at: row.createdAt });
+    } catch (error) {
+      this.#core.ctx.log.warn("tasks: could not mark the frames built", { taskId: row.id, error: errorText(error) });
+    }
   }
 
   /** Warm a slot for the fork while T3 works, so the capture at the turn's end finds it ready. Never awaited. */
@@ -393,9 +414,70 @@ export class Launcher {
         const variant = parseVariant(shot.device);
         return { title: `Regression on ${shot.screenId}${variant.device ? ` (${variant.device})` : ""}${variant.role ? ` as ${variant.role}` : ""}`, slug: `regression-${shot.screenId}`, flowId: null };
       }
+      case "design": {
+        const frames = this.#designFrames(project, args.design?.frameIds, MAX_BUILD_FRAMES);
+        if (!text && !frames.length) throw new HttpError(400, "Say what to design.", "text_required");
+        const { platform, device } = this.#designTarget(args.design, frames);
+        const title = text ? `Design: ${firstLine(text, 60)}` : `Design: ${frameNames(frames)}`;
+        return { title, slug: "design", flowId: null, design: { frameIds: frames.map((f) => f.id), platform, device } };
+      }
+      case "build": {
+        const ids = args.design?.frameIds;
+        if (!Array.isArray(ids) || !ids.length) throw new HttpError(400, "Pick the frames to build.", "frames_required");
+        const frames = this.#designFrames(project, ids, MAX_BUILD_FRAMES);
+        const other = frames.find((f) => f.kind !== "screen");
+        if (other) throw new HttpError(400, `${other.name} is a ${other.kind} frame: only screens are built.`, "not_a_screen");
+        const scope = args.design?.scope ?? "ui";
+        if (scope !== "ui" && scope !== "full") throw new HttpError(400, "scope must be ui or full.", "invalid_scope");
+        const config = core.vars.config(project.id);
+        const apps = [...new Set(frames.map((f) => designApp(config, f)).filter((a): a is string => a !== null))];
+        const notes = (args.design?.notes ?? args.text ?? "").trim();
+        return {
+          title: `Build: ${frameNames(frames)}`,
+          slug: `build-${frames[0]?.screenId ?? "screens"}`,
+          flowId: null,
+          design: { frameIds: frames.map((f) => f.id), scope, notes, screenIds: [...new Set(frames.map((f) => f.screenId))], apps },
+        };
+      }
       default:
         throw new HttpError(400, `Unknown task kind "${String(kind)}"`, "invalid_kind");
     }
+  }
+
+  /**
+   * The canvas frames a design or build thread is started with, in the order given (each once). Refused: more than
+   * `max`, an id the canvas does not have, or no design canvas at all.
+   */
+  #designFrames(project: Project, ids: readonly string[] | undefined, max: number): DesignFrame[] {
+    if (ids === undefined || ids === null) return [];
+    if (!Array.isArray(ids) || ids.some((id) => typeof id !== "string" || !id)) throw new HttpError(400, "design.frameIds must be a list of frame ids.", "invalid_frames");
+    const unique = [...new Set(ids)];
+    if (!unique.length) return [];
+    if (unique.length > max) throw new HttpError(400, `At most ${max} frames at a time (${unique.length} picked).`, "too_many_frames");
+    const design = this.#core.services.design;
+    if (!design) throw new HttpError(409, "The design canvas is not available in this vibeboard.", "no_design");
+    return unique.map((id) => {
+      try {
+        return design.get(project.id, id);
+      } catch (error) {
+        if (error instanceof HttpError && error.status === 404) throw new HttpError(404, `No frame "${id}" on the design canvas of ${project.name}.`, "unknown_frame");
+        throw error;
+      }
+    });
+  }
+
+  /**
+   * The platform and device new frames of a design thread get: as asked, else the frames' (to rework), else the
+   * device's platform, else web. A device of another platform is refused; an unknown device id is a custom size (null).
+   */
+  #designTarget(input: LaunchArgs["design"], frames: DesignFrame[]): { platform: DesignPlatform; device: string | null } {
+    const asked = input?.platform;
+    if (asked !== undefined && asked !== null && !DESIGN_PLATFORMS.includes(asked)) throw new HttpError(400, `platform must be one of ${DESIGN_PLATFORMS.join(", ")}.`, "invalid_platform");
+    const preset = typeof input?.device === "string" ? designDevice(input.device) : null;
+    const platform: DesignPlatform = asked ?? preset?.platform ?? frames[0]?.platform ?? "web";
+    if (preset && preset.platform !== platform) throw new HttpError(400, `${preset.label} is not a ${platform} device.`, "invalid_device");
+    if (input?.device === null) return { platform, device: null };
+    return { platform, device: preset?.id ?? (asked || !frames[0] ? defaultDevice(platform).id : (frames[0].device ?? null)) };
   }
 
   /**
@@ -513,8 +595,9 @@ export class Launcher {
     }
   }
 
-  /** The app of the screen the thread's first comment is on: its dev servers are the ones the station starts. */
+  /** The app of the screen the thread's first comment is on (a build: its first frame's app): its dev servers are the ones the station starts. */
   #commentedApp(row: TaskRow): string | undefined {
+    if (row.kind === "build") return this.jobArgs(row.id).design?.apps?.[0];
     try {
       const comment = this.#core.comments(row)[0];
       return (comment?.shotId ? this.#core.vars.shot(comment.shotId)?.app : undefined) ?? undefined;
@@ -591,6 +674,16 @@ export class Launcher {
       }
       case "question": {
         const vars = core.vars.askVars(project, row, { request: args.text, author: args.author ?? "Owner", context: { ...context, images: extra } });
+        return { text: core.prompts.render(name, vars, project.id), attachments: extra };
+      }
+      case "design": {
+        const vars = core.vars.designVars(project, row, { request: args.text, author: args.author ?? "Owner", design: args.design ?? { frameIds: [] }, context: { ...context, images: extra } });
+        return { text: core.prompts.render(name, vars, project.id), attachments: extra };
+      }
+      case "build": {
+        const design = args.design;
+        if (!design?.frameIds.length) throw new HttpError(409, `Task #${row.number} has no frames to build.`, "frames_required");
+        const vars = core.vars.buildVars(project, row, { author: args.author ?? "Owner", design, context: { ...context, images: extra } });
         return { text: core.prompts.render(name, vars, project.id), attachments: extra };
       }
       case "explore":
@@ -810,6 +903,12 @@ export class Launcher {
 
 /** A screen id as merge-roles accepts it for `into`: what screenshot names look like on the board. */
 const SCREEN_ID = /^[A-Za-z0-9][\w.-]{0,199}$/;
+
+/** "Home", "Home, Habit", "Home, Habit +2": the frames a design or build thread is about, for its title. */
+function frameNames(frames: DesignFrame[]): string {
+  const names = frames.map((f) => firstLine(f.name, 40) || f.screenId);
+  return names.length > 2 ? `${names.slice(0, 2).join(", ")} +${names.length - 2}` : names.join(", ");
+}
 
 /** The request plus the attached context, for templates without a context block of their own. */
 function withContext(text: string, context: DescribedContext, uploads: Attachment3[]): string {

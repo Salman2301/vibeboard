@@ -1,25 +1,36 @@
 // The app: boot (viewer → data → live events), then route to a page inside the shell.
 import { useEffect, useState } from "react";
-import { BoardPage } from "./board/BoardPage";
-import { AddProjectPage } from "./pages/AddProjectPage";
-import { GuestMinePage } from "./pages/GuestMinePage";
-import { HomePage } from "./pages/HomePage";
-import { InboxPage } from "./pages/InboxPage";
-import { RunsPage } from "./pages/RunsPage";
-import { SettingsPage } from "./pages/SettingsPage";
-import { TablesPage } from "./pages/TablesPage";
-import { TaskPage } from "./pages/TaskPage";
-import { navigate, paths, useRoute, type Route } from "./router";
-import { SetupPage } from "./setup/SetupPage";
+import { AddProjectPage, BoardPage, DesignPage, GuestMinePage, HomePage, InboxPage, RunsPage, SettingsPage, SetupPage, TablesPage, TaskPage, loadPagesWhenIdle } from "./pagesByRoute";
+import { matchRoute, navigate, paths, useRoute, type Route } from "./router";
 import { AppLayout } from "./shell/AppLayout";
 import { Page } from "./shell/Page";
+import { PageBoundary } from "./shell/PageBoundary";
 import { openUnlock } from "./shell/shellStore";
 import { bootData, getState, loadViewer, startLive, useViewer } from "./state";
 import { Button, EmptyState, LogoMark, Spinner } from "./ui";
 import type { Viewer } from "../../src/shared/types";
 
+/** The page a route shows, to fetch its code while the first answers are on their way. */
+const PAGE_OF: Record<Route["name"], { load: () => Promise<unknown> } | null> = {
+  home: HomePage,
+  new: AddProjectPage,
+  board: BoardPage,
+  setup: SetupPage,
+  task: TaskPage,
+  projectRuns: RunsPage,
+  mine: GuestMinePage,
+  design: DesignPage,
+  tables: TablesPage,
+  runs: RunsPage,
+  settings: SettingsPage,
+  inbox: InboxPage,
+  notFound: null,
+};
 
 const OWNER_ONLY: Route["name"][] = ["new", "tables", "runs", "projectRuns", "settings", "inbox", "setup"];
+
+// Start now, before the first render. A chunk that fails to load shows its error where the page is drawn.
+void PAGE_OF[matchRoute(window.location.pathname).name]?.load().catch(() => undefined);
 
 function RouteView({ route }: { route: Route }) {
   const viewer = useViewer();
@@ -47,6 +58,8 @@ function RouteView({ route }: { route: Route }) {
       return <RunsPage key={route.project} project={route.project} />;
     case "mine":
       return <GuestMinePage key={route.project} project={route.project} />;
+    case "design":
+      return <DesignPage key={route.project} project={route.project} />;
     case "tables":
       return <TablesPage />;
     case "runs":
@@ -168,7 +181,7 @@ export function App() {
   };
 
   useEffect(() => {
-    void boot();
+    void boot().then(loadPagesWhenIdle);
   }, []);
 
   // Live events once someone may see something (the stream answers 401 to a locked viewer).
@@ -184,7 +197,9 @@ export function App() {
     );
   return (
     <AppLayout>
-      <RouteView route={route} />
+      <PageBoundary key={route.name}>
+        <RouteView route={route} />
+      </PageBoundary>
     </AppLayout>
   );
 }

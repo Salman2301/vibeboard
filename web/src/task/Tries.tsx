@@ -378,7 +378,9 @@ function NoScreens({ task, slug, it }: { task: Task; slug: string; it: Iteration
         )
       }
     >
-      {applied
+      {applied && task.error
+        ? task.error
+        : applied
         ? `Its ${count} became the screens' new versions: the board shows them, and the version viewer compares them with the earlier ones.`
         : task.state === "discarded"
           ? `Its ${count} stay with the try ref but are no longer on the board.`

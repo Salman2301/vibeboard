@@ -6,7 +6,7 @@ import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Ctx, Router } from "../core/context.ts";
 import type { DesignChanges, DesignFile, DesignSystem, ElementMap, GitState, Id, Project } from "../shared/types.ts";
-import type { BoardServiceImpl } from "./board.ts";
+import type { BoardServiceImpl, StateCache } from "./board.ts";
 import { MAX_DESIGN_FILE_BYTES, mapFingerprint, readDesignSystem, scanDesignSystem, usesComponent, withUsage, type MapFingerprint } from "./design.ts";
 import type { GitServiceImpl } from "./git.ts";
 import type { MapStore } from "./maps.ts";
@@ -23,6 +23,8 @@ export interface DesignDeps {
   git: GitServiceImpl;
   board: BoardServiceImpl;
   maps: MapStore;
+  /** The main checkouts' git states as the board keeps them; without it git is asked each time. */
+  states?: Pick<StateCache, "get">;
 }
 
 interface ShotRow {
@@ -44,7 +46,7 @@ export class DesignService {
   async designSystem(projectId: Id): Promise<DesignSystem> {
     const project = this.deps.projects.get(projectId);
     const config = this.deps.projects.lastGoodConfig(project.id);
-    const state = await this.deps.git.state(project.id).catch(() => null);
+    const state = await (this.deps.states?.get(project.id) ?? this.deps.git.state(project.id)).catch(() => null);
     const stamp = this.deps.ctx.db.prepare("SELECT COUNT(*) AS n, MAX(confirmed_at) AS at FROM shots WHERE project_id = ?").get(project.id) as { n: number; at: string | null };
     const key = JSON.stringify([state?.tree ?? null, stamp.n, stamp.at, config?.designSystem ?? null, config?.apps ? Object.keys(config.apps) : null]);
     const cached = this.cache.get(project.id);

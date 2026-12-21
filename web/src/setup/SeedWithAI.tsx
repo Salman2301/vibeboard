@@ -120,7 +120,7 @@ export function SeedWithAI({ slug, onSeeded }: { slug: string; onSeeded: () => v
       )}
       {open && !running && <p className="setup-task__latest">{open}</p>}
       <ConfirmDialog open={asking} onClose={() => setAsking(false)} onConfirm={() => void start()} busy={starting} title="Auto-seed sign-ins with AI?" confirmLabel="Start seeding">
-        <p>A T3 task writes a seed script and runs it against your local environment{status.localEnv ? ` (${status.localEnv.description})` : ""}, creating one test account per role:</p>
+        <p style={{ overflowWrap: "anywhere" }}>A T3 task writes a seed script and runs it against your local environment{status.localEnv ? ` (${status.localEnv.description})` : ""}, creating one test account per role:</p>
         <ul>
           {status.roles.map((r) => (
             <li key={r.id}>

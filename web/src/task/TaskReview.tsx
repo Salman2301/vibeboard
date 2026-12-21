@@ -16,7 +16,7 @@ import { Tries } from "./Tries";
 import { TurnEndCapture } from "./TurnEndCapture";
 import "./task.css";
 
-export const TASK_KIND_META: Record<Task["kind"], { label: string; icon: "comment" | "sparkle" | "compass" | "plus" | "wand" | "warning" | "settings" }> = {
+export const TASK_KIND_META: Record<Task["kind"], { label: string; icon: "comment" | "sparkle" | "compass" | "plus" | "wand" | "warning" | "settings" | "pen" | "code" }> = {
   comment: { label: "Comment", icon: "comment" },
   ask: { label: "Change", icon: "sparkle" },
   question: { label: "Question", icon: "comment" },
@@ -28,7 +28,18 @@ export const TASK_KIND_META: Record<Task["kind"], { label: string; icon: "commen
   regression: { label: "Regression", icon: "warning" },
   init: { label: "Project setup", icon: "settings" },
   seed: { label: "Seed sign-ins", icon: "sparkle" },
+  design: { label: "Design", icon: "pen" },
+  build: { label: "Build", icon: "code" },
 };
+
+/** The thread page's line while there are no tries: what is happening, or why there will be none. */
+function noTriesText(task: Task): string {
+  if (task.state === "capturing") return "Capturing the first try";
+  if (task.kind === "design") return "A design thread: its frames are on the design canvas";
+  if (task.state === "answered" || task.kind === "question") return "A question: no tries";
+  if (task.kind === "build") return "No tries yet · the built screens are captured when the turn ends";
+  return "No tries yet · captured when the turn ends";
+}
 
 /** The comments a thread answers, oldest first. */
 function useThreadComments(task: Task, slug: string): Comment[] {
@@ -47,7 +58,7 @@ export function ThreadHeader({ task, slug, extra }: { task: Task; slug: string; 
   const k = TASK_KIND_META[task.kind];
   return (
     <span className="thread-head">
-      <TaskStateChip state={task.state} tryNumber={task.iterations.at(-1)?.n ?? null} />
+      <TaskStateChip state={task.state} tryNumber={task.iterations.at(-1)?.n ?? null} kind={task.kind} />
       <StationLine task={task} className="thread-head__station" />
       {owner && <ThreadActions task={task} />}
       {extra}
@@ -95,7 +106,12 @@ export function TaskReview({ task, slug }: { task: Task; slug: string }) {
   );
   const status = (
     <div className="thread-page__status">
-      <span>{task.state === "capturing" ? "Capturing the first try" : task.state === "answered" || task.kind === "question" ? "A question: no tries" : "No tries yet · captured when the turn ends"}</span>
+      <span>{noTriesText(task)}</span>
+      {(task.kind === "design" || task.kind === "build") && (
+        <Link to={paths.design(slug)} className="thread-page__status-link">
+          Open the canvas
+        </Link>
+      )}
       <TurnEndCapture task={task} slug={slug} board={board} />
     </div>
   );

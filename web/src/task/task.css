@@ -202,6 +202,10 @@
 .rt { display: flex; flex-direction: column; gap: 6px; font-size: var(--text-md); line-height: var(--leading-normal); overflow-wrap: anywhere; }
 .rt__list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 2px; }
 .rt__list li::marker { color: var(--text-muted); }
+.rt__table-wrap { overflow-x: auto; max-width: 100%; }
+.rt__table { border-collapse: collapse; font-size: var(--text-sm); }
+.rt__table th, .rt__table td { padding: 3px 8px; border: 1px solid var(--border); text-align: left; vertical-align: top; }
+.rt__table th { font-weight: 600; background: var(--bg); }
 .rt__h { margin: 4px 0 0; font-weight: var(--weight-semibold); }
 .rt__code { padding: 1px 5px; border-radius: 5px; background: var(--surface-3); font-family: var(--font-mono); font-size: 0.88em; }
 .rt__path { padding: 1px 5px; border-radius: 5px; background: var(--status-agent-bg); color: var(--status-agent-fg); font-family: var(--font-mono); font-size: 0.86em; }
@@ -240,7 +244,12 @@
 
 /* ---------------------------------------------------------------- self-heal */
 
-.heal-banner__error { display: block; overflow-wrap: anywhere; }
+/* In a narrow thread panel the actions (hint field + button) wrap below the text instead of squeezing it to one
+   letter per line: the content keeps a usable width, and long words break only when they must. */
+.heal-banner { flex-wrap: wrap; }
+.heal-banner .callout__content { flex: 1 1 240px; }
+.heal-banner .callout__actions { flex: 1 1 auto; justify-content: flex-end; }
+.heal-banner__error { display: block; overflow-wrap: break-word; word-break: normal; }
 .heal-banner__status { display: block; margin-top: 4px; font-size: var(--text-sm); opacity: 0.85; }
 .heal-banner__actions { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
 .heal-banner__actions .field { min-width: 200px; flex: 1; }
@@ -357,6 +366,7 @@
 .thread-page__banners:empty { display: none; }
 .thread-page__error { margin: 0; font-size: var(--text-sm); color: var(--status-error-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thread-page__status { flex: none; display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--text-sm); color: var(--text-muted); }
+.thread-page__status-link { align-self: flex-start; color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
 .thread-page__solo { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--space-3); }
 .thread-page__solo .thread-page__convo { flex: 1; min-height: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
 .thread-page__grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) var(--task-side-w, 420px); gap: var(--space-4); }

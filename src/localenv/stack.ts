@@ -152,19 +152,23 @@ export interface StackInput {
   adopted: string | null;
   dockerRunning: boolean;
   run: LocalEnvRunner;
+  /** Containers outside compose that are this project's own (vibeboard's managed Postgres). */
+  ownContainers?: readonly string[];
 }
 
 export async function resolveStack(input: StackInput): Promise<StackStatus> {
   const { root, composeFiles, adopted } = input;
   const mine = composeProjectName(root, composeFiles);
   let containers: PsContainer[] = [];
+  let dockerUnresponsive: string | null = null;
   if (input.dockerRunning) {
     const ps = await input.run("docker", ["ps", "--all", "--format", "json"], { cwd: root, timeoutMs: 10_000 });
     if (ps.code === 0) containers = parseDockerPs(ps.stdout);
+    else dockerUnresponsive = ps.timedOut ? "Docker is not answering (docker ps timed out)" : "Docker is not answering (docker ps failed)";
   }
   const running = (c: PsContainer) => c.state === "running";
   const publisher = (port: number) => containers.find((c) => running(c) && c.ports.some((p) => p.host === port));
-  const projectOf = (c: PsContainer) => c.labels[PROJECT] ?? null;
+  const projectOf = (c: PsContainer) => c.labels[PROJECT] ?? (input.ownContainers?.includes(c.name) ? mine : null);
   const toService = (c: PsContainer): StackService => ({
     service: c.labels[SERVICE] ?? c.name,
     container: c.name,
@@ -217,7 +221,7 @@ export async function resolveStack(input: StackInput): Promise<StackStatus> {
     const port = (s.kind === "postgres" || s.kind === "mysql") && s.ports[0] ? ` :${s.ports[0].host}` : "";
     parts.push(`${short}${port}`);
   }
-  const line = !input.dockerRunning ? `${mine} · Docker is off` : !total ? `${mine} · not running` : [mine, ...parts, `${up}/${total}`].join(" · ");
+  const line = !input.dockerRunning ? `${mine} · Docker is off` : dockerUnresponsive ? `${mine} · ${dockerUnresponsive}` : !total ? `${mine} · not running` : [mine, ...parts, `${up}/${total}`].join(" · ");
 
   const notes: string[] = [];
   for (const f of composeFiles) {
@@ -226,5 +230,5 @@ export async function resolveStack(input: StackInput): Promise<StackStatus> {
       if (names.length) notes.push(`${f} pins container_name (${names.slice(0, 3).join(", ")}): two checkouts cannot both run this stack.`);
     } catch {}
   }
-  return { projectId: input.projectId, ownProject: mine, owner, composeProject: stackProject, stackDir, adopted, dockerRunning: input.dockerRunning, services, targets, conflicts, up, total, tone, line, notes, fetchedAt: new Date().toISOString() };
+  return { projectId: input.projectId, ownProject: mine, owner, composeProject: stackProject, stackDir, adopted, dockerRunning: input.dockerRunning, dockerUnresponsive, services, targets, conflicts, up, total, tone, line, notes, fetchedAt: new Date().toISOString() };
 }

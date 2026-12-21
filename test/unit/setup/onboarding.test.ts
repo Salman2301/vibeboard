@@ -2,7 +2,7 @@
 // "Do the rest for me" running steps 3 to 5 one at a time, stopping on the first failure with its reason.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { OnboardingService, warmPart } from "../../../src/setup/onboarding.ts";
+import { OnboardingService, signInsAwaitSeed, warmPart } from "../../../src/setup/onboarding.ts";
 import type { WarmDevice, WarmStatus } from "../../../src/shared/station.ts";
 import type { OnboardingMemo } from "../../../src/shared/onboarding.ts";
 import type { ProjectSetup, Task } from "../../../src/shared/types.ts";
@@ -203,4 +203,36 @@ test("P10: a warm step that ends neither done nor failed names the step and what
   assert.equal((await settle(none.svc)).steps[4].reason, "Warm table ready did not finish: no device got ready at a warm screen");
   h.ctx.cleanup();
   none.ctx.cleanup();
+});
+
+test("services row: a SQLite app has no services to start, so the step is skipped, not offered a Start that fails", async () => {
+  const { svc, ctx } = harness();
+  (ctx.services.localEnv as unknown as { status: () => Promise<unknown> }).status = async () => ({ source: "detected", detected: { compose: [] }, plan: { up: null, compose: [], env: { DATABASE_URL: "file:/x/prisma/data.db" } }, running: null, docker: { running: true, problem: null }, last: null });
+  const step = (await svc.get("p1")).steps.find((s) => s.id === "services");
+  assert.deepEqual([step?.state, step?.reason, step?.skippedByOwner], ["skipped", "No services to start (the database is a SQLite file)", false]);
+  ctx.cleanup();
+});
+
+test("sign-ins row waits for step 1 until the proposal is confirmed, and only an owner's skip offers Undo skip", async () => {
+  const proposed = harness({ state: "proposed" });
+  const waiting = (await proposed.svc.get("p1")).steps.find((s) => s.id === "signins");
+  assert.deepEqual([waiting?.state, waiting?.reason], ["todo", "Waits for step 1"]);
+  proposed.ctx.cleanup();
+  const { svc, ctx } = harness();
+  await svc.skip("p1", "signins");
+  const skipped = (await svc.get("p1")).steps.find((s) => s.id === "signins");
+  assert.deepEqual([skipped?.state, skipped?.skippedByOwner], ["skipped", true]);
+  ctx.cleanup();
+});
+
+test("saved sign-ins are not ready while captures use a local stack that seeds and no seed has succeeded yet", () => {
+  const plan = { seed: "npm run db:seed" } as never;
+  assert.equal(signInsAwaitSeed({ plan, useForCaptures: true, seededAt: null }), true);
+  assert.equal(signInsAwaitSeed({ plan, useForCaptures: true, seededAt: "2026-12-21T10:00:00.000Z" }), false);
+  // No local stack in use, or one without a seed: the saved accounts are the owner's own, so they count.
+  assert.equal(signInsAwaitSeed({ plan, useForCaptures: false, seededAt: null }), false);
+  assert.equal(signInsAwaitSeed({ plan: { seed: null } as never, useForCaptures: true, seededAt: null }), false);
+  assert.equal(signInsAwaitSeed(null), false);
+  // A stack Start would run counts before captures use it: a fresh one is off, and its database has no users yet.
+  assert.equal(signInsAwaitSeed({ plan: { seed: "npm run setup", up: "docker compose up -d" } as never, useForCaptures: false, seededAt: null }), true);
 });

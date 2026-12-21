@@ -1,12 +1,12 @@
 // Role bands on explore boards: within an app section, lanes are grouped by the sign-in role their
 // flow uses ("Public" when it signs in as nobody), in the setup's role order (Board.roles). Here: the
 // band helpers layout.ts uses, the band header node, and the role filter chips of the top bar (?role=).
-import { memo } from "react";
 import type { Node as RFNode, NodeProps } from "@xyflow/react";
 import type { AppInfo, Board, Flow } from "../../../src/shared/types";
 import { setQuery } from "../router";
 import { Button, Icon, cx, plural } from "../ui";
 import { useBoardCtx } from "./context";
+import { scoped } from "./scoped";
 import { PUBLIC_ROLE, roleTitle } from "./roleNames";
 
 export { PUBLIC_ROLE, roleTitle };
@@ -95,7 +95,7 @@ function BandNodeView({ data }: NodeProps<BandNode>) {
   );
 }
 
-export const BandNodeComponent = memo(BandNodeView);
+export const BandNodeComponent = scoped(BandNodeView, () => []);
 
 // ---------------------------------------------------------------- role filter (top bar)
 

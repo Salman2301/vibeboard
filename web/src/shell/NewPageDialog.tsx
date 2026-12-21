@@ -7,7 +7,7 @@ import { api, errorMessage } from "../api";
 import { navigate, paths } from "../router";
 import { BranchField, BudgetField, ENV_ID, envIdFrom, urlProblem } from "../setup/fields";
 import { usePages, useProject, useSetup, useTasks } from "../state";
-import { Button, Callout, Dialog, Select, Switch, Tabs, TASK_STATE, TextArea, TextField } from "../ui";
+import { Button, Callout, Dialog, Select, Switch, Tabs, TextArea, TextField, taskStateMeta } from "../ui";
 import { closeNewPage, useShell, type NewPageTab } from "./shellStore";
 
 /** Apps that are really one issue or PR (for example "issue-1902"): offered as work pages. */
@@ -162,7 +162,7 @@ function WorkForm({ slug, first, busy, error, onCreate, onCancel }: FormProps & 
               label="T3 thread"
               value={pickedTask}
               onChange={(e) => setTaskId(e.target.value)}
-              options={free.map((t) => ({ value: t.id, label: `#${t.number} ${t.title} · ${TASK_STATE[t.state].label}` }))}
+              options={free.map((t) => ({ value: t.id, label: `#${t.number} ${t.title} · ${taskStateMeta(t.state, t.kind).label}` }))}
               hint="Its screens and tries become the page's scope."
             />
           ) : (

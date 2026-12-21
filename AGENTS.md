@@ -33,6 +33,7 @@ version, run, station, table, try, guest.
 | `src/platform/` | Settings, credentials, exec helpers, notifications, version |
 | `src/shared/` | Types and pure helpers shared by the daemon and the web app (no Node imports) |
 | `src/cli/` | The `vibeboard` commands (`serve`, `init`, `capture`, `doctor`, `share`, ...) |
+| `native/pixels/` | Decoding, comparing and scaling screenshots, in Rust. `build.sh` compiles it into `src/board/pixels.wasm`, which is checked in: Rust is only needed to change it |
 | `web/` | The React board app (Vite). Built into `web/dist`, which the daemon serves |
 | `test/unit/` | Unit tests, mirroring `src/` folders. `test/helpers/` has the shared scaffolding |
 | `test/fake-t3/` | Recorded T3 Code responses used by the T3 tests |

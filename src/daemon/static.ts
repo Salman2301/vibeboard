@@ -1,9 +1,14 @@
 // Serves the built web app (web/dist) with an SPA fallback to index.html.
 import { createReadStream } from "node:fs";
-import { stat } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { brotliCompress, constants } from "node:zlib";
+import { isDirectLocal } from "./viewer.ts";
+
+const brotli = promisify(brotliCompress);
 
 export const DEFAULT_WEB_ROOT = fileURLToPath(new URL("../../web/dist", import.meta.url));
 
@@ -40,6 +45,33 @@ function cacheControl(urlPath: string): string {
   return urlPath.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "no-cache";
 }
 
+/** Smaller answers go as they are: compressing them saves no packet. */
+export const MIN_COMPRESSED = 1400;
+const COMPRESSED = /\.(?:js|mjs|css|html|json|map|svg|txt|webmanifest)$/;
+/** Compressed copies of the built files, by path and etag: made once, on the first request through a tunnel. */
+const copies = new Map<string, Promise<Buffer>>();
+
+/** A client past a tunnel or on another machine that takes `encoding`. On this machine the bytes cost less than unpacking them. */
+export function wantsCompressed(req: IncomingMessage, encoding: "br" | "gzip"): boolean {
+  if (isDirectLocal(req)) return false;
+  return String(req.headers["accept-encoding"] ?? "").split(",").some((part) => {
+    const [name, q] = part.trim().split(";");
+    return name === encoding && !/^\s*q=0(?:\.0*)?$/.test(q ?? "");
+  });
+}
+
+function compressedCopy(path: string, etag: string): Promise<Buffer> {
+  const key = `${path} ${etag}`;
+  let copy = copies.get(key);
+  if (!copy) {
+    copy = readFile(path).then((bytes) => brotli(bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: 9, [constants.BROTLI_PARAM_SIZE_HINT]: bytes.length } }));
+    copies.set(key, copy);
+    if (copies.size > 200) copies.delete(copies.keys().next().value as string);
+    copy.catch(() => copies.delete(key));
+  }
+  return copy;
+}
+
 /** Serves a file from `root`, the SPA shell for app routes, or 404 for missing files. */
 export async function serveStatic(req: IncomingMessage, res: ServerResponse, root: string, pathname: string): Promise<void> {
   const base = resolve(root);
@@ -67,7 +99,7 @@ export async function serveStatic(req: IncomingMessage, res: ServerResponse, roo
   return sendFile(req, res, index, info.size, info.mtimeMs, "no-cache");
 }
 
-function sendFile(req: IncomingMessage, res: ServerResponse, path: string, size: number, mtimeMs: number, cache: string): void {
+async function sendFile(req: IncomingMessage, res: ServerResponse, path: string, size: number, mtimeMs: number, cache: string): Promise<void> {
   const etag = `W/"${size.toString(16)}-${Math.floor(mtimeMs).toString(16)}"`;
   res.setHeader("cache-control", cache);
   res.setHeader("etag", etag);
@@ -80,6 +112,15 @@ function sendFile(req: IncomingMessage, res: ServerResponse, path: string, size:
     res.writeHead(304);
     res.end();
     return;
+  }
+  if (COMPRESSED.test(path) && size >= MIN_COMPRESSED) {
+    res.setHeader("vary", "accept-encoding");
+    const copy = wantsCompressed(req, "br") ? await compressedCopy(path, etag).catch(() => null) : null;
+    if (copy) {
+      res.writeHead(200, { "content-type": contentType(path), "content-encoding": "br", "content-length": copy.length });
+      res.end(req.method === "HEAD" ? undefined : copy);
+      return;
+    }
   }
   res.writeHead(200, { "content-type": contentType(path), "content-length": size });
   if (req.method === "HEAD") {

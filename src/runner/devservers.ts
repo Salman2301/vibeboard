@@ -94,7 +94,9 @@ export interface ReadyProbe {
 }
 
 /** Lines of a dev server's log that may say why it failed. */
-const CAUSE_LINE = /\berror\b|cannot |not found|failed|EADDRINUSE|ENOENT|EACCES/i;
+const CAUSE_LINE = /\berror\b|cannot |not found|failed|No such file or directory|EADDRINUSE|ENOENT|EACCES/i;
+/** Exit 127 from the shell: the start command's binary was not found. */
+export const NOT_FOUND_HINT = " (the start command was not found: are dependencies installed in this checkout?)";
 /** Package-manager epilogues ("npm error code 1", "ELIFECYCLE Command failed"): an error, never its cause. */
 const EPILOGUE = /ELIFECYCLE|^npm (ERR!|error) (code|path|command|errno|Lifecycle|A complete log|signal)|^\s*error Command failed with exit code|exit code \d+\.?$/i;
 /** How far back from the end of the log the cause is looked for (a stack trace follows it). */
@@ -110,10 +112,57 @@ export function startFailureCause(log: string): string | null {
   const candidates = lines.filter((l) => CAUSE_LINE.test(l));
   const line = candidates.filter((l) => !EPILOGUE.test(l)).at(-1) ?? candidates.at(-1);
   if (!line) return null;
-  const cause = line.length > 300 ? `${line.slice(0, 300)}…` : line;
+  const where = thrownAt(lines, lines.lastIndexOf(line));
+  const cause = (line.length > 300 ? `${line.slice(0, 300)}…` : line) + (where ? ` (thrown at ${where})` : "");
+  if (REMOVED_NODE_API.test(line)) return `${cause} (a dependency uses a Node.js API that Node ${process.versions.node} removed: upgrade that dependency, or run the app with the older Node it supports, e.g. pinned in .nvmrc)`;
   // Package managers that skip install scripts (an .npmrc with ignore-scripts, pnpm 10) never generate the Prisma client.
   if (/Cannot find module '\.prisma\/client/.test(log)) return `${cause} (the Prisma client is not generated: add \`prisma generate\` to worktree.install in vibeboard.config.json, e.g. "npm ci && npx prisma generate")`;
+  const envVar = missingEnvVar(lines.join("\n"));
+  if (envVar) return `${cause} (the app needs ${envVar}: start the local services on the Setup page, or set it in localEnv.env in vibeboard.config.json, or list the .env file that has it under worktree.copyFiles)`;
   return cause;
+}
+
+/** Errors of Node.js APIs that newer Node versions removed (SlowBuffer in Node 25, util.isArray and friends). */
+const REMOVED_NODE_API = /\bSlowBuffer\b|\butil\.(is[A-Z]\w*|print|puts|debug|error|log|_extend)\b.* is not a function|\bprocess\.binding\b.*(not|no longer) (supported|a function)/;
+/** `/abs/file.js:12` (the line Node prints above the code and its caret) or a stack frame's location. */
+const FILE_LINE = /((?:file:\/\/)?(?:\/|[A-Za-z]:\\)[^\s()]+?:\d+)(?::\d+)?\)?$/;
+
+/**
+ * Where the error on line `at` was thrown, shortened (`node_modules/pkg/file.js:37`): the file:line Node prints a
+ * few lines above an uncaught error, else its first stack frame outside Node's internals. Null when neither is there.
+ */
+export function thrownAt(lines: readonly string[], at: number): string | null {
+  if (at < 0) return null;
+  const caret = lines.slice(Math.max(0, at - 6), at).findIndex((l) => /^\^+$/.test(l.trim()));
+  if (caret >= 0) {
+    for (let i = Math.max(0, at - 6) + caret - 1; i >= Math.max(0, at - 8); i--) {
+      const m = FILE_LINE.exec(lines[i].trim());
+      if (m) return shortLocation(m[1]);
+    }
+  }
+  for (const l of lines.slice(at + 1, at + 8)) {
+    if (!/^at\s/.test(l.trim())) continue;
+    if (/\(node:|^at node:|\bnode:internal/.test(l.trim())) continue;
+    const m = /^at\s+(?:.*?\()?([^\s()]+?:\d+)(?::\d+)?\)?$/.exec(l.trim());
+    if (m) return shortLocation(m[1]);
+  }
+  return null;
+}
+
+function shortLocation(loc: string): string {
+  const path = loc.replace(/^file:\/\//, "");
+  const nm = path.lastIndexOf("node_modules/");
+  if (nm >= 0) return path.slice(nm);
+  return path.split(/[\\/]/).slice(-3).join("/");
+}
+
+/** The env var an app's error says is missing ("POSTGRES_URL environment variable is not set"), or null. */
+export function missingEnvVar(log: string): string | null {
+  const m =
+    /\b([A-Z][A-Z0-9_]{2,})\b (?:environment variable |env var(?:iable)? )?is (?:not set|missing|required|undefined)/.exec(log) ??
+    /(?:missing|required|undefined) (?:environment variable|env var(?:iable)?)s?:? ['"`]?([A-Z][A-Z0-9_]{2,})/i.exec(log) ??
+    /process\.env\.([A-Z][A-Z0-9_]{2,}) is (?:not set|undefined|missing)/.exec(log);
+  return m?.[1] ?? null;
 }
 
 function errorReason(err: unknown): string {
@@ -311,10 +360,16 @@ export class DevServerManager {
     let lastSeen = "";
     // Since when the server has kept answering "no such route": it is up, the ready URL is wrong.
     let wrongRouteSince: number | null = null;
+    // Since when it has kept answering 500 (not 502-504, which a booting server or proxy answers): the app is up
+    // and failing, and its log says why.
+    let serverErrorSince: number | null = null;
     try {
       while (true) {
         if (input.signal?.aborted) throw new Error("cancelled");
-        if (exited) throw new Error(`${input.name} exited (code ${(exited as { code: number | null }).code}) before it was ready:${this.causeOf(logFile, logStart)}\n${this.logTail(logFile)}`);
+        if (exited) {
+          const code = (exited as { code: number | null }).code;
+          throw new Error(`${input.name} exited (code ${code}) before it was ready:${this.causeOf(logFile, logStart)}${code === 127 ? NOT_FOUND_HINT : ""}\n${this.logTail(logFile, logStart)}`);
+        }
         const probe = await this.probe(spec, port, vars);
         if (probe.ok) break;
         if (probe.seen !== lastSeen) {
@@ -328,10 +383,18 @@ export class DevServerManager {
           throw new Error(
             `${input.name} is up on port ${port}, but its ready check keeps failing: ${probe.seen} for ${forSec} s. ` +
               `Point the ready url of ${input.name} in vibeboard.config.json at a route the server itself answers with 2xx/3xx in a fresh checkout ` +
-              `(a health endpoint, not a build output: git-ignored files such as dist/ are not in worktrees), or list the status it answers in ready.status.\n${this.logTail(logFile)}`,
+              `(a health endpoint, not a build output: git-ignored files such as dist/ are not in worktrees), or list the status it answers in ready.status.\n${this.logTail(logFile, logStart)}`,
           );
         }
-        if (Date.now() > deadline) throw new Error(`${input.name} was not ready after ${timeoutSec} s on port ${port} (last check: ${probe.seen}):\n${this.logTail(logFile)}`);
+        serverErrorSince = probe.status === 500 && !spec.ready?.status?.length ? (serverErrorSince ?? Date.now()) : null;
+        if (serverErrorSince != null && Date.now() - serverErrorSince >= this.wrongRouteGraceMs) {
+          const forSec = Math.round((Date.now() - serverErrorSince) / 1000);
+          throw new Error(`${input.name} is up on port ${port}, but it answers 500 (a server error) for ${forSec} s:${this.causeOf(logFile, logStart) || ` ${probe.seen}`}\n${this.logTail(logFile, logStart)}`);
+        }
+        if (Date.now() > deadline) {
+          const cause = this.causeOf(logFile, logStart);
+          throw new Error(`${input.name} was not ready after ${timeoutSec} s on port ${port} (last check: ${probe.seen})${cause ? `:${cause}` : "."}\n${this.logTail(logFile, logStart)}`);
+        }
         await new Promise((r) => setTimeout(r, this.readyPollMs));
       }
       await this.verifyListener(port, input.checkout);
@@ -371,9 +434,10 @@ export class DevServerManager {
     }
   }
 
-  private logTail(file: string): string {
+  /** The last lines this start wrote (the log file is appended to across starts: earlier ones are not shown). */
+  private logTail(file: string, from: number): string {
     try {
-      return tailLines(readFileSync(file, "utf8"), 15).join("\n");
+      return tailLines(readFileSync(file).subarray(from).toString("utf8"), 15).join("\n");
     } catch {
       return "";
     }

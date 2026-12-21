@@ -6,8 +6,10 @@ import { navigate } from "../router";
 import { toast, type ToastTone } from "../ui/toast";
 import { bootData, loadBoard, loadPageBoard, loadPages, loadProjects, removeComment, removeTask, revalidateAll, upsertComment, upsertRun, upsertTask } from "./loaders";
 import { boardKey, getState, initialState, setState, slugOf } from "./store";
+import { toastsHere } from "./notify-scope";
 import { applyTheme } from "./theme";
 import { refreshBoardItemsOf, refreshDesignOf } from "../board/itemsStore";
+import { designChanged } from "../design/sync";
 
 // ---------------------------------------------------------------- debounce per key
 
@@ -79,6 +81,8 @@ const KIND_TONE: Record<AppNotification["kind"], ToastTone> = {
 };
 
 function showNotification(n: AppNotification): void {
+  // Another project's news stays in the Inbox instead of popping up over this project's board.
+  if (!toastsHere(n.projectId ? slugOf(n.projectId) : null, window.location.pathname)) return;
   toast({ title: n.title, body: n.body, tone: KIND_TONE[n.kind], action: n.link ? { label: "Open", onClick: () => navigate(n.link) } : undefined, duration: 7000 });
   const s = getState();
   if (!s.settings?.notifications.browser || typeof Notification === "undefined" || Notification.permission !== "granted" || !document.hidden) return;
@@ -105,6 +109,9 @@ function visibleToViewer(c: Comment): boolean {
 
 let helloCount = 0;
 
+/** Get started (and the board's "Setting up" strip) follow threads, runs, setup and the local stack: refetch it. */
+const nudgeOnboarding = (projectId: string) => window.dispatchEvent(new CustomEvent("vb-onboarding", { detail: projectId }));
+
 export function applyEvent(e: VibeBoardEvent): void {
   switch (e.type) {
     case "hello": {
@@ -126,6 +133,7 @@ export function applyEvent(e: VibeBoardEvent): void {
       refreshProjects();
       return;
     case "board.changed":
+      nudgeOnboarding(e.projectId);
       refreshBoard(e.projectId);
       refreshPageBoards(e.projectId);
       refreshProjects();
@@ -142,6 +150,7 @@ export function applyEvent(e: VibeBoardEvent): void {
       removeComment(e.commentId);
       return;
     case "task.updated":
+      if (getState().tasks[e.task.id]?.state !== e.task.state) nudgeOnboarding(e.projectId);
       upsertTask(e.task);
       refreshProjects();
       // A thread in a station (or waiting for one): its line is the station's line.
@@ -162,7 +171,7 @@ export function applyEvent(e: VibeBoardEvent): void {
     case "run.updated": {
       const prev = getState().runs[e.run.id];
       upsertRun(e.run);
-      if (!prev || prev.status !== e.run.status) refreshProjects();
+      if (!prev || prev.status !== e.run.status) (refreshProjects(), nudgeOnboarding(e.run.projectId));
       return;
     }
     case "tables.updated":
@@ -219,9 +228,15 @@ export function applyEvent(e: VibeBoardEvent): void {
     case "localenv.changed":
       // EnvChip and the Database section listen (web/src/setup/EnvChip.tsx); no store state of their own.
       window.dispatchEvent(new CustomEvent("vb-localenv", { detail: e.projectId }));
+      nudgeOnboarding(e.projectId);
       return;
     case "setup.changed":
       setState((s) => ({ setups: { ...s.setups, [e.projectId]: e.setup } }));
+      nudgeOnboarding(e.projectId);
+      return;
+    case "design.changed":
+      // The design canvas (web/src/design/sync.ts) refetches the frames whose version moved.
+      designChanged(e);
       return;
     default: {
       const never: never = e;

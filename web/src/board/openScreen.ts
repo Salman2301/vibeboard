@@ -58,7 +58,7 @@ export function urlOn(server: Pick<DevServer, "url" | "state">, path: string): {
 /** What an open session's card says about its run. `device`: the simulator's name (null for web). */
 export function sessionStatus(
   run: Pick<Run, "status" | "interactive" | "progress"> | null,
-  o: { title: string; platform: Platform; device: string | null; busy?: "done" | "restart" | null },
+  o: { title: string; platform: Platform; device: string | null; busy?: "done" | "restart" | null; heldBy?: string[] },
 ): { headline: string; ready: boolean; progress: number | null; stoppedAt: string | null } {
   const table = o.platform === "web" ? "test browser" : "simulator";
   const ready = !!run && run.status === "running" && run.interactive;
@@ -67,7 +67,7 @@ export function sessionStatus(
   let headline: string;
   if (o.busy === "restart") headline = `Restarting ${o.title}`;
   else if (o.busy === "done") headline = `Ending ${o.title}`;
-  else if (!run || run.status === "queued") headline = `Waiting for a ${table} for ${o.title}`;
+  else if (!run || run.status === "queued") headline = `Waiting for a ${table} for ${o.title}${o.heldBy?.length ? `: in use by ${o.heldBy.join(" and ")}` : ""}`;
   else if (run.status === "leasing") headline = `Getting a ${table} for ${o.title}`;
   else if (run.status === "preparing") headline = `Starting the dev servers for ${o.title}`;
   else if (ready) headline = `Ready: test it in the ${o.platform === "web" ? "browser" : "simulator"}`;

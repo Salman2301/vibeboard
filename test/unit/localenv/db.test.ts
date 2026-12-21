@@ -111,3 +111,39 @@ test("sqlite: read-only by default", async () => {
   assert.equal(schema.tables[0].name, "t");
   assert.equal(schema.tables[0].rows, 1);
 });
+
+test("a bare SQLite path in DATABASE_URL (no file: scheme) is found as a SQLite database", async () => {
+  const repo = createTempRepo({ "a.txt": "x" });
+  const { mkdirSync } = await import("node:fs");
+  const { DatabaseSync } = await import("node:sqlite");
+  mkdirSync(`${repo.root}/.local-env`, { recursive: true });
+  const file = `${repo.root}/.local-env/app.db`;
+  const db = new DatabaseSync(file);
+  db.exec("create table users (id integer primary key, email text)");
+  db.close();
+  assert.equal(engineOf(file), "sqlite");
+  assert.equal(engineOf("data/app.sqlite"), "sqlite");
+  const found = detectDb({ ...input(repo.root, { DATABASE_URL: file }), stack: null });
+  assert.equal(found.info.ready, true);
+  assert.equal(found.info.engine, "sqlite");
+  const schema = await readSchema(openSession(found.conn!, async () => ok(""), repo.root));
+  assert.deepEqual(schema.tables.map((t) => t.name), ["users"]);
+});
+
+test("a SQLite path that only an .env.example names is still found", () => {
+  const repo = createTempRepo({ ".env.example": "DATABASE_URL=file:./data.db\n", "data.db": "" });
+  const found = detectDb({ ...input(repo.root, {}), stack: null });
+  assert.equal(found.info.engine, "sqlite");
+});
+
+test("detectDb: a Mongo app is named as MongoDB, running or not, instead of No database found", () => {
+  const repo = createTempRepo({ ".env.example": "MONGO_URI=mongodb://localhost:27017/proshop\nPORT=5000\n" });
+  try {
+    const mongo = (state: string) => ({ services: [{ service: "mongo", container: "p-mongo-1", image: "mongo:7", kind: "mongo", state, health: null, ports: [{ host: 27029, container: 27017 }], composeProject: "p", workingDir: null }] }) as unknown as StackStatus;
+    assert.equal(detectDb({ ...input(repo.root, {}), stack: mongo("running") }).info.reason, "MongoDB is running (mongo :27029). The Database card browses Postgres, MySQL and SQLite only.");
+    assert.match(detectDb({ ...input(repo.root, {}), stack: mongo("exited") }).info.reason!, /^MongoDB \(mongo\) is not running\./);
+    assert.match(detectDb({ ...input(repo.root, {}), stack: null }).info.reason!, /^The app uses MongoDB\./);
+  } finally {
+    repo.cleanup();
+  }
+});

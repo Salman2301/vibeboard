@@ -8,6 +8,7 @@ import type { VibeBoardConfig } from "../shared/config.ts";
 import type { LocalEnvApi } from "../shared/localenv.ts";
 import type { WarmStatus } from "../shared/station.ts";
 import type { StationsApi } from "../shared/stations.ts";
+import type { DesignBuildInfo, DesignBuildScope, DesignFrame, DesignFrameExport, DesignPlatform } from "../shared/design.ts";
 import type {
   AppNotification,
   Approval,
@@ -18,6 +19,7 @@ import type {
   BranchInfo,
   Comment,
   CommitRef,
+  DesignSystem,
   DevServer,
   Flow,
   FlowStep,
@@ -123,6 +125,8 @@ export interface Services {
   setup?: SetupService;
   /** Optional, like pages (src/localenv: the Docker local environment). */
   localEnv?: LocalEnvApi;
+  /** Optional, like pages (src/design: the design canvas's frames). */
+  design?: DesignService;
 }
 
 /** A module plugs its service, routes and MCP surface into the daemon. */
@@ -463,6 +467,8 @@ export interface BoardService {
   invalidateState?(projectId: Id): void;
   /** Absolute path of a stored element map (`<home>/projects/<id>/maps/<hash>.json`). */
   mapPath(projectId: Id, hash: string): string;
+  /** The design system of the project's main checkout (tokens and components, as GET /design-system has it): the design canvas's guide reads it. */
+  designSystem?(projectId: Id): Promise<DesignSystem>;
 }
 
 export interface CommentInput {
@@ -482,7 +488,7 @@ export interface CommentInput {
 }
 
 export interface CommentsService {
-  list(projectId: Id, filter?: { status?: "open" | "resolved" | "all"; approval?: Approval | "all"; screenId?: string }): Comment[];
+  list(projectId: Id, filter?: { status?: "open" | "resolved" | "all"; approval?: Approval | "all"; screenId?: string | null }): Comment[];
   get(id: Id): Comment;
   create(projectId: Id, input: CommentInput, author: Author): Comment;
   update(id: Id, patch: { text?: string; annotations?: Annotation[]; x?: number; y?: number }): Comment;
@@ -616,6 +622,12 @@ export interface LaunchArgs {
    * checkout), with no new worktree (Fix with AI). Must be the project's root or one of its worktrees.
    */
   checkoutPath?: string;
+  /**
+   * design and build threads (src/design, docs/plans/design-canvas.md). design: the frames to rework (none: new
+   * frames) and the platform and device new frames get. build: the frames to build (required), the scope and the
+   * owner's notes for the builder.
+   */
+  design?: { frameIds?: string[]; platform?: DesignPlatform; device?: string | null; scope?: DesignBuildScope; notes?: string };
 }
 
 export interface TasksService {
@@ -729,6 +741,24 @@ export interface T3Service {
   onStatus(listener: (status: T3Status) => void): () => void;
   /** t3code://threads/<env>/<thread> */
   link(threadId: string): string | null;
+}
+
+/**
+ * The design canvas (src/design, docs/plans/design-canvas.md): frames per project, kept as JSON files under
+ * <home>/projects/<id>/design/ (no database table). Writes go through its routes and MCP tools; the tasks module
+ * reads frames for Build and records which thread built them.
+ */
+export interface DesignService {
+  /** The project's frames, in canvas order (creation order). */
+  list(projectId: Id): DesignFrame[];
+  /** Throws HttpError(404) for an unknown frame. */
+  get(projectId: Id, frameId: string): DesignFrame;
+  /** Frames as Build and the MCP tools describe them to an agent (exported HTML, links, specs). Unknown ids: 404. */
+  exportFrames(projectId: Id, frameIds: readonly string[]): DesignFrameExport[];
+  /** Record that a build thread took these frames (DesignFrame.build); emits design.changed. Unknown ids are skipped. */
+  markBuilt(projectId: Id, frameIds: readonly string[], build: DesignBuildInfo): void;
+  /** The PNG the canvas last rendered of the frame, when it is of the frame's current version; else null. */
+  snapshot(projectId: Id, frameId: string): Promise<Buffer | null>;
 }
 
 export interface PagesService {

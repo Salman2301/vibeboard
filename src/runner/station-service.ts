@@ -19,7 +19,7 @@ import type { ProcessAdapter } from "./procs.ts";
 import { sh } from "./procs.ts";
 import { stationMax, type Stations } from "./stations.ts";
 import type { WarmCheckouts } from "./warm.ts";
-import { installKey, type WorktreeSetup } from "./worktree.ts";
+import { depsDirOf, installKey, type WorktreeSetup } from "./worktree.ts";
 
 /** Task states in which the thread's turn is under way (its station must stay ready). */
 const LIVE_STATES: readonly Task["state"][] = ["sending", "preparing", "working", "needs-you", "capturing"];
@@ -225,6 +225,8 @@ export class StationService implements StationsApi {
       }
       if (!status.docker.running) return;
     }
+    // Docker runs but does not answer: `up` would hang on it as `ps` did. Leave it; the line says why.
+    if (status.servicesUnknown) return;
     const total = status.services.length;
     const up = status.services.filter((s) => s.state === "running").length;
     if (total > 0 && up === total) return;
@@ -250,7 +252,7 @@ export class StationService implements StationsApi {
     if (!api) return off("No local stack");
     let status: LocalEnvStatus;
     try {
-      status = await api.status(projectId);
+      status = await api.status(projectId, { recent: true });
     } catch {
       return off("No local stack");
     }
@@ -262,6 +264,8 @@ export class StationService implements StationsApi {
       return { state: "no-docker", text: status.docker.problem ?? "Docker is not running", services: [], action: "start-docker" };
     }
     const stack = await api.stack(projectId).catch(() => null);
+    const unknown = stack?.dockerUnresponsive ?? (stack?.services.length ? null : (status.servicesUnknown ?? null));
+    if (unknown && !starting) return { state: "unknown", text: unknown, services: [], action: null };
     const services = stack?.services.length
       ? stack.services.map((s) => ({ name: s.service, state: s.state, port: s.ports[0]?.host ?? null }))
       : status.services.map((s) => ({ name: s.service, state: s.state, port: null as number | null }));
@@ -288,13 +292,12 @@ export class StationService implements StationsApi {
     // Every station the project may have, and any beyond that a thread is still in (the limit was lowered since).
     const count = Math.max(max, ...records.map((r) => r.slot + 1), 0);
     const slots = count > 0 ? warm.slots(projectId, count) : [];
-    const list: StationView[] = [];
-    for (const slot of slots) list.push(await this.#station(projectId, config, slot, records));
+    const [list, stack] = await Promise.all([Promise.all(slots.map((slot) => this.#station(projectId, config, slot, records))), this.stack(projectId)]);
     const waiting = this.#tasks(projectId)
       .filter((t) => t.station?.desk?.state === "waiting")
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
       .map((t) => threadOf(t, t.createdAt));
-    return { projectId, slug: project.slug, name: project.name, enabled: max > 0, max, stations: list, waiting, stack: await this.stack(projectId) };
+    return { projectId, slug: project.slug, name: project.name, enabled: max > 0, max, stations: list, waiting, stack };
   }
 
   async #station(projectId: Id, config: VibeBoardConfig | null, slot: { slot: number; path: string; busy: boolean; sha: string | null; ref: string | null }, records: StationRecord[]): Promise<StationView> {
@@ -347,10 +350,10 @@ export class StationService implements StationsApi {
   async #depsLink(config: VibeBoardConfig | null, path: string, made: boolean, step: string | null): Promise<StationLink> {
     const install = config?.worktree?.install;
     if (!made) return { state: "off", text: "Not made yet" };
-    if (!install) return existsSync(join(path, "node_modules")) ? { state: "ok", text: "Installed (by hand: no install command is set)" } : { state: "off", text: "No install command" };
+    if (!install) return depsDirOf(path) ? { state: "ok", text: "Installed (by hand: no install command is set)" } : { state: "off", text: "No install command" };
     if (step && /install|dependenc/i.test(step)) return { state: "busy", text: step };
     const installed = this.#deps.worktree.installedKey(path);
-    if (!installed || !existsSync(join(path, "node_modules"))) return { state: "down", text: "Not installed yet" };
+    if (!installed || !depsDirOf(path)) return { state: "down", text: "Not installed yet" };
     const current = await installKey(path, install, config?.worktree?.node ?? null).catch(() => null);
     return current === installed ? { state: "ok", text: "Installed" } : { state: "warn", text: "Out of date: installs before the next capture" };
   }
@@ -392,7 +395,7 @@ export class StationService implements StationsApi {
 
 /** The project has a stack to start, and its captures use it. */
 function wantsStack(status: LocalEnvStatus): boolean {
-  return status.useForCaptures && !!status.plan.up && status.plan.compose.length > 0;
+  return status.useForCaptures && !!status.plan.up;
 }
 
 const lower = (text: string): string => (text ? text[0].toLowerCase() + text.slice(1) : text);

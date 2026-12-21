@@ -18,6 +18,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import type { AppConfig } from "../shared/config.ts";
 import type { BranchInfo, ChangedFile, CommitRef, GitState, GitWorktree, Id, Project } from "../shared/types.ts";
 import type { GitService } from "../core/context.ts";
+import { readHead, readRef } from "../core/git-head.ts";
 import { now, sha256 } from "../core/util.ts";
 import { coversPath, toPathspecs } from "./globs.ts";
 import { LOG_FORMAT, parseLog, parseNameStatus, parsePorcelainV2, parseWorktrees, workingFiles } from "./git-parse.ts";
@@ -274,6 +275,11 @@ export class GitServiceImpl implements GitService {
   private ancestors = new BoundedCache<boolean>(5000);
   private listings = new BoundedCache<string>(500);
   private diffs = new BoundedCache<string[]>(300);
+  /** Facts about commits, which never change: a commit's tree, and how a branch relates to its base. */
+  private commitTrees = new BoundedCache<string>(500);
+  private relations = new BoundedCache<{ mergeBase: string | null; ahead: number; behind: number; files: ChangedFile[] }>(100);
+  /** What git status listed when a state was computed. */
+  private statusOf = new WeakMap<GitState, StatusEntry[]>();
   /** Submodule paths per tree (.gitmodules at that tree), and per .gitmodules blob. */
   private treeSubmodules = new BoundedCache<string[]>(500);
   private blobSubmodules = new BoundedCache<string[]>(100);
@@ -336,7 +342,7 @@ export class GitServiceImpl implements GitService {
       const parsed = parsePorcelainV2(status.stdout);
       head = parsed.head;
       branch = parsed.branch;
-      const headTree = head ? (await mustGit(checkout, ["rev-parse", `${head}^{tree}`])).trim() : await this.emptyTree(checkout);
+      const headTree = head ? await this.treeOf(checkout, head) : await this.emptyTree(checkout);
       let tree = headTree;
       let quality: GitState["quality"] = "ok";
       if (parsed.entries.length > 0) {
@@ -348,11 +354,19 @@ export class GitServiceImpl implements GitService {
       const edited = apps && Object.keys(apps).length > 0 ? await this.editedSubmodules(checkout, tree, apps) : new Map<string, string>();
       for (const [appId, app] of Object.entries(apps ?? {})) inputs[appId] = await this.inputsKey(checkout, tree, app, mainRoot, edited);
       const dirtySubmodules = edited.size > 0 ? { dirtySubmodules: [...edited.keys()] } : {};
-      return { checkout, head, branch, tree, dirty: tree !== headTree || edited.size > 0, quality, inputs, ...dirtySubmodules, anchor: null, at: now() };
+      const state: GitState = { checkout, head, branch, tree, dirty: tree !== headTree || edited.size > 0, quality, inputs, ...dirtySubmodules, anchor: null, at: now() };
+      this.statusOf.set(state, parsed.entries);
+      return state;
     } catch (err) {
       this.deps.warn?.(`git state of ${checkout} is unknown`, { error: (err as Error).message });
       return { checkout, head, branch, tree: "", dirty: true, quality: "unknown", inputs: {}, anchor: null, at: now() };
     }
+  }
+
+  private async treeOf(cwd: string, commit: string): Promise<string> {
+    let tree = this.commitTrees.get(commit);
+    if (!tree) this.commitTrees.set(commit, (tree = (await mustGit(cwd, ["rev-parse", `${commit}^{tree}`])).trim()));
+    return tree;
   }
 
   private async checkoutPaths(checkout: string): Promise<CheckoutPaths> {
@@ -575,25 +589,35 @@ export class GitServiceImpl implements GitService {
     const co = realpathOr(checkout ?? project.root);
     const state = await this.state(projectId, co);
     const base = project.baseBranch;
-    const baseRef = (await this.revParse(co, `refs/heads/${base}`)) ? `refs/heads/${base}` : (await this.revParse(co, `refs/remotes/origin/${base}`)) ? `refs/remotes/origin/${base}` : null;
-    let mergeBase: string | null = null;
-    let ahead = 0;
-    let behind = 0;
-    const files: ChangedFile[] = [];
-    if (state.head && baseRef) {
-      const mb = await runGit(co, ["merge-base", state.head, baseRef]);
-      mergeBase = mb.code === 0 ? mb.stdout.trim() : null;
-      const counts = await runGit(co, ["rev-list", "--left-right", "--count", `${baseRef}...${state.head}`]);
-      if (counts.code === 0) [behind, ahead] = counts.stdout.trim().split(/\s+/).map(Number);
-      if (mergeBase && mergeBase !== state.head) {
-        const out = await mustGit(co, ["diff-tree", "-r", "-z", "--name-status", "-M", mergeBase, state.head]);
-        for (const f of parseNameStatus(out)) files.push({ path: f.path, kind: f.kind, where: "committed" });
-      }
-    }
-    const status = await runGit(co, ["status", "--porcelain=v2", "-z", "--untracked-files=all", "--ignore-submodules=dirty"]);
-    if (status.code === 0) files.push(...workingFiles(parsePorcelainV2(status.stdout).entries));
+    const baseSha = (await this.refCommit(co, `refs/heads/${base}`)) ?? (await this.refCommit(co, `refs/remotes/origin/${base}`));
+    const { mergeBase, ahead, behind, files: committed } = state.head && baseSha ? await this.relation(co, baseSha, state.head) : { mergeBase: null, ahead: 0, behind: 0, files: [] };
+    const files = [...committed, ...workingFiles(this.statusOf.get(state) ?? [])];
     const affectedScreens = this.deps.affectedScreens(projectId, [...new Set(files.map((f) => f.path))]);
     return { branch: state.branch, head: state.head, base, mergeBase, ahead, behind, dirty: state.dirty, files, affectedScreens };
+  }
+
+  private async refCommit(cwd: string, ref: string): Promise<string | null> {
+    const read = readRef(cwd, safeRef(ref));
+    return read === undefined ? this.revParse(cwd, ref) : read;
+  }
+
+  /** How `head` relates to `base` (both commits): where they part, the commits on each side, the files changed on head's. */
+  private async relation(cwd: string, base: string, head: string): Promise<{ mergeBase: string | null; ahead: number; behind: number; files: ChangedFile[] }> {
+    if (base === head) return { mergeBase: head, ahead: 0, behind: 0, files: [] };
+    const key = `${base}..${head}`;
+    const known = this.relations.get(key);
+    if (known) return known;
+    const [mb, counts] = await Promise.all([runGit(cwd, ["merge-base", head, base]), runGit(cwd, ["rev-list", "--left-right", "--count", `${base}...${head}`])]);
+    const mergeBase = mb.code === 0 ? mb.stdout.trim() : null;
+    const [behind, ahead] = counts.code === 0 ? counts.stdout.trim().split(/\s+/).map(Number) : [0, 0];
+    const files: ChangedFile[] = [];
+    if (mergeBase && mergeBase !== head) {
+      const out = await mustGit(cwd, ["diff-tree", "-r", "-z", "--name-status", "-M", mergeBase, head]);
+      for (const f of parseNameStatus(out)) files.push({ path: f.path, kind: f.kind, where: "committed" });
+    }
+    const relation = { mergeBase, ahead, behind, files };
+    if (mb.code === 0 && counts.code === 0) this.relations.set(key, relation);
+    return relation;
   }
 
   async changedBetween(cwd: string, a: string, b: string): Promise<string[]> {
@@ -684,6 +708,8 @@ export class GitServiceImpl implements GitService {
 
   /** HEAD and branch in one cheap call (the watcher polls this). */
   async headAndBranch(cwd: string): Promise<{ head: string | null; branch: string | null }> {
+    const read = readHead(cwd);
+    if (read) return read.sha ? { head: read.sha, branch: read.branch } : { head: null, branch: null };
     const r = await runGit(cwd, ["rev-parse", "HEAD", "--abbrev-ref", "HEAD"]);
     if (r.code !== 0) return { head: null, branch: null };
     const [head, branch] = r.stdout.trim().split("\n");

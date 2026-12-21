@@ -175,8 +175,8 @@ export function T3ConnectCard() {
   const t3 = useT3();
   if (!t3.data || t3.data.connected) return null;
   return (
-    <section className="t3connect" aria-labelledby="t3connect-title">
-      <div className="t3connect__intro">
+    <details className="t3connect" aria-labelledby="t3connect-title">
+      <summary className="t3connect__intro">
         <span className="t3connect__icon" aria-hidden="true">
           <Icon name="plug" size={20} />
         </span>
@@ -201,9 +201,15 @@ export function T3ConnectCard() {
             )}
           </p>
         </div>
+        <span className="t3connect__open" aria-hidden="true">
+          {t3.data.paired ? "Pair again" : "Connect"}
+          <Icon name="chevron-down" size={14} />
+        </span>
+      </summary>
+      <div className="t3connect__form">
+        <T3PairForm compact />
       </div>
-      <T3PairForm compact />
-    </section>
+    </details>
   );
 }
 

@@ -2,6 +2,7 @@
 // status with compose ps, up/down/seed in the background one at a time, confirm for down and seed, the production
 // data guard on seed, the capture env switch, output redaction, logs, and "Set up with AI" launching an ask task.
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { test } from "node:test";
 import { HttpError } from "../../../src/core/context.ts";
 import type { Services } from "../../../src/core/context.ts";
@@ -15,6 +16,7 @@ import type { LocalEnvStatus } from "../../../src/shared/localenv.ts";
 import type { RequestCtx } from "../../../src/core/context.ts";
 import type { Project, Viewer } from "../../../src/shared/types.ts";
 import { createTempRepo, createTestCtx } from "../../helpers/ctx.ts";
+import { accountsFile, saveAccount } from "../../../src/runner/accounts.ts";
 import { FakeRouter } from "../comments/fixtures.ts";
 
 const OWNER: Viewer = { role: "owner", name: "Owner", guestId: null, projectIds: "all", canComment: true };
@@ -45,14 +47,19 @@ function fakeDocker(extra: (file: string, args: string[]) => RunResult | null = 
   return Object.assign(run, { calls });
 }
 
-function setup(opts: { config?: Partial<VibeBoardConfig>; productionData?: boolean; run?: FakeRunner; exec?: LocalEnvRunner } = {}) {
-  const repo = createTempRepo({ "compose.yaml": "services:\n  db:\n    image: postgres:16\n", "package.json": JSON.stringify({ scripts: { "db:seed": "node seed.js" } }) });
+function setup(opts: { config?: Partial<VibeBoardConfig>; productionData?: boolean; run?: FakeRunner; exec?: LocalEnvRunner; files?: Record<string, string>; proposalOnly?: boolean } = {}) {
+  const repo = createTempRepo(opts.files ?? { "compose.yaml": "services:\n  db:\n    image: postgres:16\n", "package.json": JSON.stringify({ scripts: { "db:seed": "node seed.js" } }) });
   const project = { id: "p1", slug: "demo", name: "Demo", root: repo.root, baseBranch: "main" } as unknown as Project;
   const config: VibeBoardConfig = { version: 1, apps: { web: { title: "Web", platform: "web", runner: "playwright", flowsDir: "e2e", inputs: ["src/**"] } }, ...opts.config };
   const launched: { kind: string; text: string; worktree?: boolean }[] = [];
   const ctx = createTestCtx({
     projects: { get: (id: string) => (id === "p1" || id === "demo" ? project : (() => { throw new HttpError(404, "Unknown project"); })()), config: () => config } as unknown as Services["projects"],
-    setup: { get: () => ({ productionData: opts.productionData === true, roles: [{ id: "admin", title: "Admin", description: "Runs the gym", public: false, apps: [], home: null, signIn: "email + password", accountHint: null }] }) } as unknown as Services["setup"],
+    setup: {
+      get: () => {
+        const roles = [{ id: "admin", title: "Admin", description: "Runs the gym", public: false, apps: [], home: null, signIn: "email + password", accountHint: null }];
+        return opts.proposalOnly ? { productionData: false, roles: [], proposal: { roles } } : { productionData: opts.productionData === true, roles };
+      },
+    } as unknown as Services["setup"],
     tasks: {
       launch: async (_p: string, kind: string, args: { text: string; worktree?: boolean }) => {
         launched.push({ kind, text: args.text, worktree: args.worktree });
@@ -111,6 +118,40 @@ test("status: docker, the detected stack and compose ps", async () => {
   }
 });
 
+test("status: a docker compose ps that times out says Docker is not answering, not that the stack is down", async () => {
+  const fx = setup({ run: fakeDocker((file, args) => (file === "docker" && args.includes("ps") ? { code: null, output: "", stdout: "", timedOut: true, truncated: false } : null)) });
+  try {
+    const s = await fx.call<LocalEnvStatus>("GET", "");
+    assert.deepEqual(s.services, []);
+    assert.equal(s.servicesUnknown, "Docker is not answering (docker compose ps timed out)");
+  } finally {
+    fx.cleanup();
+  }
+});
+
+test("callers that a recent answer will do for share one docker compose ps; an action or a plain status asks again", async () => {
+  const fx = setup();
+  const asked = () => fx.run.calls.filter((c) => c.file === "docker" && c.args.includes("ps")).length;
+  try {
+    const [a, b] = await Promise.all([fx.service.status("p1", { recent: true }), fx.service.status("p1", { recent: true })]);
+    assert.deepEqual(a.services, b.services);
+    assert.equal(a.services[0].state, "running");
+    assert.equal(asked(), 1);
+    await fx.service.status("p1");
+    assert.equal(asked(), 2);
+    await fx.service.status("p1", { recent: true });
+    assert.equal(asked(), 2);
+    await fx.call("POST", "/up");
+    for (let i = 0; i < 200 && (await fx.service.status("p1", { recent: true })).running; i++) await new Promise((r) => setTimeout(r, 5));
+    const before = asked();
+    await fx.service.status("p1", { recent: true });
+    assert.equal(asked(), before);
+    assert.ok(before > 2, "asked again once the stack was started");
+  } finally {
+    fx.cleanup();
+  }
+});
+
 test("up runs in the project root, in the background, one action at a time", async () => {
   let release: () => void = () => {};
   const gate = new Promise<void>((r) => (release = r));
@@ -133,6 +174,12 @@ test("up runs in the project root, in the background, one action at a time", asy
     const sh = run.calls.find((c) => c.file === "/bin/sh");
     assert.deepEqual(sh?.args, ["-c", "docker compose -f compose.yaml up -d"]);
     assert.equal(sh?.cwd, fx.repo.root);
+    // The first stack that starts is what captures use; an owner's own choice is kept after that.
+    assert.equal(after.useForCaptures, true);
+    await fx.call("PUT", "/use", { body: { use: false } });
+    await fx.call("POST", "/up");
+    await fx.service.idle("p1");
+    assert.equal((await fx.call<LocalEnvStatus>("GET", "")).useForCaptures, false);
   } finally {
     fx.cleanup();
   }
@@ -147,6 +194,7 @@ test("down and seed need confirm; seed gets the config's env and its output is r
     await fx.call("POST", "/seed", { body: { confirm: true } });
     await fx.service.idle("p1");
     const sh = run.calls.find((c) => c.file === "/bin/sh");
+    // The config's env only (an npm repo: nothing for pnpm).
     assert.deepEqual(sh?.env, { DATABASE_URL: "postgres://u:pw@localhost:54329/app" });
     const s = await fx.call<LocalEnvStatus>("GET", "");
     assert.equal(s.last?.action, "seed");
@@ -155,6 +203,23 @@ test("down and seed need confirm; seed gets the config's env and its output is r
     await fx.call("POST", "/down", { body: { confirm: true } });
     await fx.service.idle("p1");
     assert.equal((await fx.call<LocalEnvStatus>("GET", "")).last?.action, "down");
+  } finally {
+    fx.cleanup();
+  }
+});
+
+test("seed gets the saved sign-ins it is to create (<ROLE>_EMAIL, <ROLE>_PASSWORD), with the password kept out of its output", async () => {
+  const run = fakeDocker((file) => (file === "/bin/sh" ? ok("made member@vibeboard.test / pw-member-123\n") : null));
+  const fx = setup({ run, config: { localEnv: { seed: "npm run db:seed", env: { DATABASE_URL: "postgres://u:pw@localhost:54329/app" } } } });
+  try {
+    saveAccount(fx.config, accountsFile(fx.ctx.home, "p1"), "member", { email: "member@vibeboard.test", password: "pw-member-123" });
+    await fx.call("POST", "/seed", { body: { confirm: true } });
+    await fx.service.idle("p1");
+    const sh = fx.run.calls.find((c) => c.file === "/bin/sh");
+    assert.equal(sh?.env?.MEMBER_EMAIL, "member@vibeboard.test");
+    assert.equal(sh?.env?.MEMBER_PASSWORD, "pw-member-123");
+    assert.equal(sh?.env?.DATABASE_URL, "postgres://u:pw@localhost:54329/app");
+    assert.doesNotMatch((await fx.call<LocalEnvStatus>("GET", "")).last?.output ?? "", /pw-member-123/);
   } finally {
     fx.cleanup();
   }
@@ -262,6 +327,30 @@ test("captures get the config's env only while the local env is in use", async (
   }
 });
 
+test("captures get vibeboard's own Postgres URL once it is in use, though the config has no localEnv", async () => {
+  const fx = setup({ files: { "package.json": JSON.stringify({ dependencies: { postgres: "3" } }), ".env.example": "POSTGRES_URL=\n" } });
+  try {
+    assert.deepEqual(localEnvForCapture(fx.ctx, "p1", fx.config), {}, "off until Start or the switch");
+    await fx.call("PUT", "/use", { body: { use: true } });
+    assert.match(localEnvForCapture(fx.ctx, "p1", fx.config).POSTGRES_URL ?? "", /^postgres:\/\/postgres:postgres@127\.0\.0\.1:\d+\/postgres$/);
+  } finally {
+    fx.cleanup();
+  }
+});
+
+test("a SQLite app's captures get its database file and secrets without a switch: there is nothing to start", async () => {
+  const fx = setup({ files: { "package.json": JSON.stringify({ dependencies: { "@prisma/client": "5" } }), "prisma/schema.prisma": 'datasource db {\n  provider = "sqlite"\n  url = env("DATABASE_URL")\n}\n', ".env.example": 'DATABASE_URL="file:./data.db"\nSESSION_SECRET="s3cret"\n' } });
+  try {
+    const env = localEnvForCapture(fx.ctx, "p1", fx.config);
+    assert.equal(env.DATABASE_URL, `file:${join(fx.repo.root, "prisma", "data.db")}`);
+    assert.equal(env.SESSION_SECRET, "s3cret");
+    await fx.call("PUT", "/use", { body: { use: false } });
+    assert.deepEqual(localEnvForCapture(fx.ctx, "p1", fx.config), {}, "the owner's switch still wins");
+  } finally {
+    fx.cleanup();
+  }
+});
+
 test("logs: tail N lines, redacted", async () => {
   const fx = setup();
   try {
@@ -293,6 +382,18 @@ test("Set up with AI launches one ask task with the localenv prompt", async () =
     await fx.call("POST", "/setup-task", { body: {} });
     assert.equal(fx.launched.length, 1);
     assert.equal((await fx.call<LocalEnvStatus>("GET", "")).setupTaskId, "tsk_1");
+  } finally {
+    fx.cleanup();
+  }
+});
+
+test("Set up with AI before the proposal is confirmed seeds the proposal's roles, on ports it picked free", async () => {
+  const fx = setup({ proposalOnly: true });
+  try {
+    await fx.call("POST", "/setup-task", { body: {} });
+    const text = fx.launched[0].text;
+    assert.match(text, /Admin \(admin\)/);
+    assert.match(text, /host ports from 5\d{4} up/);
   } finally {
     fx.cleanup();
   }
