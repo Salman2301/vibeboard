@@ -9,7 +9,16 @@ of user flows, and ties each one to the commit it came from. A comment pinned on
 checkout and the result appears as a *try* next to the screen. You compare the tries, apply the one you like, and
 Vibeboard lands it on the branch the screenshot came from.
 
-![The board of the bundled demo app: two flows, four screens, pinned comments and sticky notes, and the comments panel](docs/images/board.png)
+[![Vibeboard on ProShop, a real e-commerce app: the board zooms in on its screens, then one screen opens with the steps that led to it](docs/images/showcase/vibeboard-walkthrough.gif)](docs/images/showcase/vibeboard-walkthrough.mp4)
+
+*Vibeboard on real open-source apps. Click for the full one-minute walkthrough.*
+
+| | |
+| --- | --- |
+| ![The ProShop board: its home and product pages as screenshots in user-flow lanes](docs/images/showcase/board-proshop.png) | ![A try: the screens Claude built, next to its thread](docs/images/showcase/try.png) |
+| **The board.** One lane per flow, one card per screen. | **A try.** What the agent built, captured from its checkout. |
+| ![One screen with the steps its flow took to get there](docs/images/showcase/screen-viewer.png) | ![The design canvas with three frames, each marked Try ready](docs/images/showcase/design-canvas.png) |
+| **A screen.** Every version, and how the flow got there. | **The canvas.** Design a screen, then build it. |
 
 ## Quick start
 

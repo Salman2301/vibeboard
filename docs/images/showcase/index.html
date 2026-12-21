@@ -1,0 +1,70 @@
+<!doctype html>
+<!-- A local gallery of the Vibeboard showcase screenshots and walkthrough, all taken on the Mac mini's live instance. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vibeboard showcase</title>
+<style>
+  :root { --bg:#f4f3ef; --fg:#16161a; --mute:#6b6b74; --card:#fff; --line:#e4e2dc; --accent:#5b5bd6; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0e0e11; --fg:#ececf1; --mute:#9a9aa6; --card:#17171c; --line:#26262e; } }
+  * { box-sizing:border-box; margin:0; }
+  body { background:var(--bg); color:var(--fg); font:16px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, sans-serif; padding:56px 16px 96px; }
+  .wrap { max-width:1180px; margin:0 auto; }
+  header { margin-bottom:40px; }
+  .eyebrow { color:var(--accent); font-weight:600; font-size:13px; letter-spacing:.08em; text-transform:uppercase; }
+  h1 { font-size:clamp(32px,5vw,52px); letter-spacing:-.02em; line-height:1.05; margin:10px 0 14px; }
+  header p { color:var(--mute); max-width:660px; font-size:18px; }
+  .hero { border-radius:16px; overflow:hidden; border:1px solid var(--line); box-shadow:0 30px 80px -30px rgba(20,20,40,.35); background:#000; }
+  .hero video { display:block; width:100%; height:auto; }
+  h2 { font-size:22px; margin:64px 0 6px; letter-spacing:-.01em; }
+  .sub { color:var(--mute); margin-bottom:20px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:22px; }
+  figure { background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+  figure.wide { grid-column:1 / -1; }
+  figure a { display:block; }
+  figure img { display:block; width:100%; height:auto; border-bottom:1px solid var(--line); }
+  figcaption { padding:14px 16px 16px; }
+  figcaption b { display:block; font-size:15px; }
+  figcaption span { color:var(--mute); font-size:14px; }
+  code { font:13px ui-monospace, SFMono-Regular, Menlo, monospace; background:var(--card); border:1px solid var(--line); padding:1px 6px; border-radius:6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Vibeboard</div>
+    <h1>Every screen of your app on one board.</h1>
+    <p>Your e2e flows take the screenshots. Each one is tied to the commit it came from. A comment on a screen becomes a coding-agent thread, and the result comes back as a try next to the screen. Shown here on real open-source apps, running on a Mac mini.</p>
+  </header>
+
+  <div class="hero"><video src="vibeboard-walkthrough.mp4" poster="vibeboard-walkthrough-poster.jpg" autoplay muted loop playsinline controls></video></div>
+
+  <h2>Boards of real apps</h2>
+  <p class="sub">Each lane is a flow, each card is a screen its e2e test captured.</p>
+  <div class="grid">
+    <figure class="wide"><a href="board-proshop.png"><img src="board-proshop.png" alt="ProShop board"></a><figcaption><b>ProShop</b><span>An e-commerce app: home and product detail, with tries proposed by a thread.</span></figcaption></figure>
+    <figure><a href="board-proshop-dark.png"><img src="board-proshop-dark.png" alt="ProShop board in dark mode"></a><figcaption><b>Dark mode</b><span>The same board with the system set to dark.</span></figcaption></figure>
+    <figure><a href="board-hackathon.png"><img src="board-hackathon.png" alt="hackathon-starter board"></a><figcaption><b>hackathon-starter</b><span>AI agent chat and examples pages, captured by flows Claude wrote.</span></figcaption></figure>
+    <figure><a href="board-indie.png"><img src="board-indie.png" alt="indie-stack board"></a><figcaption><b>indie-stack</b><span>Remix's Indie Stack: home, join and login flows.</span></figcaption></figure>
+    <figure><a href="board-full.png"><img src="board-full.png" alt="Full board UI"></a><figcaption><b>The whole app</b><span>Projects, pages, threads and the side panel.</span></figcaption></figure>
+    <figure><a href="screen-viewer.png"><img src="screen-viewer.png" alt="Screen viewer"></a><figcaption><b>Screen viewer</b><span>One screen, the steps that led there, and tries waiting for review.</span></figcaption></figure>
+  </div>
+
+  <h2>Agents in the loop</h2>
+  <p class="sub">Real threads from T3 Code with Claude.</p>
+  <div class="grid">
+    <figure class="wide"><a href="try.png"><img src="try.png" alt="A try: screens Claude built, next to the thread"></a><figcaption><b>A try, ready to review</b><span>Claude built three screens from a design. They were captured from its checkout and are ready to apply or open as a PR.</span></figcaption></figure>
+    <figure><a href="try-dark.png"><img src="try-dark.png" alt="The try in dark mode"></a><figcaption><b>Try, dark</b><span>The same review in dark mode.</span></figcaption></figure>
+    <figure><a href="try-saas-starter.png"><img src="try-saas-starter.png" alt="A try on saas-starter"></a><figcaption><b>saas-starter</b><span>A thread explored the app and wrote a flow for each page.</span></figcaption></figure>
+    <figure><a href="design-canvas.png"><img src="design-canvas.png" alt="Design canvas"></a><figcaption><b>Design canvas</b><span>Frames to build from. Each one shows when its try is ready.</span></figcaption></figure>
+    <figure><a href="home.png"><img src="home.png" alt="Home"></a><figcaption><b>Home</b><span>What needs you across 12 projects.</span></figcaption></figure>
+    <figure><a href="runs.png"><img src="runs.png" alt="Runs"></a><figcaption><b>Flows and runs</b><span>Pass rates per flow, flaky ones marked, one click to fix with T3.</span></figcaption></figure>
+    <figure><a href="stations.png"><img src="stations.png" alt="Stations"></a><figcaption><b>Stations</b><span>Warm checkouts, ready for the next thread.</span></figcaption></figure>
+  </div>
+
+  <h2>Files</h2>
+  <p class="sub">PNGs are 3200×2000 (2×). Video: <code>vibeboard-walkthrough.mp4</code> (67 s, 1600×1000). <code>vibeboard-walkthrough.gif</code> is a 19 s highlight for the README.</p>
+</div>
+</body>
+</html>
