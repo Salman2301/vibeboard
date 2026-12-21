@@ -274,7 +274,7 @@ function NeedsYou() {
           {items.length ? "Needs you" : "Nothing needs you"}
         </h2>
         {items.length > 0 && (
-          <span className="needs__count" aria-label={plural(items.length, "thing")}>
+          <span className="needs__count" role="img" aria-label={plural(items.length, "thing")}>
             {items.length}
           </span>
         )}
