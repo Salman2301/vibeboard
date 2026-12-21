@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { PNG } from "pngjs";
 import type { RequestCtx } from "../../../src/core/context.ts";
 import { ImageStore, encodePng } from "../../../src/board/images.ts";
+import { PixelEngine } from "../../../src/board/pixel-engine.ts";
 import { registerBoardRoutes, type RouteDeps } from "../../../src/board/routes.ts";
 import { createTestCtx, solidPng } from "../../helpers/ctx.ts";
 import { FakeRouter, OWNER_VIEWER, insertProject, rejectsWith, requestCtx, type Fixture } from "../comments/fixtures.ts";
@@ -57,24 +58,24 @@ test("the decoded-image cache stays under its byte bound, keeping the most recen
   const ctx = createTestCtx();
   try {
     // Each image decodes to 40 x 100 x 4 = 16,000 bytes; room for two.
-    const images = new ImageStore(ctx.home, { decodeCacheBytes: 40_000 });
-    const hashes: string[] = [];
-    for (const shade of [10, 20, 30]) hashes.push((await images.store("p1", solidPng(40, 100, [shade, 0, 0, 255]))).hash);
-    const a = await images.decode("p1", hashes[0]);
-    const b = await images.decode("p1", hashes[1]);
-    assert.equal(images.decodedCacheBytes, 32_000);
+    const images = new ImageStore(ctx.home);
+    const engine = new PixelEngine({ decodeCacheBytes: 40_000 });
+    const paths: string[] = [];
+    for (const shade of [10, 20, 30]) paths.push(images.imagePath("p1", (await images.store("p1", solidPng(40, 100, [shade, 0, 0, 255]))).hash));
+    const a = engine.decode(paths[0]);
+    const b = engine.decode(paths[1]);
+    assert.equal(engine.cacheBytes, 32_000);
     // Using the first again makes the second the oldest: it goes when the third comes.
-    assert.equal(await images.decode("p1", hashes[0]), a);
-    await images.decode("p1", hashes[2]);
-    assert.equal(images.decodedCacheBytes, 32_000);
-    assert.equal(await images.decode("p1", hashes[0]), a, "still cached");
-    assert.notEqual(await images.decode("p1", hashes[1]), b, "decoded again");
+    assert.equal(engine.decode(paths[0]), a);
+    engine.decode(paths[2]);
+    assert.equal(engine.cacheBytes, 32_000);
+    assert.equal(engine.decode(paths[0]), a, "still cached");
+    assert.notEqual(engine.decode(paths[1]), b, "decoded again");
 
     // An image larger than the whole bound is decoded for the caller and not kept.
-    const tiny = new ImageStore(ctx.home, { decodeCacheBytes: 1000 });
-    const img = await tiny.decode("p1", hashes[0]);
-    assert.equal(img.width, 40);
-    assert.equal(tiny.decodedCacheBytes, 0);
+    const tiny = new PixelEngine({ decodeCacheBytes: 1000 });
+    assert.equal(tiny.decode(paths[0]).width, 40);
+    assert.equal(tiny.cacheBytes, 0);
   } finally {
     ctx.cleanup();
   }
