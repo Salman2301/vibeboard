@@ -9,7 +9,7 @@ import { parseSource } from "../code/source";
 import { setQuery } from "../router";
 import { action, useBoard, useComments } from "../state";
 import { Button, ConfirmDialog, IconButton, Skeleton, cx } from "../ui";
-import { ApplyDialog } from "./ApplyDialog";
+import { ApplyButton } from "./ApplyButton";
 import { CompareDialog, ShotMarks, type CompareSide } from "./CompareDialog";
 import { askedScreens, screenOfKey, tryShotsOf, useBefore } from "./Tries";
 import "./task.css";
@@ -41,7 +41,6 @@ export function ResultStrip({ task, slug, onReview, onAnotherTry }: { task: Task
   const comment = (comments ?? []).find((c) => task.commentIds.includes(c.id) && c.screenId === screenId) ?? null;
   const before = useBefore(slug, board, task, screenId ?? "", device);
   const [compare, setCompare] = useState(false);
-  const [apply, setApply] = useState(false);
   const [discard, setDiscard] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   if (!it) return null;
@@ -91,11 +90,7 @@ export function ResultStrip({ task, slug, onReview, onAnotherTry }: { task: Task
       )}
       {it.summary && <p className="result__summary">{it.summary}</p>}
       <div className="result__actions">
-        {task.state === "review" && (
-          <Button size="sm" variant="primary" icon="git-merge" onClick={() => setApply(true)} title={`Lands Try ${it.n} on ${task.targetBranch}`}>
-            Apply
-          </Button>
-        )}
+        {task.state === "review" && <ApplyButton task={task} slug={slug} n={it.n} />}
         {canAct && onAnotherTry && (
           <Button size="sm" icon="refresh" onClick={onAnotherTry}>
             Another try
@@ -113,7 +108,6 @@ export function ResultStrip({ task, slug, onReview, onAnotherTry }: { task: Task
         {canAct && <IconButton icon="trash" size="sm" label="Discard" onClick={() => setDiscard(true)} />}
       </div>
       <CompareDialog open={compare} onClose={() => setCompare(false)} project={slug} title={`${title}: before vs Try ${it.n}`} a={before.side} b={afterSide} />
-      {apply && <ApplyDialog open onClose={() => setApply(false)} task={task} slug={slug} iteration={it.n} initialMode="merge" />}
       <ConfirmDialog
         open={discard}
         onClose={() => setDiscard(false)}

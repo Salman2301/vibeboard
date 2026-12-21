@@ -80,12 +80,16 @@ export class TasksServiceImpl implements TasksService {
     return this.applier.planApply(taskId, iteration);
   }
 
-  apply(input: { taskId: Id; iteration: number; mode: "merge" | "pr"; push: boolean; files?: string[]; overrideRegressions?: boolean }, by: Author): Promise<Task> {
+  apply(input: { taskId: Id; iteration: number; mode: "merge" | "pr"; push: boolean; files?: string[]; overrideRegressions?: boolean; unsigned?: boolean }, by: Author): Promise<Task> {
     return this.applier.apply(input, by);
   }
 
-  retryApply(taskId: Id, by: Author): Promise<Task> {
-    return this.applier.retry(taskId, by);
+  retryApply(taskId: Id, by: Author, opts: { unsigned?: boolean; overrideRegressions?: boolean } = {}): Promise<Task> {
+    return this.applier.retry(taskId, by, opts);
+  }
+
+  tryBranch(taskId: Id, iteration: number): Promise<{ branch: string; sha: string }> {
+    return this.applier.tryBranch(taskId, iteration);
   }
 
   askRebase(taskId: Id, iteration: number): Promise<void> {

@@ -11,7 +11,7 @@ import { HttpError } from "../core/context.ts";
 import { newId, now, uuid } from "../core/util.ts";
 import type { ApplyFile, ApplyJournal, ApplyPlan, Author, CommitRef, FileChangeKind, Id, Iteration, PullRequestInfo, Run, Shot, Task } from "../shared/types.ts";
 import type { TaskCore } from "./core.ts";
-import { errorText, isDefiniteT3Error, realpathOr, SYSTEM } from "./core.ts";
+import { errorText, isDefiniteT3Error, isFinal, realpathOr, SYSTEM } from "./core.ts";
 import { exec, git, hasGh, isAncestor, lastLine, mustGit, revParse, treeOf } from "./exec.ts";
 import { appsForPath } from "./globs.ts";
 import { deviceName } from "../shared/devices.ts";
@@ -44,6 +44,8 @@ interface JournalExtra {
   pushedSha: string | null;
   prBranch: string | null;
   landedIn: string | null;
+  /** The owner chose to commit without a signature, after signing failed. */
+  unsigned?: boolean;
 }
 
 interface MergeResult {
@@ -237,7 +239,7 @@ export class Applier {
 
   // ------------------------------------------------------------ apply
 
-  async apply(input: { taskId: Id; iteration: number; mode: "merge" | "pr"; push: boolean; files?: string[]; overrideRegressions?: boolean }, by: Author): Promise<Task> {
+  async apply(input: { taskId: Id; iteration: number; mode: "merge" | "pr"; push: boolean; files?: string[]; overrideRegressions?: boolean; unsigned?: boolean }, by: Author): Promise<Task> {
     const core = this.#core;
     const journal = await core.serial(input.taskId, async () => {
       const row = core.row(input.taskId);
@@ -268,7 +270,7 @@ export class Applier {
       }
       const at = now();
       const j: ApplyJournal = { id: newId("apl"), taskId: row.id, iteration: it.n, mode: input.mode, target: row.targetBranch, targetOld: plan.targetSha, commit: null, files, push: Boolean(input.push), step: "planned", error: null, createdAt: at, updatedAt: at };
-      const extra: JournalExtra = { overrideRegressions: Boolean(input.overrideRegressions), by, finalTree: null, pushedSha: null, prBranch: null, landedIn: null };
+      const extra: JournalExtra = { overrideRegressions: Boolean(input.overrideRegressions), by, finalTree: null, pushedSha: null, prBranch: null, landedIn: null, unsigned: Boolean(input.unsigned) };
       core.store.transaction(() => {
         core.store.insertJournal(j);
         core.store.kvSet(extraKey(j.id), extra);
@@ -283,20 +285,34 @@ export class Applier {
   }
 
   /** Retry: a push that failed resumes; a failed apply starts again with the same choices. */
-  async retry(taskId: Id, by: Author): Promise<Task> {
+  async retry(taskId: Id, by: Author, opts: { unsigned?: boolean; overrideRegressions?: boolean } = {}): Promise<Task> {
     const core = this.#core;
     const row = core.row(taskId);
     const j = core.store.latestJournal(taskId);
     if (!j) throw new HttpError(409, `Task #${row.number} has not been applied yet.`, "nothing_to_retry");
     if (j.step === "failed") {
       const extra = this.#extra(j);
-      return this.apply({ taskId, iteration: j.iteration, mode: j.mode, push: j.push, files: j.files, overrideRegressions: extra.overrideRegressions }, by);
+      return this.apply({ taskId, iteration: j.iteration, mode: j.mode, push: j.push, files: j.files, overrideRegressions: extra.overrideRegressions || opts.overrideRegressions, unsigned: extra.unsigned || opts.unsigned }, by);
     }
     if (j.step === "cleaned" || (j.step === "resolved" && row.state === "applied")) throw new HttpError(409, `Task #${row.number} is applied already.`, "applied");
     core.store.updateJournal(j.id, { error: null });
     core.update(taskId, { state: "applying", error: null });
     this.#continue(j.id);
     return core.task(taskId);
+  }
+
+  /** Daemon start: threads made when a comment on another thread's screenshot landed on that thread's branch. */
+  retarget(): void {
+    const core = this.#core;
+    for (const row of core.store.tasks(null)) {
+      if (isFinal(row.state) || row.mode !== "worktree" || row.state === "applying" || row.state === "push-failed" || row.state === "pr-open") continue;
+      // A thread forked from a ref (a pull request, a page's branch) was sent to that branch on purpose.
+      if (core.baseRef(row.id)) continue;
+      const target = core.landingBranch(row.projectId, row.targetBranch);
+      if (target === row.targetBranch) continue;
+      core.store.updateTask(row.id, { targetBranch: target });
+      core.ctx.log.info("tasks: thread lands on its parent's target now", { taskId: row.id, from: row.targetBranch, to: target });
+    }
   }
 
   /** Daemon start: carry every unfinished journal forward. */
@@ -427,7 +443,7 @@ export class Applier {
   }
 
   /** The target tree plus the chosen paths from the merged tree, built in a temp index in the git dir. */
-  async #finalTree(root: string, j: ApplyJournal, mergedTree: string): Promise<string> {
+  async #finalTree(root: string, j: Pick<ApplyJournal, "targetOld" | "files">, mergedTree: string): Promise<string> {
     const commonDir = resolve(root, (await mustGit(root, ["rev-parse", "--git-common-dir"])).trim());
     const index = join(commonDir, `vibeboard-apply-${uuid()}`);
     const env = { GIT_INDEX_FILE: index };
@@ -458,6 +474,10 @@ export class Applier {
     const root = core.project(row).root;
     const commit = (await mustGit(root, ["commit-tree", finalTree, "-p", j.targetOld, "-m", `vibeboard verify of task #${row.number} try ${it.n}`], { env: { ...VIBEBOARD_IDENT, GIT_AUTHOR_DATE: it.createdAt, GIT_COMMITTER_DATE: it.createdAt } })).trim();
     const tryShots = it.shotIds.map((id) => this.#shot(id)).filter((s): s is Shot => s !== null);
+    // Only files no app shows differ from the try (the owner's uncommitted config, a README): its screenshots stand.
+    const differ = await core.services.git.changedBetween(root, it.tree, finalTree).catch(() => null);
+    const config = core.vars.config(row.projectId);
+    if (config && differ && !differ.some((p) => appsForPath(config, p).length)) return [];
     const flowIds = await this.#affectedFlows(row, it, finalTree, tryShots);
     if (!flowIds.length) return [];
     const dir = mkdtempSync(join(tmpdir(), "vibeboard-verify-"));
@@ -466,6 +486,8 @@ export class Applier {
       core.update(row.id, { error: `Verifying try ${it.n} merged with ${j.target}…` });
       const runs = await runner.capture({ projectId: row.projectId, checkout: dir, flowIds, trigger: "verify", priority: "task", taskId: null, threadId: null, requestedBy: this.#extra(j).by }).catch(unlessNeedsSignIn);
       const done = await Promise.all(runs.map((r) => runner.wait(r.id)));
+      // A check that could not start says nothing about the change: the recapture after landing reports on it.
+      for (const error of brokenRuns(done)) core.ctx.log.warn("tasks: the check before landing could not run", { taskId: row.id, error });
       const out: Iteration["regressions"] = [];
       const flows = core.vars.flows(row.projectId);
       for (const run of done) {
@@ -495,7 +517,8 @@ export class Applier {
 
   async #affectedFlows(row: TaskRow, it: Iteration, finalTree: string, tryShots: Shot[]): Promise<string[]> {
     const core = this.#core;
-    const flows = core.vars.flows(row.projectId).filter((f) => !f.quarantined);
+    // A flow another thread proposed is only in that thread's worktree: the target has no file to run.
+    const flows = core.vars.flows(row.projectId).filter((f) => !f.quarantined && (!f.proposedBy || f.proposedBy === row.id));
     const config = core.vars.config(row.projectId);
     const root = core.project(row).root;
     const differ = await core.services.git.changedBetween(root, it.tree, finalTree).catch(() => [] as string[]);
@@ -512,19 +535,55 @@ export class Applier {
     const root = core.project(row).root;
     const finalTree = this.#extra(j).finalTree;
     if (!finalTree) throw new StepFailure("The final tree is missing; retry the apply.");
+    const sign = !this.#extra(j).unsigned && (await git(root, ["config", "--bool", "commit.gpgsign"])).stdout.trim() === "true";
+    const sha = await this.#commitTree(row, it, finalTree, j.targetOld, sign);
+    core.store.updateJournal(j.id, { commit: sha });
+    return sha;
+  }
+
+  /** The commit a try lands as: `tree` on `parent`, by the owner, dated like the try (so the same input is the same commit). */
+  async #commitTree(row: TaskRow, it: Iteration, tree: string, parent: string, sign: boolean): Promise<string> {
+    const core = this.#core;
+    const root = core.project(row).root;
     const name = (await git(root, ["config", "user.name"])).stdout.trim();
     const email = (await git(root, ["config", "user.email"])).stdout.trim();
     if (!name || !email) throw new StepFailure("Set git config user.name and user.email first: the commit needs an author.");
-    const sign = (await git(root, ["config", "--bool", "commit.gpgsign"])).stdout.trim() === "true";
     const subject = firstLine(core.comments(row)[0]?.text ?? row.title, 72) || row.title;
     const summary = it.summary.trim() && it.summary.trim() !== subject ? `${it.summary.trim()}\n\n` : "";
     const message = `${subject}\n\n${summary}VibeBoard-Task: ${row.id} try ${it.n}\n`;
     const env = { GIT_AUTHOR_NAME: name, GIT_AUTHOR_EMAIL: email, GIT_COMMITTER_NAME: name, GIT_COMMITTER_EMAIL: email, GIT_AUTHOR_DATE: it.createdAt, GIT_COMMITTER_DATE: it.createdAt };
-    const r = await git(root, ["commit-tree", finalTree, "-p", j.targetOld, ...(sign ? ["-S"] : []), "-F", "-"], { env, input: message });
-    if (r.code !== 0) throw new StepFailure(`Could not create the commit: ${lastLine(r.stderr)}`);
-    const sha = r.stdout.trim();
-    core.store.updateJournal(j.id, { commit: sha });
-    return sha;
+    const r = await git(root, ["commit-tree", tree, "-p", parent, ...(sign ? ["-S"] : []), "-F", "-"], { env, input: message });
+    if (r.code !== 0) throw new StepFailure(`${sign ? "Could not sign the commit" : "Could not create the commit"}: ${signFailure(r.stderr)}`);
+    return r.stdout.trim();
+  }
+
+  /**
+   * A local branch with try n as one commit on its target (the plan's default files), for whoever wants to take it from
+   * there. When it conflicts with the target it is the try itself, on the commit it was made from. Unsigned: nothing
+   * lands. A branch that exists and holds something else is left alone; the new one gets a number.
+   */
+  async tryBranch(taskId: Id, n: number): Promise<{ branch: string; sha: string }> {
+    const row = this.#core.row(taskId);
+    const it = this.#iteration(row, n);
+    const root = this.#core.project(row).root;
+    const plan = await this.planApply(taskId, n);
+    let sha = it.sha;
+    if (plan.conflicts.every((f) => plan.wipConflicts.includes(f))) {
+      const merge = await this.#merge(root, row, it, plan.targetSha);
+      const files = plan.files.filter((f) => f.selected).map((f) => f.path);
+      if (!merge.conflicts.length && files.length) sha = await this.#commitTree(row, it, await this.#finalTree(root, { targetOld: plan.targetSha, files }, merge.tree), plan.targetSha, false);
+    }
+    const name = prBranch(row.number, it.n);
+    for (let i = 1; i < 100; i++) {
+      const branch = i === 1 ? name : `${name}-${i}`;
+      const tip = await revParse(root, `refs/heads/${branch}`);
+      if (tip === sha) return { branch, sha };
+      if (tip) continue;
+      const r = await git(root, ["update-ref", "-m", `vibeboard: task #${row.number} try ${it.n}`, `refs/heads/${branch}`, sha, ZERO_SHA]);
+      if (r.code !== 0) throw new HttpError(500, `Could not make the branch ${branch}: ${lastLine(r.stderr)}`, "branch_failed");
+      return { branch, sha };
+    }
+    throw new HttpError(409, `There are too many branches named ${name}-…: delete some first.`, "branch_exists");
   }
 
   /** Fast-forward the checkout that has the target (git refuses on overlapping edits), else CAS the ref. */
@@ -692,13 +751,16 @@ export class Applier {
     const { runner } = core.services;
     const project = core.project(row);
     const landedIn = this.#extra(j).landedIn ?? (await this.#landingCheckout(project.root, j.target));
-    if (!landedIn || realpathOr(landedIn) !== realpathOr(project.root)) return;
+    const main = landedIn !== null && realpathOr(landedIn) === realpathOr(project.root);
+    // Not checked out in the main folder: the branch's own page takes the new screenshots, when there is one.
+    const page = main ? null : (core.services.pages?.list(row.projectId).find((p) => !p.base && !p.pr && p.branch === j.target) ?? null);
+    if (!main && !page) return;
     const it = this.#iteration(row, j.iteration);
     const tryScreens = new Set(it.shotIds.map((id) => this.#shot(id)?.screenId).filter((s): s is string => Boolean(s)));
     const finalTree = this.#extra(j).finalTree ?? it.tree;
     const flowIds = await this.#affectedFlows(row, it, finalTree, it.shotIds.map((id) => this.#shot(id)).filter((s): s is Shot => s !== null));
     if (!flowIds.length) return;
-    const runs = await runner.capture({ projectId: row.projectId, checkout: project.root, flowIds, trigger: "confirm", priority: "manual", taskId: null, requestedBy: SYSTEM }).catch(unlessNeedsSignIn);
+    const runs = await runner.capture({ projectId: row.projectId, ...(page ? { pageId: page.id, flowsFrom: "checkout" as const } : { checkout: project.root }), flowIds, trigger: "confirm", priority: "manual", taskId: null, requestedBy: SYSTEM }).catch(unlessNeedsSignIn);
     const done = await Promise.all(runs.map((r) => runner.wait(r.id)));
     // A run that failed before any flow (the dev server did not start, nothing installed) captured nothing: the
     // try is landed, so the thread stays applied, but it says the board still shows the earlier versions.
@@ -1157,6 +1219,12 @@ function parseLog(out: string): CommitRef[] {
 /** The errors of runs that failed before any flow ran (no flow failure to point at, nothing captured). */
 export function brokenRuns(runs: Pick<Run, "status" | "error" | "failure" | "shotIds">[]): string[] {
   return runs.filter((r) => r.status === "failed" && !r.failure && !r.shotIds.length && !!r.error).map((r) => (r.error as string).split("\n")[0].slice(0, 300));
+}
+
+/** What a failed commit-tree says, on one line: the signing program's own words before git's "failed to write commit object". */
+export function signFailure(stderr: string): string {
+  const lines = stderr.split("\n").map((l) => l.trim().replace(/^(?:error|fatal):\s*/i, "")).filter(Boolean);
+  return lines.find((l) => !/^(?:gpg|ssh) failed to sign the data|^failed to write commit object/i.test(l)) ?? lines[0] ?? "git gave no reason";
 }
 
 /** Why a try that changed the owner's uncommitted files cannot land yet, and what clears it. */

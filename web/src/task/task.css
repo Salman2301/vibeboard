@@ -1,5 +1,5 @@
 /* Threads (TaskPage, the side panel, the review overlay): header, banners, tries, compare, apply, conversation.
-   Tokens only. Prefixes: station, result, thread-*, review-overlay, ask-answer, tries, try, pair, cmp, apply, journal, convo, msg, rt. */
+   Tokens only. Prefixes: station, result, thread-*, review-overlay, ask-answer, tries, try, pair, cmp, apply, convo, msg, rt. */
 
 /* ── Thread block ─────────────────────────────────────────────────── */
 .t3card { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface); }
@@ -21,9 +21,6 @@
 .t3card__err { color: var(--status-error-fg); }
 
 /* ── Banners ──────────────────────────────────────────────────────── */
-.banner-card { padding: var(--space-4); border-radius: var(--radius-xl); border: 1px solid var(--status-done-border); background: var(--surface); }
-.banner-card__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-3); }
-.banner-card__title { font-weight: var(--weight-semibold); }
 .needs-banner {
   display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4);
   border-radius: var(--radius-xl); background: var(--status-needs-bg); border: 1px solid var(--status-needs-border);
@@ -126,12 +123,6 @@
 
 /* ── Apply dialog ─────────────────────────────────────────────────── */
 .apply { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
-.apply__mode { align-self: flex-start; }
-.apply__target { display: flex; flex-direction: column; gap: 8px; padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); background: var(--surface-2); border: 1px solid var(--border); font-size: var(--text-md); }
-.apply__target-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: var(--space-2); align-items: baseline; }
-.apply__target-row > span:nth-child(2):last-child { grid-column: 2 / -1; }
-.apply__k { font-size: var(--text-xs); font-weight: var(--weight-semibold); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--text-muted); }
-.apply__branch { display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-mono); font-weight: var(--weight-semibold); }
 .apply__list { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; }
 .apply__regressions { display: flex; flex-direction: column; gap: var(--space-2); }
 .apply__files { display: flex; flex-direction: column; gap: var(--space-2); }
@@ -150,31 +141,31 @@
 .apply-file__path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: var(--text-sm); direction: rtl; text-align: left; }
 .apply-file__aside { display: flex; align-items: center; gap: 6px; flex: none; }
 .apply-file__flag { display: inline-flex; border-radius: var(--radius-sm); }
-.apply__legend { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 0; font-size: var(--text-sm); color: var(--text-muted); }
-.apply__legend > div { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: var(--space-2); align-items: baseline; }
-.apply__legend dd { margin: 0; }
 .apply__commits { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
 .apply__commits li { display: flex; gap: var(--space-2); align-items: baseline; min-width: 0; }
 .apply__commit-subject { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 .apply__push { padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); border: 1px solid var(--border); }
 .apply__summary { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; font-size: var(--text-sm); color: var(--text-muted); }
 
-.apply-progress { display: flex; flex-direction: column; gap: var(--space-4); }
-.journal { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.journal__step { position: relative; display: flex; gap: var(--space-3); padding-bottom: var(--space-3); }
-.journal__step:last-child { padding-bottom: 0; }
-.journal__step:not(:last-child)::before { content: ""; position: absolute; left: 11px; top: 24px; bottom: 0; width: 2px; background: var(--border); }
-.journal__step.is-done:not(:last-child)::before { background: var(--status-done-solid); }
-.journal__icon { position: relative; display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--border); background: var(--surface); color: var(--text-muted); }
-.journal__step.is-done .journal__icon { background: var(--status-done-solid); border-color: var(--status-done-solid); color: var(--status-done-on-solid); }
-.journal__step.is-active .journal__icon { border-color: var(--status-agent-solid); color: var(--status-agent-solid); }
-.journal__step.is-failed .journal__icon { background: var(--status-error-solid); border-color: var(--status-error-solid); color: var(--status-error-on-solid); }
-.journal__step.is-skipped .journal__icon { border-style: dashed; }
-.journal__text { display: flex; flex-direction: column; gap: 1px; padding-top: 2px; }
-.journal__label { font-weight: var(--weight-semibold); font-size: var(--text-md); }
-.journal__step.is-todo .journal__label, .journal__step.is-skipped .journal__label { color: var(--text-muted); font-weight: var(--weight-medium); }
-.journal__detail { font-size: var(--text-sm); color: var(--text-muted); }
-.journal__step.is-failed .journal__detail { color: var(--status-error-fg); }
+/* The Apply button and its menu: one control. */
+.apply-split { flex: none; min-width: 0; }
+.apply-split__main { min-width: 0; }
+.apply-split .apply-split__more { margin-left: 1px; }
+
+/* How an apply goes, in place of the button. */
+.apply-steps { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin: 0; padding: var(--space-3); list-style: none; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.apply-steps__step { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-md); font-weight: var(--weight-medium); }
+.apply-steps__step.is-todo { color: var(--text-muted); }
+.apply-steps__icon { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--border); }
+.apply-steps__step.is-active .apply-steps__icon { box-shadow: none; color: var(--status-agent-solid); }
+.apply-steps__step.is-done .apply-steps__icon { box-shadow: none; background: var(--status-done-solid); color: var(--status-done-on-solid); animation: t3-pop-in var(--duration-slow) var(--ease-out); }
+.apply-status--done .callout__icon { animation: t3-pop-in var(--duration-slow) var(--ease-out); }
+.apply-status__detail { margin-top: 6px; font-size: var(--text-sm); }
+.apply-status__detail > summary { cursor: pointer; padding: 2px 0; }
+.apply-status__detail > p { margin: 4px 0 0; white-space: pre-wrap; }
+@media (prefers-reduced-motion: reduce) {
+  .apply-steps__step.is-done .apply-steps__icon, .apply-status--done .callout__icon { animation: none; }
+}
 
 /* ── Conversation ─────────────────────────────────────────────────── */
 .convo { display: flex; flex-direction: column; min-height: 0; }
@@ -218,14 +209,16 @@
   .try { padding: var(--space-3); }
   .try__actions { width: 100%; }
   .try__actions .btn { flex: 1 1 auto; }
+  /* Apply first, the width of the screen and tall enough for a thumb. */
+  .try__actions .apply-split { flex: 1 1 100%; }
+  .apply-split .btn, .apply-split .icon-btn { height: var(--control-h-lg); }
+  .apply-split .icon-btn { width: var(--control-h-lg); }
   .pairs { grid-template-columns: 1fr; }
   .needs-banner__form { flex-wrap: wrap; }
   .needs-banner__form .field { flex-basis: 100%; }
   .cmpd__stage { padding: var(--space-2); }
   .cmpd__side { gap: var(--space-2); }
-  .apply__target-row { grid-template-columns: 1fr; gap: 2px; }
-  .apply__legend > div { grid-template-columns: 1fr; }
-  .apply-file { flex-wrap: wrap; padding-bottom: 6px; }
+      .apply-file { flex-wrap: wrap; padding-bottom: 6px; }
   .apply-file__aside { padding-left: calc(var(--space-3) + 42px); }
   .codediff__select, .ab__bar .field { min-width: 0; flex: 1; }
 }
@@ -244,11 +237,6 @@
 
 /* ---------------------------------------------------------------- self-heal */
 
-/* In a narrow thread panel the actions (hint field + button) wrap below the text instead of squeezing it to one
-   letter per line: the content keeps a usable width, and long words break only when they must. */
-.heal-banner { flex-wrap: wrap; }
-.heal-banner .callout__content { flex: 1 1 240px; }
-.heal-banner .callout__actions { flex: 1 1 auto; justify-content: flex-end; }
 .heal-banner__error { display: block; overflow-wrap: break-word; word-break: normal; }
 .heal-banner__status { display: block; margin-top: 4px; font-size: var(--text-sm); opacity: 0.85; }
 .heal-banner__actions { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
@@ -304,7 +292,7 @@
 .result__img img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
 .result__none { display: grid; place-items: center; height: 100%; min-height: 80px; font-size: var(--text-xs); color: var(--text-faint); }
 .result__summary { margin: 0; font-size: var(--text-sm); color: var(--text-muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.result__actions { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; min-width: 0; }
+.result__actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; min-width: 0; }
 .result__spacer { flex: 1; }
 
 /* Header actions: Stop, Open in T3, ⋯, all 28px icon buttons. */
@@ -360,6 +348,12 @@
 .thread-title__n { color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .thread-head { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .thread-head__station { max-width: 320px; }
+/* On a phone the state chip says it: the title gets the station line's room. */
+@media (max-width: 760px) {
+  .thread-head__station { display: none; }
+  .thread-bar .topbar__title { min-width: 72px; }
+  .thread-bar .topbar__left { flex: 1 1 0; }
+}
 .thread-page-body .page__inner { display: flex; flex-direction: column; height: 100%; min-height: 0; padding: var(--space-4) var(--space-5); }
 .thread-page { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--space-3); }
 .thread-page__banners { flex: none; display: flex; flex-direction: column; gap: var(--space-2); }

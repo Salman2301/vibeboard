@@ -1043,7 +1043,8 @@ function variantSummary(variants: FlowOutcome[]): string {
 
 function notifyFailure(ctx: Ctx, project: Project | null, run: Run): void {
   // A warm-up is not work anyone asked for: its failure shows in the warm status only.
-  if (run.priority === "auto" || run.trigger === "warm" || !project) return;
+  // Apply's check reports to the thread it applies: a toast about it would only cover the answer.
+  if (run.priority === "auto" || run.trigger === "warm" || run.trigger === "verify" || !project) return;
   try {
     ctx.services.notify.notify({
       projectId: project.id,

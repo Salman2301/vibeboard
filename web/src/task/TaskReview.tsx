@@ -7,7 +7,6 @@ import type { Comment, Task } from "../../../src/shared/types";
 import { Link, paths } from "../router";
 import { useBoard, useComments, useViewer } from "../state";
 import { ResizeHandle, Tabs, TaskStateChip, cx, useIsPhone, usePanelWidth } from "../ui";
-import { ApplyDialog } from "./ApplyDialog";
 import { Conversation } from "./Conversation";
 import { plainText } from "./RichText";
 import { StationLine } from "./Station";
@@ -90,13 +89,12 @@ export function TaskReview({ task, slug }: { task: Task; slug: string }) {
   const board = useBoard(slug).data ?? null;
   const [width] = usePanelWidth("task-side");
   const [tab, setTab] = useState<"tries" | "conversation">(task.iterations.length || !owner ? "tries" : "conversation");
-  const [progressOpen, setProgressOpen] = useState(false);
   const hasTries = task.iterations.length > 0;
   const lastError = owner && task.state !== "failed" ? task.thread?.lastError : null;
 
   const banners = owner && (
     <div className="thread-page__banners">
-      <TaskBanners task={task} slug={slug} onApplyProgress={() => setProgressOpen(true)} />
+      <TaskBanners task={task} slug={slug} />
       {lastError && (
         <p className="thread-page__error" title={lastError}>
           {lastError}
@@ -161,7 +159,6 @@ export function TaskReview({ task, slug }: { task: Task; slug: string }) {
     <div className={cx("thread-page", phone && "thread-page--phone")}>
       {banners}
       {body}
-      {progressOpen && task.apply && <ApplyDialog open onClose={() => setProgressOpen(false)} task={task} slug={slug} iteration={task.apply.iteration} initialMode={task.apply.mode} />}
     </div>
   );
 }

@@ -470,7 +470,9 @@ export const api = {
   taskMessages: (id: Id) => request<ThreadMessage[]>("GET", `/api/tasks/${enc(id)}/messages`),
   planApply: (id: Id, iteration: number) => request<ApplyPlan>("GET", `/api/tasks/${enc(id)}/apply-plan${qs({ iteration })}`),
   applyTask: (id: Id, input: { iteration: number; mode: "merge" | "pr"; push: boolean; files?: string[]; overrideRegressions?: boolean }) => request<Task>("POST", `/api/tasks/${enc(id)}/apply`, input),
-  retryApply: (id: Id) => request<Task>("POST", `/api/tasks/${enc(id)}/apply/retry`),
+  retryApply: (id: Id, input: { unsigned?: boolean; overrideRegressions?: boolean } = {}) => request<Task>("POST", `/api/tasks/${enc(id)}/apply/retry`, input),
+  /** Makes (or finds) the local branch that holds try n. */
+  tryBranch: (id: Id, iteration: number) => request<{ branch: string; sha: string }>("POST", `/api/tasks/${enc(id)}/branch`, { iteration }),
   /** Send the `rebase` template to the task's thread (Apply conflict, or the try is behind its target). */
   askRebase: (id: Id, iteration: number) => request<{ ok: true }>("POST", `/api/tasks/${enc(id)}/rebase`, { iteration }),
   respondToTask: (id: Id, input: { requestId: string; decision?: "approve" | "deny"; text?: string }) => request<{ ok: true }>("POST", `/api/tasks/${enc(id)}/respond`, input),

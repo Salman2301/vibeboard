@@ -22,6 +22,7 @@ export async function shot(page: Page, testInfoOrName: TestInfo | string, maybeN
   const fullPage = opts.fullPage ?? true;
   await page.waitForLoadState("networkidle").catch(() => {});
   await page.evaluate(() => document.fonts.ready);
+  await expectReadableText(page);
   const file = testInfo.outputPath(`vibeboard-${name}.png`);
   await page.screenshot({ path: file, fullPage, animations: "disabled", caret: "hide" });
   await testInfo.attach(`vibeboard:${name}`, { path: file, contentType: "image/png" });
@@ -33,6 +34,29 @@ export async function shot(page: Page, testInfoOrName: TestInfo | string, maybeN
   } catch {
     // The map is extra: a shot without one is still a shot.
   }
+}
+
+/**
+ * No text on the page is squeezed into a column of single letters (a message beside buttons that leave it no room):
+ * fails when a text of 12 characters or more takes a line for every 3 of them. Every shot() checks it.
+ */
+export async function expectReadableText(page: Page): Promise<void> {
+  const squeezed = await page.evaluate(() => {
+    const out: string[] = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode as Text;
+      const text = node.data.replace(/\s+/g, " ").trim();
+      if (text.length < 12 || !node.parentElement?.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      if (getComputedStyle(node.parentElement).writingMode !== "horizontal-tb") continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const lines = new Set([...range.getClientRects()].filter((r) => r.width > 1).map((r) => Math.round(r.top)));
+      if (lines.size > 3 && text.length / lines.size <= 3) out.push(`"${text.slice(0, 60)}" on ${lines.size} lines`);
+    }
+    return out;
+  });
+  expect(squeezed, "text squeezed into a narrow column").toEqual([]);
 }
 
 // ------------------------------------------------------------------ the seeded fixture

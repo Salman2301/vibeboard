@@ -5,10 +5,12 @@
 //   <TaskReview task={task} slug={slug} />                         the thread page's body
 //   <ThreadActions task={task} /> / <ThreadDetails task={task} />  Stop, Open in T3, ⋯ (model, access) / Details
 //   <AskAnswer task={task} … />                                    a question's answer above the bottom bar
+//   <ApplyButton … /> / <ApplyStatus … />                         one-tap Apply with its ▾ menu / how it goes, in place
 //   <ApplyDialog … /> / <CompareDialog … />                        the dialogs on their own
 export { TaskReview, ThreadHeader, TASK_KIND_META } from "./TaskReview";
 export { Tries, tryShotsOf } from "./Tries";
-export { ApplyDialog, ApplyProgress } from "./ApplyDialog";
+export { ApplyDialog } from "./ApplyDialog";
+export { ApplyButton, ApplyStatus } from "./ApplyButton";
 export { CompareDialog, type CompareSide } from "./CompareDialog";
 export { Conversation } from "./Conversation";
 export { ThreadBlock, ThreadActions, ThreadDetails, TaskBanners, RUNTIME_MODES } from "./ThreadPanel";

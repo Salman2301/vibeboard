@@ -11,6 +11,7 @@ import { homedir, arch as machineArch } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import type { DatabaseSync } from "node:sqlite";
+import { yarnFor } from "../core/yarn.ts";
 import { now, parseJson, pnpmAllowBuilds, sha256, toJson } from "../core/util.ts";
 import type { VibeBoardConfig } from "../shared/config.ts";
 import { realProcesses, sh, type ExecResult, type ProcessAdapter } from "./procs.ts";
@@ -83,7 +84,9 @@ export class WorktreeSetup {
       env.PATH = `${bin}:${process.env.PATH ?? ""}`;
       log(`worktree setup: using Node ${config.worktree.node} from ${bin}`);
     }
-    const res = await sh(this.procs, install, {
+    const command = await yarnFor(install, checkout);
+    if (command !== install) log(`worktree setup: yarn.lock is a Yarn 1 lockfile and yarn here is newer, running \`${command}\``);
+    const res = await sh(this.procs, command, {
       cwd: checkout,
       env,
       timeoutMs: INSTALL_TIMEOUT_MS,
@@ -157,7 +160,7 @@ async function installMissingDeps(input: { checkout: string; config: VibeBoardCo
   const ignored = await procs.exec("git", ["check-ignore", "-q", missing], { cwd: checkout, timeoutMs: 10_000 });
   if (ignored.code !== 0) return false;
   input.log?.(`${missing} missing in ${checkout}: running \`${install}\``);
-  const res = await sh(procs, install, {
+  const res = await sh(procs, await yarnFor(install, checkout), {
     cwd: checkout,
     env: { ...process.env, CI: "1", ...pnpmAllowBuilds(checkout) },
     timeoutMs: INSTALL_TIMEOUT_MS,

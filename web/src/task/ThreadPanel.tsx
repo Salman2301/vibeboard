@@ -6,7 +6,8 @@ import { api } from "../api";
 import { navigate, paths } from "../router";
 import { action, useCatalog } from "../state";
 import { Badge, Button, Callout, CopyButton, Icon, IconButton, ModelPicker, Popover, RelativeTime, Select, TextField, ThreadStateChip, Tooltip, shortSha } from "../ui";
-import { ApplyProgress } from "./ApplyDialog";
+import { applyStopOf } from "../../../src/shared/applyFlow";
+import { ApplyStatus } from "./ApplyButton";
 import { useTaskPr } from "./prTask";
 import { RichText } from "./RichText";
 
@@ -257,16 +258,18 @@ export function needsHealing(task: Task): boolean {
   return !!task.error && !!task.threadId && ["review", "no-changes", "needs-you"].includes(task.state) && !!task.heal;
 }
 
-export function TaskBanners({ task, slug, onApplyProgress }: { task: Task; slug: string; onApplyProgress?: () => void }) {
+export function TaskBanners({ task, slug }: { task: Task; slug: string }) {
   if (task.state === "failed") return <HealBanner task={task} />;
+  // An apply that stopped is the owner's to continue: no agent can unlock a signing app or finish their merge.
+  if (applyStopOf(task)) return <ApplyStatus task={task} slug={slug} />;
   if (needsHealing(task))
     return (
       <>
         <HealBanner task={task} />
-        <StateBanner task={task} slug={slug} onApplyProgress={onApplyProgress} />
+        <StateBanner task={task} slug={slug} />
       </>
     );
-  return <StateBanner task={task} slug={slug} onApplyProgress={onApplyProgress} />;
+  return <StateBanner task={task} slug={slug} />;
 }
 
 /** Date.now(), re-rendering every second while `on` (the heal countdown). */
@@ -350,7 +353,7 @@ export function HealBanner({ task, compact }: { task: Task; compact?: boolean })
   );
 }
 
-function StateBanner({ task, slug, onApplyProgress }: { task: Task; slug: string; onApplyProgress?: () => void }) {
+function StateBanner({ task, slug }: { task: Task; slug: string }) {
   const pending = task.thread?.pendingRequest;
   switch (task.state) {
     case "needs-you":
@@ -384,19 +387,8 @@ function StateBanner({ task, slug, onApplyProgress }: { task: Task; slug: string
         </Callout>
       );
     case "applying":
-      return (
-        <div className="banner-card">
-          <div className="banner-card__head">
-            <span className="banner-card__title">Applying Try {task.apply?.iteration}</span>
-            {onApplyProgress && (
-              <Button size="sm" variant="ghost" onClick={onApplyProgress}>
-                Details
-              </Button>
-            )}
-          </div>
-          <ApplyProgress task={task} />
-        </div>
-      );
+    case "applied":
+      return <ApplyStatus task={task} slug={slug} />;
     case "push-failed":
       return <PushFailedBanner task={task} slug={slug} />;
     case "pr-open":
@@ -412,21 +404,6 @@ function StateBanner({ task, slug, onApplyProgress }: { task: Task; slug: string
           ) : (
             "Waiting for the PR to merge."
           )}
-        </Callout>
-      );
-    case "applied":
-      return (
-        <Callout tone="success" icon="check" title={`Applied Try ${task.appliedIteration ?? ""} on ${task.targetBranch}`}>
-          {task.appliedCommit ? (
-            <>
-              Commit <span className="mono">{shortSha(task.appliedCommit)}</span>. The comments are resolved and the T3 thread is settled.
-            </>
-          ) : (
-            "The comments are resolved and the T3 thread is settled."
-          )}{" "}
-          <a href={paths.board(slug)} onClick={(e) => { e.preventDefault(); navigate(paths.board(slug)); }}>
-            See it on the board
-          </a>
         </Callout>
       );
     case "discarded":
