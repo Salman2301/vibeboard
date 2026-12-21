@@ -29,10 +29,9 @@ import {
   useIsPhone,
 } from "../ui";
 import { action } from "../state";
-import { ApplyDialog } from "./ApplyDialog";
+import { ApplyButton } from "./ApplyButton";
 import { CompareDialog, ShotMarks, type CompareSide } from "./CompareDialog";
 import { TurnEndCapture } from "./TurnEndCapture";
-import { useTaskPr } from "./prTask";
 
 type View = "screens" | "code" | "ab";
 
@@ -88,13 +87,10 @@ export function Tries({ task, slug, compact, readOnly }: { task: Task; slug: str
   const catalog = useCatalog();
   const keepDays = useSettings().data?.git.keepTryRefsDays ?? 30;
   const phone = useIsPhone();
-  // A task on a pull request lands on the PR's branch: no PR of its own.
-  const pr = useTaskPr(task, slug);
   const tries = task.iterations;
   const latest = tries.at(-1)?.n ?? 0;
   const [sel, setSel] = useState<number>(() => task.appliedIteration ?? latest);
   const [view, setView] = useState<View>("screens");
-  const [apply, setApply] = useState<"merge" | "pr" | null>(null);
   const [discard, setDiscard] = useState(false);
   const [discarding, setDiscarding] = useState(false);
 
@@ -107,6 +103,12 @@ export function Tries({ task, slug, compact, readOnly }: { task: Task; slug: str
 
   const shots = useMemo(() => tryShotsOf(board ?? null, task), [board, task]);
   const it = tries.find((t) => t.n === sel) ?? tries.at(-1);
+
+  // Looking at a try is seeing it.
+  const unseen = !readOnly && it && !it.seenAt ? it.n : null;
+  useEffect(() => {
+    if (unseen !== null) void api.markIterationSeen(task.id, unseen).catch(() => undefined);
+  }, [task.id, unseen]);
 
   if (tries.length === 0)
     return (
@@ -178,27 +180,14 @@ export function Tries({ task, slug, compact, readOnly }: { task: Task; slug: str
                   </span>
                 </Tooltip>
               )}
-              {!it.seenAt && !readOnly && <Badge tone="try" dot>Not seen</Badge>}
             </div>
           </div>
           {canAct && (
             <div className="try__actions">
-              {!it.seenAt && (
-                <Button size="sm" variant="ghost" icon="eye" onClick={() => void action(() => api.markIterationSeen(task.id, it.n))}>
-                  Mark seen
-                </Button>
-              )}
+              <ApplyButton task={task} slug={slug} n={it.n} />
               <CheckOtherScreens task={task} slug={slug} it={it} />
               <Button size="sm" variant="ghost" icon="trash" onClick={() => setDiscard(true)} className="try__discard">
                 Discard
-              </Button>
-              {!pr && (
-                <Button size="sm" icon="pull-request" onClick={() => setApply("pr")}>
-                  Open PR
-                </Button>
-              )}
-              <Button size="sm" variant="primary" icon="git-merge" onClick={() => setApply("merge")} title={pr ? `Lands Try ${it.n} on ${task.targetBranch}, PR #${pr.number}'s branch` : `Lands Try ${it.n} on ${task.targetBranch}`}>
-                Apply locally
               </Button>
             </div>
           )}
@@ -243,7 +232,6 @@ export function Tries({ task, slug, compact, readOnly }: { task: Task; slug: str
         {view === "ab" && <AB task={task} slug={slug} board={board ?? null} shots={shots} current={it.n} />}
       </div>
 
-      {apply && <ApplyDialog open onClose={() => setApply(null)} task={task} slug={slug} iteration={it.n} initialMode={apply} />}
       <ConfirmDialog
         open={discard}
         onClose={() => setDiscard(false)}

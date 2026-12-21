@@ -4,6 +4,7 @@
 import { useRef } from "react";
 import { useTaskByNumber } from "../state";
 import { ErrorState, Icon, Kbd, SkeletonText, TaskStateChip, useFocusTrap, useLayer } from "../ui";
+import { ApplyStatus } from "./ApplyButton";
 import { StationLine } from "./Station";
 import { Tries } from "./Tries";
 import "./task.css";
@@ -33,7 +34,10 @@ export function ReviewOverlay({ project, n, onClose }: { project: string; n: num
       </header>
       <div className="review-overlay__body">
         {task ? (
-          <Tries task={task} slug={project} />
+          <>
+            <ApplyStatus task={task} slug={project} />
+            <Tries task={task} slug={project} />
+          </>
         ) : res.status === "error" ? (
           <ErrorState title={`Couldn't open thread #${n}`} error={res.error} onRetry={res.reload} size="compact" />
         ) : (

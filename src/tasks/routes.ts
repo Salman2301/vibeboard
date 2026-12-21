@@ -224,11 +224,18 @@ export function registerTaskRoutes(router: Router, tasks: TasksServiceImpl, prom
     const files = body.files === undefined || body.files === null ? undefined : body.files;
     if (files !== undefined && (!Array.isArray(files) || files.some((f) => typeof f !== "string"))) throw new HttpError(400, "files must be a list of paths", "invalid_body");
     return tasks.apply(
-      { taskId: rc.params.id, iteration: int(body.iteration, "iteration"), mode, push: body.push === true, files: files as string[] | undefined, overrideRegressions: body.overrideRegressions === true },
+      { taskId: rc.params.id, iteration: int(body.iteration, "iteration"), mode, push: body.push === true, files: files as string[] | undefined, overrideRegressions: body.overrideRegressions === true, unsigned: body.unsigned === true },
       owner(rc),
     );
   });
-  router.post(`${T}/apply/retry`, (rc) => tasks.retryApply(rc.params.id, owner(rc)));
+  router.post(`${T}/apply/retry`, async (rc) => {
+    const body = await jsonBody(rc);
+    return tasks.retryApply(rc.params.id, owner(rc), { unsigned: body.unsigned === true, overrideRegressions: body.overrideRegressions === true });
+  });
+  router.post(`${T}/branch`, async (rc) => {
+    const body = await jsonBody(rc);
+    return tasks.tryBranch(rc.params.id, int(body.iteration, "iteration"));
+  });
   router.post(`${T}/discard`, (rc) => tasks.discard(rc.params.id, owner(rc)));
   // Stations: park a thread that waits for you (its station goes to another one, its work is kept), or bring it back.
   router.post(`${T}/park`, (rc) => tasks.parkStation(rc.params.id));

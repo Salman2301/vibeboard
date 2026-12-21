@@ -263,6 +263,18 @@ error, failure: {flowId, step, shotUrl}, shotIds, newVersions, timestamps }`
 
 Never touches the task branch, the task worktree, or the user's index.
 
+**One tap.** The Apply button plans in memory and lands the try at once. It opens the
+Apply dialog only when the owner has something to decide: a conflict, a broken screen,
+a large file left out, nothing ticked, or a push that would publish other commits. Its
+▾ menu has the other ways to take a try: *Apply and push*, *Open a pull request*, *Copy
+as a branch* (a local branch with the try as one commit), *Choose files…*. Progress, a
+stop with the buttons that fix it, and the result show in place (`ApplyStatus`); a
+stopped apply is never offered to self-heal.
+
+**Target.** The branch the commented shot came from. When that is another thread's own
+branch, the target is where that thread lands, so a try never lands on an agent's
+working branch.
+
 1. **Quiesce:** if the thread has an active run, `run.interrupt {holdQueue: true}`
    and wait for idle; snapshot any changes after the last try to
    `refs/vibeboard/tasks/<t>/wip`.
@@ -279,11 +291,12 @@ Never touches the task branch, the task worktree, or the user's index.
    final tree is the target tree plus the chosen paths (temp index:
    `read-tree <target>`, `update-index` per path, `write-tree`).
 5. **Verify:** if the final tree differs from the try's tree (the target moved or
-   files were unticked), run the affected flows on it in a temporary worktree first;
-   regressions block Apply unless overridden.
+   files were unticked) in a file some app shows, run the affected flows on it in a
+   temporary worktree first; regressions block Apply unless overridden.
 6. **Commit:** `commit-tree <final> -p <targetOld>` with the comment's text as subject,
    a `VibeBoard-Task: <id> try <k>` trailer, fixed dates (so retries produce the same
-   hash), `-S` when `commit.gpgsign` is set.
+   hash), `-S` when `commit.gpgsign` is set. When signing fails nothing lands, and the
+   owner chooses: try again, or apply without a signature. Never unsigned on its own.
 7. **Land:** if a worktree has the target checked out (`git worktree list
    --porcelain`), `git -C <it> merge --ff-only <C>` there (git refuses, changing
    nothing, if local edits overlap — then vibeboard names the files and offers retry or
@@ -373,7 +386,7 @@ its tools.
   - comments: `list_comments`, `add_comment` (pin / note / annotations),
     `reply_to_comment`, `resolve_comment`, `approve_comment`
   - tasks: `send_to_t3`, `list_tasks`, `get_task`, `submit_iteration`, `apply_try`,
-    `open_pull_request`, `discard_task`
+    `open_pull_request`, `create_try_branch`, `discard_task`
   - flows and runs: `list_flows`, `add_flow`, `capture` (returns within ~45 s with a
     run id if not finished; progress notifications meanwhile), `wait_run`,
     `list_runs`, `get_run` (log tail), `cancel_run`, `flow_health`, `quarantine_flow`

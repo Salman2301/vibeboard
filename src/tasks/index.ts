@@ -59,6 +59,7 @@ export const module: Module = {
         if (status.connected) void tasks.flushOutbox().catch((error) => ctx.log.warn("tasks: outbox flush failed", { error: errorText(error) }));
       }),
     );
+    tasks.applier.retarget();
     tasks.applier.resumeAll();
     tasks.applier.rescheduleCleanups();
     tasks.applier.startTimers();

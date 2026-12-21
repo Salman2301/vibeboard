@@ -648,14 +648,16 @@ export interface TasksService {
   /** In-memory merge plan for the Apply dialog; touches nothing. */
   planApply(taskId: Id, iteration: number): Promise<ApplyPlan>;
   /** Apply try n (journaled, resumable): verify → commit → land (ff-only / CAS) → push → settle → resolve → free. */
-  apply(input: { taskId: Id; iteration: number; mode: "merge" | "pr"; push: boolean; files?: string[]; overrideRegressions?: boolean }, by: Author): Promise<Task>;
+  apply(input: { taskId: Id; iteration: number; mode: "merge" | "pr"; push: boolean; files?: string[]; overrideRegressions?: boolean; /** Commit without a signature although git is set to sign (the owner's choice, after signing failed). */ unsigned?: boolean }, by: Author): Promise<Task>;
   /** Answer the thread's pending request (approval / question / plan). */
   respond(taskId: Id, response: { requestId: string; decision?: "approve" | "deny"; text?: string }): Promise<void>;
   /** Send queued (waiting-t3) tasks once T3 is back. */
   flushOutbox(): Promise<void>;
   discard(taskId: Id, by: Author): Promise<Task>;
   /** Resume a stopped apply (push failed, verify blocked, crash) from its journal. */
-  retryApply(taskId: Id, by: Author): Promise<Task>;
+  retryApply(taskId: Id, by: Author, opts?: { unsigned?: boolean; overrideRegressions?: boolean }): Promise<Task>;
+  /** A local branch holding try n as one commit on its target, to check out or push by hand. Never moves a branch. */
+  tryBranch(taskId: Id, iteration: number): Promise<{ branch: string; sha: string }>;
   /** Send the `rebase` template to the task's thread for try n (Apply conflict / behind target). */
   askRebase(taskId: Id, iteration: number): Promise<void>;
   setRuntimeMode(taskId: Id, mode: RuntimeMode): Promise<Task>;

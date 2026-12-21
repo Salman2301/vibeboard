@@ -272,6 +272,21 @@ export class TaskCore {
     return task;
   }
 
+  /**
+   * The branch a change made on `branch` lands on. A thread's own branch is only where its agent works: a comment on
+   * one of its screenshots lands where that thread itself lands (the branch the owner looks at), not on it.
+   */
+  landingBranch(projectId: Id, branch: string): string {
+    const owners = this.store.tasks(projectId).filter((t) => t.mode === "worktree" && t.branch !== null && t.branch !== t.targetBranch);
+    const seen = new Set<string>();
+    let at = branch;
+    while (!seen.has(at)) {
+      seen.add(at);
+      at = owners.find((t) => t.branch === at)?.targetBranch ?? at;
+    }
+    return at;
+  }
+
   #tell(what: string, taskId: Id, listener: () => void): void {
     try {
       listener();

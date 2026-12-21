@@ -244,6 +244,7 @@ export function registerTaskMcp(mcp: McpRegistry, tasks: TasksServiceImpl, promp
         push: { type: "boolean", default: false, description: "Push the commit to origin/<target> (the user's confirmation)" },
         files: { type: "array", items: { type: "string" }, description: "Paths to apply (default: the plan's ticked files)" },
         override_regressions: { type: "boolean", default: false },
+        unsigned: { type: "boolean", default: false, description: "Commit without a signature although git is set to sign. Only when the user asked for it after signing failed." },
       },
       required: ["iteration"],
     },
@@ -251,7 +252,7 @@ export function registerTaskMcp(mcp: McpRegistry, tasks: TasksServiceImpl, promp
     handler: (args, mc) =>
       tool(async () => {
         const task = taskOf(mc, args);
-        await tasks.apply({ taskId: task.id, iteration: Number(args.iteration), mode: "merge", push: args.push === true, files: Array.isArray(args.files) ? (args.files as string[]) : undefined, overrideRegressions: args.override_regressions === true }, mc.author);
+        await tasks.apply({ taskId: task.id, iteration: Number(args.iteration), mode: "merge", push: args.push === true, files: Array.isArray(args.files) ? (args.files as string[]) : undefined, overrideRegressions: args.override_regressions === true, unsigned: args.unsigned === true }, mc.author);
         return applyResult(await awaitApply(task.id, mc));
       }),
   });
@@ -267,6 +268,19 @@ export function registerTaskMcp(mcp: McpRegistry, tasks: TasksServiceImpl, promp
         const task = taskOf(mc, args);
         await tasks.apply({ taskId: task.id, iteration: Number(args.iteration), mode: "pr", push: true, files: Array.isArray(args.files) ? (args.files as string[]) : undefined, overrideRegressions: args.override_regressions === true }, mc.author);
         return applyResult(await awaitApply(task.id, mc));
+      }),
+  });
+
+  mcp.tool({
+    name: "create_try_branch",
+    title: "Put a try on a branch",
+    description: "Make a local branch (vibeboard/task-<n>-try<k>) holding try n as one commit on its target, and return its name. Nothing is pushed, no checkout changes, and an existing branch is never moved.",
+    inputSchema: { type: "object", properties: { task_id: TASK_ID, iteration: { type: "integer", minimum: 1, description: "The try number" } }, required: ["iteration"] },
+    annotations: { idempotentHint: true },
+    handler: (args, mc) =>
+      tool(async () => {
+        const made = await tasks.tryBranch(taskOf(mc, args).id, Number(args.iteration));
+        return json(made, `Try ${Number(args.iteration)} is on ${made.branch} (${made.sha.slice(0, 7)}).`);
       }),
   });
 

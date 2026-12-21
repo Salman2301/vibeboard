@@ -6,6 +6,7 @@ import { connect } from "node:net";
 import { join, sep } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import type { Logger } from "../core/context.ts";
+import { yarnFor } from "../core/yarn.ts";
 import { fillTemplate, newId, now, sha256 } from "../core/util.ts";
 import type { PortSpec, ReadyCheck } from "../shared/config.ts";
 import type { DevServer, Id } from "../shared/types.ts";
@@ -336,8 +337,10 @@ export class DevServerManager {
     this.changed();
     const vars = { ...input.vars, port };
     const { env } = resolveServerEnv(spec, vars, input.mainRoot);
-    const command = fillTemplate(spec.start, vars) + (clear ? " --clear" : "");
     const cwd = join(input.checkout, spec.cwd ?? "");
+    // yarn.lock sits next to the package, or at the root of a workspace.
+    const start = await yarnFor(fillTemplate(spec.start, vars), input.checkout);
+    const command = (spec.cwd ? await yarnFor(start, cwd) : start) + (clear ? " --clear" : "");
     const logDir = join(this.deps.home, "projects", input.projectId, "devservers");
     mkdirSync(logDir, { recursive: true });
     const logFile = join(logDir, `${input.name}-${port}.log`);
