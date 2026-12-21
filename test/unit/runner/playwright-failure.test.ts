@@ -102,13 +102,13 @@ test("with devices the run passes no --project (the wrapper holds them) and tell
   const files = ["/repo/e2e/a.spec.ts"];
   const capture = { devices: [DEVICE_PRESETS[0], DEVICE_PRESETS[2]], primary: "desktop", hide: ["#chat"], maxScreens: 4 };
   const run = playwrightInvocation({ wrapper: "/run/w.mjs", projects: ["chromium"], files, capture });
-  assert.deepEqual(run.args, ["test", "-c", "/run/w.mjs", specFilter(files[0])]);
+  assert.deepEqual(run.args, ["test", specFilter(files[0]), "-c", "/run/w.mjs"]);
   assert.equal(run.env.VIBEBOARD_SHOT_RUNTIME, SHOT_RUNTIME);
   assert.deepEqual(JSON.parse(run.env.VIBEBOARD_CAPTURE), { hide: ["#chat"], maxScreens: 4, devices: { desktop: DEVICE_PRESETS[0], mobile: DEVICE_PRESETS[2] } });
 
   // Hides without devices: the repo's projects as before, the hides still reach the runtime.
   const hides = playwrightInvocation({ wrapper: "/run/w.mjs", projects: ["chromium"], files, capture: { devices: null, primary: null, hide: ["#chat"], maxScreens: null } });
-  assert.deepEqual(hides.args, ["test", "-c", "/run/w.mjs", "--project", "chromium", specFilter(files[0])]);
+  assert.deepEqual(hides.args, ["test", specFilter(files[0]), "-c", "/run/w.mjs", "--project=chromium"]);
   assert.deepEqual(JSON.parse(hides.env.VIBEBOARD_CAPTURE), { hide: ["#chat"] });
   const none = playwrightInvocation({ wrapper: "/run/w.mjs", projects: [], files, capture: { devices: null, primary: null, hide: [], maxScreens: null } });
   assert.equal("VIBEBOARD_CAPTURE" in none.env, false, "nothing configured: today's captures");

@@ -370,10 +370,13 @@ export function cleanAria(aria: string, production: boolean): string {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Long hex ids (object ids, hashes): 12+ hex characters with at least one digit, so words like "facade" stay. */
 const LONG_HEX = /^(?=[a-f]*\d)[0-9a-f]{12,}$/i;
+/** CUIDs ("cmxwlqmbq0002drhi9howsepw"), cuid2 and nanoid-like ids: 16+ letters and digits with at least two digits. */
+const CUID = /^c[a-z0-9]{20,32}$/;
+const OPAQUE_ID = /^(?=(?:\D*\d){2})[A-Za-z0-9]{16,}$/;
 
 /**
  * A route as the board compares them: the path of a URL (or a path) without query or hash, with numeric,
- * uuid and long-hex segments as ":id". "https://x.dev/orders/42?tab=1#top" → "/orders/:id".
+ * uuid, long-hex and CUID/nanoid-like segments as ":id". "https://x.dev/orders/42?tab=1#top" → "/orders/:id".
  */
 export function normalizeRoute(urlOrPath: string): string {
   let path = urlOrPath.trim();
@@ -388,6 +391,6 @@ export function normalizeRoute(urlOrPath: string): string {
   const segments = path
     .split("/")
     .filter(Boolean)
-    .map((segment) => (/^\d+$/.test(segment) || UUID.test(segment) || LONG_HEX.test(segment) ? ":id" : segment));
+    .map((segment) => (/^\d+$/.test(segment) || UUID.test(segment) || LONG_HEX.test(segment) || CUID.test(segment) || OPAQUE_ID.test(segment) ? ":id" : segment));
   return `/${segments.join("/")}`;
 }

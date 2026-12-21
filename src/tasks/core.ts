@@ -172,6 +172,7 @@ export class TaskCore {
     }
     return computeStation({
       state: row.state,
+      kind: row.kind,
       error: row.error,
       updatedAt: row.updatedAt,
       thread: this.thread(row.threadId),
@@ -227,8 +228,11 @@ export class TaskCore {
     }
     api
       .status(projectId)
-      .then((status) => {
-        const next: TaskStation["localEnv"] = !status.useForCaptures || status.plan.compose.length === 0 ? "off" : status.services.some((s) => s.state === "running") ? "up" : "down";
+      .then(async (status) => {
+        // A stack with a start command but no compose file (vibeboard's own Postgres) shows in the stack's
+        // containers, not in compose ps.
+        const running = status.plan.compose.length ? status.services.some((s) => s.state === "running") : await api.stack(projectId).then((s) => s.total > 0 && s.up > 0, () => false);
+        const next: TaskStation["localEnv"] = !status.useForCaptures || (!status.plan.up && !status.plan.compose.length) ? "off" : running ? "up" : "down";
         const changed = next !== entry.value;
         this.#localEnv.set(projectId, { at: Date.now(), value: next, loading: false });
         if (changed) this.stationsChanged();

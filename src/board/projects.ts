@@ -15,7 +15,7 @@ import type { ConfigRead } from "./config-file.ts";
 import { detectConfig } from "./detect.ts";
 import { detectProjectIcon } from "./icon.ts";
 import { flowStoreDir, mergeStoreApps, readStoreApps } from "../runner/flowstore.ts";
-import { realpathOr, runGit } from "./git.ts";
+import { gitOutput, realpathOr, runGit, userGit } from "./git.ts";
 import type { GitServiceImpl } from "./git.ts";
 import { all, get, run, toProject, toShot, toShotRef } from "./rows.ts";
 import type { ProjectRow, ShotRow } from "./rows.ts";
@@ -133,7 +133,7 @@ export class ProjectsServiceImpl implements ProjectsService {
     return root;
   }
 
-  async add(input: { root: string; name?: string; config?: VibeBoardConfig }): Promise<Project> {
+  async add(input: { root: string; name?: string; config?: VibeBoardConfig; commitConfig?: boolean }): Promise<Project> {
     const root = realpathOr(input.root);
     if (!existsSync(root) || !statSync(root).isDirectory()) throw new HttpError(400, `${input.root} is not a directory`, "not_a_directory");
     const loc = await this.git.locate(root);
@@ -164,6 +164,10 @@ export class ProjectsServiceImpl implements ProjectsService {
       const read = parseConfigText(readFileSync(join(root, CONFIG_FILE), "utf8"));
       config = read.config;
     }
+
+    // The owner asked to commit it (Add project's checkbox): thread checkouts start from a commit, so an untracked
+    // config is missing there, the agent writes its own, and Apply later collides with the untracked one.
+    if (input.commitConfig && config) await commitConfigFile(root);
 
     const name = (input.name?.trim() || config?.name || basename(root)).slice(0, 80);
     const id = newId("prj");
@@ -441,4 +445,17 @@ function sameAsCommittedConfig(root: string, config: VibeBoardConfig): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Commits vibeboard.config.json alone on the checked-out branch, as the owner's action (hooks and signing apply).
+ * Nothing to commit (already committed, unchanged) is fine; a refusal (a hook, a detached HEAD) is an HttpError.
+ */
+export async function commitConfigFile(root: string): Promise<void> {
+  const status = await runGit(root, ["status", "--porcelain", "--", CONFIG_FILE]);
+  if (!status.stdout.trim()) return;
+  const added = await userGit(root, ["add", "--", CONFIG_FILE]);
+  if (added.code !== 0) throw new HttpError(409, `Could not stage ${CONFIG_FILE}: ${gitOutput(added, 400)}`, "commit_failed");
+  const r = await userGit(root, ["commit", "-m", "Add vibeboard config", "--", CONFIG_FILE]);
+  if (r.code !== 0) throw new HttpError(409, `The project was not added: committing ${CONFIG_FILE} failed: ${gitOutput(r, 600)}`, "commit_failed");
 }

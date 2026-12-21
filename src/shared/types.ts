@@ -5,6 +5,7 @@
 import type { TaskStation } from "./station.ts";
 import type { ConflictSides, FixThread, OperationProgress, PullFailure } from "./gitfix.ts";
 import type { OnboardingMemo } from "./onboarding.ts";
+import type { DesignChangedEvent } from "./design.ts";
 
 export type Id = string;
 /** ISO-8601 timestamp. */
@@ -1112,7 +1113,9 @@ export type TaskKind =
   | "regression"
   | "init"
   | "seed"
-  | "question"; // a read-only question from the bottom bar: runs in the root, captures nothing, ends "answered"
+  | "question" // a read-only question from the bottom bar: runs in the root, captures nothing, ends "answered"
+  | "design" // the design canvas's AI designer: draws frames over MCP (src/design), runs in the root, captures nothing, ends "answered"
+  | "build"; // Build on the design canvas: implements frames in the real code (screens, API, database) and captures them, like ask
 
 /** Something on the board attached to a task as context: a section (app), flow, screen, task or comment. */
 export type TaskContextRef =
@@ -1207,11 +1210,16 @@ export interface ApplyPlan {
   base: string;
   baseKind: "fork" | "merge-base";
   conflicts: string[];
+  /** The conflicts on files that were the owner's uncommitted changes when the thread forked (for example a
+   *  vibeboard.config.json that Add project wrote and nobody committed): committing them in the checkout clears these. */
+  wipConflicts: string[];
   files: ApplyFile[];
   /** The merged tree differs from the try's tree: affected flows must be verified first. */
   needsVerify: boolean;
   /** Commits on origin/<target>..C other than C itself (the user's unpushed work). */
   unpushed: CommitRef[];
+  /** The repo has a remote named origin (a cloned template keeps its source as `upstream`): pushing is possible. */
+  hasOrigin: boolean;
   /** The worktree that has the target checked out, if any (landing fast-forwards there). */
   landingCheckout: string | null;
   regressions: ScreenProblem[];
@@ -2025,8 +2033,12 @@ export interface GitRefInfo {
 
 // ---------------------------------------------------------------- prompts
 
-export type PromptName = "comment" | "reply" | "ask" | "explore" | "new-flow" | "split-flow" | "merge-roles" | "fix-flow" | "regression" | "rebase" | "capture-failed" | "heal" | "init" | "seed" | "question";
-export const PROMPT_NAMES: readonly PromptName[] = ["comment", "reply", "ask", "explore", "new-flow", "split-flow", "merge-roles", "fix-flow", "regression", "rebase", "capture-failed", "heal", "init", "seed", "question"];
+export type PromptName = "comment" | "reply" | "ask" | "explore" | "new-flow" | "split-flow" | "merge-roles" | "fix-flow" | "regression" | "rebase" | "capture-failed" | "heal" | "init" | "seed" | "question" | "design" | "build";
+export const PROMPT_NAMES: readonly PromptName[] = ["comment", "reply", "ask", "explore", "new-flow", "split-flow", "merge-roles", "fix-flow", "regression", "rebase", "capture-failed", "heal", "init", "seed", "question", "design", "build"];
+/** Prompts whose threads always run approval-required in the main checkout (a question, a design thread): they take no runtime mode. */
+export const APPROVAL_ONLY_PROMPTS: readonly PromptName[] = ["question", "design"];
+/** True when a thread of this kind always runs approval-required, whatever runtime mode was asked for. */
+export const isApprovalOnly = (name: string): boolean => (APPROVAL_ONLY_PROMPTS as readonly string[]).includes(name);
 
 export interface PromptVariable {
   name: string;
@@ -2188,7 +2200,9 @@ export type VibeBoardEvent =
   /** The project's local stack changed (up, down, adopt) or its poll saw a change; refetch the stack. */
   | { type: "localenv.changed"; projectId: Id }
   /** Owner only: a station of the project changed (a thread moved in or out, it is being made ready); refetch the stations. */
-  | { type: "stations.changed"; projectId: Id };
+  | { type: "stations.changed"; projectId: Id }
+  /** Design canvas frames were written or deleted (src/shared/design.ts): refetch the frames whose version moved. */
+  | DesignChangedEvent;
 
 /** Error body of every failed API call. */
 export interface ApiError {

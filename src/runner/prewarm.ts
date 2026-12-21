@@ -7,8 +7,11 @@
 // prepares it (a capture asks it to let go), starts sessions only on tables free now, and any run that needs one of
 // those tables ends the session at once. Without warm checkouts the devices warm on the main checkout as it is
 // (Prepare and onboarding only: warm on send has no fork to warm there).
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { parseConfigText } from "../board/config-file.ts";
 import type { Ctx } from "../core/context.ts";
-import type { AppConfig, VibeBoardConfig } from "../shared/config.ts";
+import { CONFIG_FILE, type AppConfig, type VibeBoardConfig } from "../shared/config.ts";
 import type { WarmBase, WarmDevice, WarmScreenPick, WarmScreens, WarmStatus } from "../shared/station.ts";
 import type { Flow, Id, Platform, Project, Run } from "../shared/types.ts";
 import { ACTIVE_RUN_STATUSES } from "../shared/types.ts";
@@ -159,7 +162,7 @@ export class Prewarmer {
       await worktree.ensure({
         mainRoot: project.root,
         checkout: path,
-        config,
+        config: checkoutConfig(path, config),
         signal: abort.signal,
         log: (line) => {
           log(line);
@@ -477,6 +480,19 @@ export class Prewarmer {
     } catch {
       return null;
     }
+  }
+}
+
+/**
+ * The config to prepare a station's checkout with: the checkout's own vibeboard.config.json when it reads, so a
+ * thread that fixed `worktree.install` gets its fix before the try is applied; else the project's config.
+ */
+export function checkoutConfig(checkout: string, fallback: VibeBoardConfig): VibeBoardConfig {
+  try {
+    const read = parseConfigText(readFileSync(join(checkout, CONFIG_FILE), "utf8"));
+    return read.config ?? fallback;
+  } catch {
+    return fallback;
   }
 }
 

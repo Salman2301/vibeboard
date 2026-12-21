@@ -1,8 +1,9 @@
 // HTTP routes for tasks and prompts (web/src/api/client.ts). Everything is owner-only except
 // reading tasks, which guests get sanitized and limited to tasks on their own comments.
 import { HttpError } from "../core/context.ts";
-import type { RequestCtx, Router, SendTarget } from "../core/context.ts";
+import type { LaunchArgs, RequestCtx, Router, SendTarget } from "../core/context.ts";
 import type { Author, ModelSelection, PromptName, RoleMerge, RuntimeMode, Task, TaskKind, TaskState } from "../shared/types.ts";
+import { DESIGN_PLATFORMS, MAX_NOTES } from "../shared/design.ts";
 import type { PromptsServiceImpl } from "./prompts-service.ts";
 import { isPromptName } from "./prompts-service.ts";
 import type { TasksServiceImpl } from "./service.ts";
@@ -10,7 +11,7 @@ import { parseContext } from "./context.ts";
 import { addMemory, listMemory, memoryFile, memorySecrets, removeMemory, updateMemory } from "./memory.ts";
 
 const STATES: readonly TaskState[] = ["waiting-t3", "sending", "preparing", "working", "needs-you", "capturing", "review", "no-changes", "applying", "push-failed", "pr-open", "applied", "discarded", "failed", "answered"];
-const JOB_KINDS: readonly Exclude<TaskKind, "comment">[] = ["ask", "question", "explore", "new-flow", "split-flow", "merge-roles", "fix-flow", "regression", "init"];
+const JOB_KINDS: readonly Exclude<TaskKind, "comment">[] = ["ask", "question", "explore", "new-flow", "split-flow", "merge-roles", "fix-flow", "regression", "init", "design", "build"];
 const RUNTIME_MODES: readonly RuntimeMode[] = ["approval-required", "auto-accept-edits", "auto", "full-access"];
 
 type Body = Record<string, unknown>;
@@ -97,6 +98,35 @@ function roleMerge(value: unknown): RoleMerge | undefined {
   return { into: m.into, members: m.members.map((x) => ({ screenId: x.screenId, role: x.role })), reason: m.reason ?? "" };
 }
 
+/**
+ * design and build threads: {frameIds?, platform?, device?, scope?, notes?} as sent (the launcher checks that the
+ * frames exist, the device fits the platform and what each kind requires).
+ */
+function designArgs(value: unknown): LaunchArgs["design"] {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "object" || Array.isArray(value)) throw new HttpError(400, "design must be {frameIds?, platform?, device?, scope?, notes?}", "invalid_body");
+  const d = value as Body;
+  const out: NonNullable<LaunchArgs["design"]> = {};
+  const frameIds = ids(d.frameIds, "design.frameIds");
+  if (frameIds) out.frameIds = frameIds;
+  if (d.platform !== undefined && d.platform !== null) {
+    if (!(DESIGN_PLATFORMS as readonly unknown[]).includes(d.platform)) throw new HttpError(400, `design.platform must be one of ${DESIGN_PLATFORMS.join(", ")}`, "invalid_body");
+    out.platform = d.platform as NonNullable<LaunchArgs["design"]>["platform"];
+  }
+  if (d.device === null) out.device = null;
+  else if (d.device !== undefined) out.device = str(d.device, "design.device") ?? null;
+  if (d.scope !== undefined && d.scope !== null) {
+    if (d.scope !== "ui" && d.scope !== "full") throw new HttpError(400, "design.scope must be ui or full", "invalid_body");
+    out.scope = d.scope;
+  }
+  const notes = str(d.notes, "design.notes");
+  if (notes !== undefined) {
+    if (notes.length > MAX_NOTES) throw new HttpError(400, `design.notes is longer than ${MAX_NOTES} characters`, "invalid_body");
+    out.notes = notes;
+  }
+  return out;
+}
+
 function promptName(rc: RequestCtx): PromptName {
   const name = rc.params.name;
   if (!isPromptName(name)) throw new HttpError(404, `Unknown prompt "${name}"`, "unknown_prompt");
@@ -149,6 +179,7 @@ export function registerTaskRoutes(router: Router, tasks: TasksServiceImpl, prom
         roles: ids(body.roles, "roles"),
         frontierIds: ids(body.frontierIds, "frontierIds"),
         merge: roleMerge(body.merge),
+        design: designArgs(body.design),
       },
       owner(rc),
     );

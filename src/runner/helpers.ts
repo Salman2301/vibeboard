@@ -41,7 +41,7 @@ name: vibeboard launch
           direction: DOWN
 `;
 
-export const SHOT_TS = `// vibeboard-helper v2
+export const SHOT_TS = `// vibeboard-helper v3
 // vibeboard: Playwright helpers for the board. A screen is an attachment named "vibeboard:<screen>".
 //   await shot(page, testInfo, "checkout-coupon");   or   await shot(page, "checkout-coupon");
 // Under vibeboard the runtime the daemon ships (VIBEBOARD_SHOT_RUNTIME) takes the shot: from the top of the page,
@@ -190,11 +190,30 @@ async function forgetSignIn(page: Page, saved: SavedSignIn): Promise<void> {
 export async function expectAccess(page: Page, check: Locator | string | ((page: Page) => Promise<boolean>), opts: { timeout?: number; testInfo?: TestInfo } = {}): Promise<void> {
   const timeout = opts.timeout ?? 10_000;
   if (await reached(page, check, timeout)) return;
+  // A page the server refused or broke (429 rate limit, 500) is not the role lacking access: a plain failure.
+  const trouble = await serverTrouble(page);
+  if (trouble) throw new Error(\`the server answered \${trouble} instead of the page, so access was not checked\`);
   // The run reads this annotation from the report: a failure here is "no access", one before it a broken flow.
   (opts.testInfo ?? test.info()).annotations.push({ type: "vibeboard-access", description: "none" });
   const what = typeof check === "function" ? "the access check" : String(check);
   const as = process.env.VIBEBOARD_ROLE ? \` signed in as \${process.env.VIBEBOARD_ROLE}\` : "";
   throw new Error(\`no access\${as}: \${what} did not show within \${timeout} ms\`);
+}
+
+/** "429 Too Many Requests" or "500 …" when the page's own load (or its text) says the server refused it; else null. */
+async function serverTrouble(page: Page): Promise<string | null> {
+  const status = await page
+    .evaluate(() => {
+      const nav = performance.getEntriesByType("navigation")[0] as (PerformanceEntry & { responseStatus?: number }) | undefined;
+      return nav?.responseStatus ?? 0;
+    })
+    .catch(() => 0);
+  if (status === 429 || status >= 500) return status === 429 ? "429 Too Many Requests" : \`\${status}\`;
+  const text = await page.locator("body").innerText({ timeout: 1_000 }).catch(() => "");
+  const head = text.slice(0, 400);
+  if (/too many requests|rate limit(ed)? exceeded/i.test(head)) return "429 Too Many Requests";
+  if (/^\\s*(internal server error|502 bad gateway|503 service unavailable|504 gateway time-?out)\\b/im.test(head)) return head.trim().split("\\n")[0];
+  return null;
 }
 
 async function reached(page: Page, check: Locator | string | ((page: Page) => Promise<boolean>), timeout: number): Promise<boolean> {
@@ -215,11 +234,13 @@ const trimDir = (dir: string): string => dir.replace(/\\/g, "/").replace(/^\.\//
 
 /**
  * The vibeboard.ts texts earlier versions generated, by helperHash: 0.1.0 (shot() with the map from the runtime),
- * then shot() handing the whole shot to the runtime. A repo copy equal to one of them was never edited.
+ * then shot() handing the whole shot to the runtime, then v2 (signIn() and expectAccess()). A repo copy equal to one
+ * of them was never edited.
  */
 const OLDER_SHOT_TS: readonly string[] = [
   "fe81fa2e581ad1c6c93adee8da77808a1ab99ee07fe49554810446be31f44634",
   "2606f60d7f3b2588e95e9525a7bfde21d89f3679d8ee196bbbbc0d40156798aa",
+  "f2e642b1007b95be984c5c055def4f3c0c87f75defb4a48e14bf2e73dc6692d6",
 ];
 
 /** A helper text's fingerprint: sha256 of it trimmed, with LF line ends (a copy pasted from a prompt still matches). */

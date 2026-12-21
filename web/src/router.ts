@@ -41,6 +41,8 @@ export type Route =
   | { name: "task"; project: string; number: number }
   | { name: "projectRuns"; project: string }
   | { name: "mine"; project: string }
+  /** The design canvas (docs/plans/design-canvas.md): /p/:slug/design. */
+  | { name: "design"; project: string }
   | { name: "tables" }
   | { name: "runs" }
   | { name: "settings"; section: string | null }
@@ -78,6 +80,7 @@ export function matchRoute(pathname: string): Route {
     if (c === "setup" && parts.length <= 4) return { name: "setup", project: b, section: d && (SETUP_SECTIONS as readonly string[]).includes(d) ? (d as SetupSection) : null };
     if (c === "runs" && parts.length === 3) return { name: "projectRuns", project: b };
     if (c === "mine" && parts.length === 3) return { name: "mine", project: b };
+    if (c === "design" && parts.length === 3) return { name: "design", project: b };
     if ((c === "tasks" || c === "threads") && d && parts.length === 4 && /^\d+$/.test(d)) return { name: "task", project: b, number: Number(d) };
   }
   return { name: "notFound", path };
@@ -154,6 +157,8 @@ export const paths = {
   thread: (project: string, number: number): string => `/p/${enc(project)}/threads/${number}`,
   projectRuns: (project: string): string => `/p/${enc(project)}/runs`,
   mine: (project: string): string => `/p/${enc(project)}/mine`,
+  /** The design canvas. */
+  design: (project: string): string => `/p/${enc(project)}/design`,
   /** The Stations page (the route is still named "tables"; /tables answers too). */
   tables: (): string => "/stations",
   runs: (): string => "/runs",

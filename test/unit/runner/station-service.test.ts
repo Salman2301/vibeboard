@@ -36,6 +36,8 @@ interface StackState {
   services: { service: string; state: string }[];
   last: { action: string; ok: boolean } | null;
   adopted: string | null;
+  /** Docker runs but `docker compose ps` timed out. */
+  unknown?: string | null;
 }
 
 function harness(opts: { hang?: boolean; settings?: Partial<ReturnType<typeof defaultSettings>["stations"]>; config?: VibeBoardConfig } = {}) {
@@ -59,12 +61,13 @@ function harness(opts: { hang?: boolean; settings?: Partial<ReturnType<typeof de
       useForCaptures: stack.useForCaptures,
       plan: { compose: ["compose.yaml"], up: "docker compose up -d" },
       docker: { installed: true, running: stack.dockerRunning, problem: stack.dockerRunning ? null : "Docker is not running.", hints: [{ title: "Start Docker Desktop", command: "open -a Docker" }] },
-      services: stack.services,
+      services: stack.unknown ? [] : stack.services,
+      servicesUnknown: stack.unknown ?? null,
       running: null,
       last: stack.last,
       adopted: stack.adopted,
     }),
-    stack: async () => ({ services: stack.services.map((s) => ({ ...s, ports: [{ host: 5432, container: 5432 }] })), line: "demo · pg :5432 · 1/1" }),
+    stack: async () => ({ services: stack.unknown ? [] : stack.services.map((s) => ({ ...s, ports: [{ host: 5432, container: 5432 }] })), line: "demo · pg :5432 · 1/1" }),
     start: async (_id: string, action: string) => {
       calls.started.push(action);
       stack.services = stack.services.map((s) => ({ ...s, state: "running" }));
@@ -157,6 +160,19 @@ test("a thread parked while its station is made ready: the work stops, nothing s
     assert.equal(await preparing, null, "stopped, not failed");
     assert.equal(h.calls.released, 0);
     assert.equal(h.service.record("t1")?.state, "parked");
+  } finally {
+    h.cleanup();
+  }
+});
+
+test("a Docker that runs but does not answer leaves the stack unknown: no Start, no up that would hang", async () => {
+  const h = harness();
+  try {
+    h.stack.unknown = "Docker is not answering (docker compose ps timed out)";
+    const line = await h.service.stack("prj_1");
+    assert.deepEqual(line, { state: "unknown", text: "Docker is not answering (docker compose ps timed out)", services: [], action: null });
+    await h.service.ensureStack("prj_1");
+    assert.deepEqual(h.calls.started, [], "no docker compose up against a hung engine");
   } finally {
     h.cleanup();
   }

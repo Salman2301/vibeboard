@@ -47,7 +47,7 @@ import { DeviceFilter } from "./DeviceFilter";
 import { boardDevices, formatDevices, isPrimaryOnly, parseDevices, screenOn, withDevice } from "./devices";
 import { RoleMergeBanner, useRoleMerges } from "./RoleMerges";
 import { OWN_ROLE, keyParam, roleOfKey, strayRoles } from "./variants";
-import { BUSY_TASK_STATES, clamp, readLocal, screenIndex, writeLocal } from "./model";
+import { BUSY_TASK_STATES, clamp, readLocal, screenIndex, taskOfWorkSlug, writeLocal } from "./model";
 import { RoleFilter, boardBands } from "./roles";
 import { ScreenMenuHost } from "./ScreenMenu";
 import { BoardMenuHost, openBoardMenu } from "./BoardMenu";
@@ -241,6 +241,12 @@ function BoardInner({ slug, route }: { slug: string; route: { kind: PageKind; sl
   const working = useBoard(needWorking ? slug : null, fallback ? refLens : null);
   const res = fallback ? working : pageRes;
   const board = res.data;
+  // /work/task-N for a thread without a work page (explore, seed and setup threads never get one, and a page goes
+  // away after cleanup): open the thread instead of "Couldn't load the page".
+  const missingTask = route && !board && res.status === "error" && /^No page /.test(res.error ?? "") ? taskOfWorkSlug(route) : null;
+  useEffect(() => {
+    if (missingTask !== null) navigate(paths.task(slug, missingTask), { replace: true });
+  }, [missingTask, slug]);
   const page: Page | null = board?.page ?? (fallback ? basePage : null);
   const isBase = !page || page.base;
   const work = page?.kind === "work" ? page : null;

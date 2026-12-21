@@ -101,7 +101,13 @@ export function LocalEnvCard({ slug, productionData }: { slug: string; productio
     const envKeys = Object.keys(plan.env);
     return (
       <div className="localenv__body">
-        {docker.problem ? (
+        {s.servicesUnknown && (
+          <Callout tone="warning" title={s.servicesUnknown}>
+            The containers may still be up. Restart Docker Desktop if this stays.
+          </Callout>
+        )}
+        {/* Docker matters only to a stack that runs containers (compose, or vibeboard's own Postgres): a SQLite app has none. */}
+        {docker.problem && (needsDocker || /\bdocker\b/.test(plan.up ?? "")) ? (
           <Callout tone="warning" title={docker.problem}>
             <ul className="localenv__hints">
               {docker.hints.map((h) => (

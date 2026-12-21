@@ -130,9 +130,13 @@ export interface LocalEnvStatus {
   useOverride: boolean | null;
   /** `docker compose ps` while compose files are known and Docker runs. */
   services: LocalEnvContainer[];
+  /** Why services could not be listed (Docker runs but `docker compose ps` timed out or failed); null when they were. */
+  servicesUnknown?: string | null;
   /** The action running now, if any (one at a time per project). */
   running: { action: LocalEnvAction; command: string; startedAt: ISODate } | null;
   last: LocalEnvActionResult | null;
+  /** When a seed last finished without an error (on this machine); null when none has. */
+  seededAt?: ISODate | null;
   /** The setup says the app runs against production data. */
   productionData: boolean;
   /** Why Seed is refused now (it could reach a database that is not the local stack); null when it may run. */
@@ -230,6 +234,8 @@ export interface StackStatus {
   stackDir: string | null;
   adopted: string | null;
   dockerRunning: boolean;
+  /** Docker was said to run but `docker ps` timed out or failed: the services are unknown, not down. */
+  dockerUnresponsive?: string | null;
   services: StackService[];
   targets: StackTarget[];
   conflicts: StackConflict[];

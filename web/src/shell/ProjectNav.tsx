@@ -1,6 +1,7 @@
 // The project nav: the pages of a project and its owner pages. On desktop a collapsible column
 // between the rail and the page (AppLayout renders it on project routes); on phones a sheet opened
 // from the page title or the Pages tab.
+//   DESIGN         the design canvas (frame count)
 //   EXPLORE        one page per environment branch, the base page first (screens captured · frontier)
 //   THREADS & PRS  work pages; finished ones fold into "Done"
 //   footer         Setup · Sign-ins · Runs · Memory · T3 status (owner) — guests see the pages only
@@ -11,11 +12,12 @@ import type { Page, ProjectSetup, Task } from "../../../src/shared/types";
 import { api } from "../api";
 import { Link, paths, routeShowsPage, usePathname, useRoute } from "../router";
 import { action, useActiveRuns, useAppStore, usePages, useProject, useSetup, useTasks, useViewer } from "../state";
-import { Badge, Count, Icon, IconButton, Menu, ResizeHandle, Sheet, Skeleton, TASK_STATE, Tooltip, cx, plural, type IconName } from "../ui";
+import { Badge, Count, Icon, IconButton, Menu, ResizeHandle, Sheet, Skeleton, Tooltip, cx, plural, taskStateMeta, type IconName } from "../ui";
 import { useBoardUi } from "../board/boardStore";
+import { useDesignFrameCount } from "../design/sync";
 import { openT3Settings, useT3Status } from "./GlobalCluster";
 import { PLATFORM_ICON, navPageKey, useNavSections, type HiddenApps } from "./navSections";
-import { NAV_SHORTCUT, openNewPage, setMemoryOpen, setNavPinned, setNavSheet, useShell } from "./shellStore";
+import { NAV_SHORTCUT, openNewPage, setMemoryOpen, setNavOverlay, setNavPinned, setNavSheet, useShell } from "./shellStore";
 import { useProjectMenuItems } from "./TopBar";
 
 /**
@@ -25,6 +27,7 @@ import { useProjectMenuItems } from "./TopBar";
 export function ProjectNav({ slug, overlay, headerExtra }: { slug: string; overlay?: boolean; /** Mounted in the header before the pin button (the local stack chip). */ headerExtra?: ReactNode }) {
   const { data: project } = useProject(slug);
   const items = useProjectMenuItems(slug);
+  const floats = useShell((s) => s.navFloats);
   return (
     <nav className={cx("pnav", overlay && "pnav--overlay")} aria-label="Pages">
       <header className="pnav__head">
@@ -50,7 +53,15 @@ export function ProjectNav({ slug, overlay, headerExtra }: { slug: string; overl
           )}
         />
         {headerExtra}
-        {overlay ? <IconButton icon="sidebar" label="Pin the pages" size="sm" onClick={() => setNavPinned(true)} /> : <IconButton icon="sidebar" label="Hide pages" shortcut={NAV_SHORTCUT} size="sm" onClick={() => setNavPinned(false)} />}
+        {overlay ? (
+          floats ? (
+            <IconButton icon="sidebar" label="Hide pages" shortcut={NAV_SHORTCUT} size="sm" onClick={() => setNavOverlay(false)} />
+          ) : (
+            <IconButton icon="sidebar" label="Pin the pages" size="sm" onClick={() => setNavPinned(true)} />
+          )
+        ) : (
+          <IconButton icon="sidebar" label="Hide pages" shortcut={NAV_SHORTCUT} size="sm" onClick={() => setNavPinned(false)} />
+        )}
       </header>
       <ProjectNavBody slug={slug} column />
       {!overlay && <ResizeHandle target="nav" side="right" />}
@@ -117,8 +128,14 @@ function ProjectNavBody({ slug, column }: { slug: string; column?: boolean }) {
   // "Done" stays folded unless you are on one of its pages.
   const showDone = doneOpen || done.some(shows);
 
+  const frameCount = useDesignFrameCount(slug);
+
   return (
     <div className="pnav__body">
+      <NavSection title="Design" add={null}>
+        <NavItem to={paths.design(slug)} active={route.name === "design"} lead={<Icon name="frame" size={14} />} label="Canvas" meta={frameCount ? String(frameCount) : undefined} title={frameCount ? `${plural(frameCount, "frame")} on the canvas` : "Design screens, then build them"} />
+      </NavSection>
+
       <NavSection title="Explore" add={owner ? { label: "New explore page", onAdd: () => openNewPage("explore") } : null}>
         {pages.loading && !baseOnly && <NavSkeleton rows={2} />}
         {baseOnly && (
@@ -325,7 +342,7 @@ function workLinks(page: Page): string | null {
 
 function WorkItem({ slug, page, task, active, owner, tree }: { slug: string; page: Page; task: Task | null; active: boolean; owner: boolean; tree: Tree | null }) {
   const number = page.pr?.number ?? page.issue?.number ?? null;
-  const meta = task ? TASK_STATE[task.state] : null;
+  const meta = task ? taskStateMeta(task.state, task.kind) : null;
   return (
     <NavItem
       to={paths.page(slug, page)}

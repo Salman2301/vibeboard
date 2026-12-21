@@ -171,7 +171,7 @@ function ThreadRow({ task: t, onOpen }: { task: Task; onOpen: () => void }) {
           </span>
         </span>
         <span className="t-item__meta">
-          <TaskStateChip state={t.state} tryNumber={tryN} />
+          <TaskStateChip state={t.state} tryNumber={tryN} kind={t.kind} />
           {healing && t.heal && (
             <span className={cx("heal-chip", t.state === "failed" && !t.heal.nextAt && "heal-chip--off")} title={t.heal.reason ?? undefined}>
               <Icon name="wand" size={10} />
@@ -215,7 +215,7 @@ function ThreadDetail({ task, comments, onBack, onOpenComment, onReview }: { tas
         <h2 className="thread-side__title" title={task.title}>
           <span className="thread-side__n">#{task.number}</span> {task.title}
         </h2>
-        <TaskStateChip state={task.state} tryNumber={last?.n ?? null} />
+        <TaskStateChip state={task.state} tryNumber={last?.n ?? null} kind={task.kind} />
         {owner && <ThreadActions task={task} />}
       </div>
       <StationLine task={task} className="thread-side__station" />

@@ -86,6 +86,8 @@ export interface RunnerContext {
   deadline: number;
   /** Device-recovery retries per flow. */
   retries: number;
+  /** Playwright: retries of a failing test the config sets (run.retries); absent or null: the runner's default. */
+  flowRetries?: number | null;
   /** Track a started process group so cancel and Free can kill it. */
   onSpawn: (pid: number) => void;
   progress: (p: RunnerProgress) => void;

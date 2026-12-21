@@ -25,7 +25,7 @@ export function ReviewOverlay({ project, n, onClose }: { project: string; n: num
           <span className="review-overlay__n">Thread #{n}</span>
           {task && <span className="review-overlay__name">{task.title}</span>}
         </h2>
-        {task && <TaskStateChip state={task.state} tryNumber={task.iterations.at(-1)?.n ?? null} />}
+        {task && <TaskStateChip state={task.state} tryNumber={task.iterations.at(-1)?.n ?? null} kind={task.kind} />}
         {task && <StationLine task={task} compact className="review-overlay__station" />}
         <span className="review-overlay__hint">
           <Kbd keys="esc" /> to close

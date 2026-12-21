@@ -15,15 +15,19 @@ import type { DetectedStack, DockerStatus, LocalEnvAction, LocalEnvActionResult,
 import type { Author, Id, ModelSelection, Project, Task } from "../shared/types.ts";
 import { Redactor } from "../runner/redact.ts";
 import { markCleaned, readSignups, signupsFile, signupStats } from "../runner/signup.ts";
+import { accountEnv, accountsFile, listAccounts, saveAccount } from "../runner/accounts.ts";
+import { seededAccounts } from "./seeded.ts";
+import { ensureCheckoutDeps } from "../runner/worktree.ts";
 import { isProductionData } from "../setup/store.ts";
 import { renderTemplate } from "../tasks/template.ts";
-import { planOf, seedTargetProblem } from "./config.ts";
-import { detectStack } from "./detect.ts";
+import { isServiceVar, planOf, pointsHere, seedTargetProblem, sqliteDirs } from "./config.ts";
+import { detectStack, djangoSqliteSettings, managedContainers, managedMongoName, managedPostgresName } from "./detect.ts";
 import { dockerStatus } from "./docker.ts";
 import { runCommand, shell, type LocalEnvRunner } from "./run.ts";
 import { detectDb, openSession, type DbSession } from "./db.ts";
 import { migrationStatus } from "./migrations.ts";
 import { resolveStack } from "./stack.ts";
+import { freePortBase, portsInEnv } from "./ports.ts";
 
 const PROMPT = join(dirname(fileURLToPath(import.meta.url)), "..", "tasks", "prompts", "localenv.md");
 
@@ -40,6 +44,8 @@ interface Prefs {
   /** This machine's switch; null: follow localEnv.enabled. */
   useForCaptures: boolean | null;
   last: LocalEnvActionResult | null;
+  /** When a seed last succeeded: the sign-ins it creates exist from then on. */
+  seededAt: string | null;
   setupTaskId: Id | null;
   /** A compose project this project uses instead of its own ("Use that stack"). */
   adopted: string | null;
@@ -136,8 +142,15 @@ export class LocalEnvServiceImpl implements LocalEnvApi {
     }
   }
 
-  #useForCaptures(prefs: Prefs, configured: LocalEnvConfig | null): boolean {
-    return prefs.useForCaptures ?? configured?.enabled === true;
+  /**
+   * The owner's switch, else the config's `enabled`, else on when there is nothing to start and every value of the
+   * env points at this machine (a SQLite file and local secrets): such a stack is always "up".
+   */
+  #useForCaptures(prefs: Prefs, configured: LocalEnvConfig | null, plan: LocalEnvPlan): boolean {
+    if (prefs.useForCaptures !== null && prefs.useForCaptures !== undefined) return prefs.useForCaptures;
+    if (configured?.enabled !== undefined) return configured.enabled;
+    const entries = Object.entries(plan.env);
+    return !plan.up && !plan.compose.length && entries.length > 0 && entries.every(([k, v]) => !isServiceVar(k, v) || pointsHere(v));
   }
 
   /**
@@ -146,7 +159,7 @@ export class LocalEnvServiceImpl implements LocalEnvApi {
    */
   #seedProblem(projectId: Id, plan: LocalEnvPlan, prefs: Prefs, configured: LocalEnvConfig | null): { code: string; message: string } | null {
     const production = this.#productionData(projectId);
-    if (production && !this.#useForCaptures(prefs, configured))
+    if (production && !this.#useForCaptures(prefs, configured, plan))
       return { code: "production_data", message: "The setup says this app runs against production data, and captures do not use the local environment: turn on “Use for captures” first, so the seed only reaches the local stack." };
     const problem = seedTargetProblem(plan.env, production);
     return problem ? { code: production ? "production_data" : "local_env_required", message: problem } : null;
@@ -154,14 +167,17 @@ export class LocalEnvServiceImpl implements LocalEnvApi {
 
   async status(projectId: Id, opts: { fresh?: boolean } = {}): Promise<LocalEnvStatus> {
     const { project, configured, detected } = this.#context(projectId);
-    const { plan, source } = planOf(configured, detected);
+    const { plan, source } = planOf(configured, detected, project.root);
     const prefs = this.#prefs(project.id);
     const docker = await this.docker(opts.fresh);
     let services: LocalEnvContainer[] = [];
+    let servicesUnknown: string | null = null;
     if (docker.running && docker.compose.available && (plan.compose.length || detected.compose.length)) {
       const files = plan.compose.length ? plan.compose : detected.compose.slice(0, 1);
       const ps = await this.#run("docker", ["compose", ...this.#target(prefs, files), "ps", "--all", "--format", "json"], { cwd: project.root, timeoutMs: PS_TIMEOUT_MS });
       if (ps.code === 0) services = parseComposePs(ps.stdout);
+      // A hung engine is not a stopped stack: say so instead of "down" (and a Start that would hang the same way).
+      else servicesUnknown = composePsProblem(ps);
     }
     const running = this.#running.get(project.id);
     return {
@@ -171,11 +187,13 @@ export class LocalEnvServiceImpl implements LocalEnvApi {
       configured,
       plan,
       source,
-      useForCaptures: this.#useForCaptures(prefs, configured),
+      useForCaptures: this.#useForCaptures(prefs, configured, plan),
       useOverride: prefs.useForCaptures,
       services,
+      servicesUnknown,
       running: running ? { action: running.action, command: running.command, startedAt: running.startedAt } : null,
       last: prefs.last,
+      seededAt: prefs.seededAt ?? seedThreadAt(this.#ctx.home, project.id),
       productionData: this.#productionData(project.id),
       seedProblem: plan.seed ? (this.#seedProblem(project.id, plan, prefs, configured)?.message ?? null) : null,
       setupTaskId: prefs.setupTaskId,
@@ -192,7 +210,7 @@ export class LocalEnvServiceImpl implements LocalEnvApi {
   /** For other modules (the Sign-ins card's auto-seed): synchronous, reads files only, no env values in the description. */
   summary(projectId: Id): LocalEnvSummary {
     const { project, configured, detected } = this.#context(projectId);
-    const { plan, source } = planOf(configured, detected);
+    const { plan, source } = planOf(configured, detected, project.root);
     const prefs = this.#prefs(project.id);
     const parts: string[] = [];
     if (plan.compose.length) parts.push(`Docker compose (${plan.compose.join(", ")})`);
@@ -208,22 +226,27 @@ export class LocalEnvServiceImpl implements LocalEnvApi {
       canSeed: !!plan.seed,
       seed: plan.seed,
       seedTarget: seedTargetProblem(plan.env, true),
-      useForCaptures: this.#useForCaptures(prefs, configured),
+      useForCaptures: this.#useForCaptures(prefs, configured, plan),
       env: { ...plan.env },
     };
   }
 
-  /** The env captures merge into their dev servers and flows: the config's localEnv.env while the local env is in use; {} otherwise. */
+  /**
+   * The env captures merge into their dev servers and flows while the local env is in use ({} otherwise): the plan's
+   * env, so the config's localEnv.env over what detection brings (vibeboard's own Postgres, a SQLite file).
+   */
   captureEnv(projectId: Id, config: VibeBoardConfig): Record<string, string> {
-    const local = config.localEnv;
-    const prefs = this.#prefs(projectId);
-    if (!this.#useForCaptures(prefs, local ?? null)) return {};
-    return { ...(local?.env ?? {}) };
+    const project = this.#ctx.services.projects.get(projectId);
+    const local = config.localEnv ?? null;
+    const { plan } = planOf(local, detectStack(project.root), project.root);
+    if (!this.#useForCaptures(this.#prefs(projectId), local, plan)) return {};
+    makeSqliteDirs(plan.env);
+    return { ...plan.env };
   }
 
   async logs(projectId: Id, lines: number): Promise<{ output: string; truncated: boolean }> {
     const { project, config, configured, detected } = this.#context(projectId);
-    const { plan } = planOf(configured, detected);
+    const { plan } = planOf(configured, detected, project.root);
     const files = plan.compose.length ? plan.compose : detected.compose.slice(0, 1);
     if (!files.length && !this.#prefs(project.id).adopted) throw new HttpError(409, "No compose file: logs come from `docker compose logs`, and this project has none yet.", "no_compose");
     const n = Math.max(1, Math.min(MAX_LOG_LINES, Math.floor(lines) || 200));
@@ -241,7 +264,7 @@ export class LocalEnvServiceImpl implements LocalEnvApi {
       const busy = this.#running.get(project.id)!;
       throw new HttpError(409, `The local environment is busy: ${busy.action} is running.`, "local_env_busy");
     }
-    const { plan } = planOf(configured, detected);
+    const { plan } = planOf(configured, detected, project.root);
     const adopted = this.#prefs(project.id).adopted;
     if (adopted && (action === "up" || action === "down")) throw new HttpError(409, `This project uses the stack of ${adopted}. Stop using it first to ${action === "up" ? "start" : "stop"} its own.`, "adopted");
     const command = plan[action];
@@ -265,8 +288,16 @@ export class LocalEnvServiceImpl implements LocalEnvApi {
       if (this.#running.get(project.id) === slot) this.#running.delete(project.id);
       throw error;
     }
-    const env = action === "seed" || action === "migrate" ? plan.env : {};
-    slot.done = this.#execute(project, action, command, env, startedAt, plan.env, config?.redact ?? []);
+    // A seed makes the accounts the saved sign-ins name: it gets them as captures do (<ROLE>_EMAIL, <ROLE>_PASSWORD),
+    // under the local environment's own env. The passwords are redacted from its output.
+    let accounts: { env: Record<string, string>; secrets: string[] } = { env: {}, secrets: [] };
+    if (action === "seed") {
+      try {
+        accounts = accountEnv(config, accountsFile(this.#ctx.home, project.id));
+      } catch {}
+    }
+    const env = action === "seed" ? { ...accounts.env, ...plan.env } : action === "migrate" ? plan.env : {};
+    slot.done = this.#execute(project, action, command, env, startedAt, { ...accounts.env, ...plan.env }, config?.redact ?? []);
     this.#changed(project.id);
     return this.status(project.id);
   }
@@ -279,6 +310,9 @@ export class LocalEnvServiceImpl implements LocalEnvApi {
   async #execute(project: Project, action: LocalEnvAction, command: string, env: Record<string, string>, startedAt: string, redactEnv: Record<string, string>, globs: readonly string[]): Promise<void> {
     let result: LocalEnvActionResult;
     try {
+      // A fresh clone has no node_modules: seeds and migrations need the project's own tools (tsx, prisma, drizzle-kit).
+      if (action === "seed" || action === "migrate") await ensureCheckoutDeps({ checkout: project.root, config: this.#configOrNull(project.id) });
+      makeSqliteDirs(env);
       const res = await shell(this.#run, command, { cwd: project.root, timeoutMs: TIMEOUT_MS[action], env });
       result = { action, command, ok: res.code === 0, code: res.code, timedOut: res.timedOut, output: redactOutput(res.output, { ...redactEnv, ...env }, globs), truncated: res.truncated, startedAt, finishedAt: now() };
     } catch (error) {
@@ -286,13 +320,41 @@ export class LocalEnvServiceImpl implements LocalEnvApi {
     }
     // Save before freeing the slot: the next action (or a poll) sees this one's result.
     try {
-      this.#save(project.id, { ...this.#prefs(project.id), last: result });
+      const prefs = this.#prefs(project.id);
+      // The first stack that starts is the one captures use, unless the owner already chose (the switch).
+      const use = action === "up" && result.ok && prefs.useForCaptures === null ? { useForCaptures: true } : {};
+      const seeded = action === "seed" && result.ok ? { seededAt: result.finishedAt } : {};
+      this.#save(project.id, { ...prefs, last: result, ...use, ...seeded });
+      if (action === "seed" && result.ok) this.#saveSeededSignIns(project, env);
     } catch (error) {
       this.#ctx.log.warn("localenv: could not save the action's result", { projectId: project.id, error: String(error) });
     }
     this.#running.delete(project.id);
     this.#changed(project.id);
     this.#ctx.log.info("localenv: action ended", { projectId: project.id, action, ok: result.ok, code: result.code });
+  }
+
+  /** Saves the accounts the seed just made (seeded.ts) as sign-ins of roles that have none; never logs a password. */
+  #saveSeededSignIns(project: Project, env: Record<string, string>): void {
+    try {
+      const roles = (this.#ctx.services.setup?.get(project.id).roles ?? []).filter((r) => !r.public && r.id !== "public").map((r) => r.id);
+      if (!roles.length) return;
+      const config = this.#configOrNull(project.id);
+      const file = accountsFile(this.#ctx.home, project.id);
+      const found = seededAccounts(roles, env, listAccounts(config, file));
+      for (const a of found) saveAccount(config, file, a.role, { email: a.email, password: a.password });
+      if (found.length) this.#ctx.log.info("localenv: saved the seeded sign-ins", { projectId: project.id, roles: found.map((a) => a.role) });
+    } catch (error) {
+      this.#ctx.log.warn("localenv: could not save the seeded sign-ins", { projectId: project.id, error: String(error) });
+    }
+  }
+
+  #configOrNull(projectId: Id): VibeBoardConfig | null {
+    try {
+      return this.#ctx.services.projects.config(projectId);
+    } catch {
+      return null;
+    }
   }
 
   setUse(projectId: Id, use: boolean | null): Promise<LocalEnvStatus> {
@@ -313,24 +375,54 @@ export class LocalEnvServiceImpl implements LocalEnvApi {
       } catch {}
     }
     const docker = await this.docker();
-    const text = this.prompt(project, config, detected, docker);
+    const text = this.prompt(project, config, detected, docker, await this.#portBase(project.id));
     // Its own worktree even when the task mode is root: the prompt says it is a normal try, reviewed and applied.
     const task = await tasks.launch(project.id, "ask", { text, model: input.model ?? undefined, worktree: true }, by);
     this.#save(project.id, { ...this.#prefs(project.id), setupTaskId: task.id });
     return task;
   }
 
+  /** A block of ten ports no other project's local env uses and nothing listens on (null: none found). */
+  async #portBase(projectId: Id): Promise<number | null> {
+    const used: number[] = [];
+    let others: Project[] = [];
+    try {
+      others = this.#ctx.services.projects.list();
+    } catch {}
+    for (const other of others ?? []) {
+      if (other.id === projectId) continue;
+      try {
+        const { configured, detected } = this.#context(other.id);
+        used.push(...portsInEnv(planOf(configured, detected, other.root).plan.env));
+      } catch {}
+    }
+    return freePortBase(used).catch(() => null);
+  }
+
   /** The localenv prompt for this project (src/tasks/prompts/localenv.md). */
-  prompt(project: Project, config: VibeBoardConfig | null, detected: DetectedStack, docker: DockerStatus | null): string {
+  prompt(project: Project, config: VibeBoardConfig | null, detected: DetectedStack, docker: DockerStatus | null, portBase: number | null = null): string {
     let roles: { id: string; title: string; description: string; signIn: string; accountHint: string }[] = [];
     try {
-      roles = (this.#ctx.services.setup?.get(project.id).roles ?? []).filter((r) => !r.public && r.id !== "public").map((r) => ({ id: r.id, title: r.title || r.id, description: r.description, signIn: r.signIn ?? "", accountHint: r.accountHint ?? "" }));
+      // A proposal not confirmed yet still names the roles: seeding before Confirm must not fall back to "one user".
+      const setup = this.#ctx.services.setup?.get(project.id);
+      roles = ((setup?.roles?.length ? setup.roles : setup?.proposal?.roles) ?? []).filter((r) => !r.public && r.id !== "public").map((r) => ({ id: r.id, title: r.title || r.id, description: r.description, signIn: r.signIn ?? "", accountHint: r.accountHint ?? "" }));
     } catch {}
     const found: string[] = [];
     for (const f of detected.compose) found.push(`Compose file ${f}`);
     if (detected.supabase) found.push(`Supabase local stack (${detected.supabase.config})`);
     if (detected.prisma) found.push(`Prisma schema ${detected.prisma.schema}${detected.prisma.seed ? `, seed ${detected.prisma.seed}` : ", no seed yet"}`);
     for (const s of detected.scripts) found.push(`package.json script "${s.name}" (${s.kind}): ${s.command}`);
+    const managed = !!detected.proposal.up?.includes(managedPostgresName(project.root));
+    const envLine = Object.entries(detected.proposal.env ?? {}).map(([k, v]) => `${k}=${v}`).join(", ");
+    if (managed) found.push(`No compose file, so Start runs vibeboard's own Postgres container and sets ${envLine}. A compose file and localEnv.up you add take its place; or keep it and add only the seed and env`);
+    const managedMongo = !!detected.proposal.up?.includes(managedMongoName(project.root));
+    if (managedMongo) found.push(`No compose file, so Start runs vibeboard's own MongoDB container (mongo:7) and sets ${envLine}. Keep it: add only the seed (one account per role) and the other env the app needs to localEnv, no compose file`);
+    else if (detected.proposal.env && !detected.proposal.up) found.push(`The database is a SQLite file, so there is nothing to start: captures, migrations and seeds get ${envLine}. Do not add a compose file for it; add the seed and any other env the app needs to localEnv`);
+    const djangoSqlite = !managed && !detected.proposal.up && detected.compose.length === 0 ? djangoSqliteSettings(project.root) : null;
+    if (djangoSqlite)
+      found.push(
+        `A Django app on SQLite (${djangoSqlite}: django.db.backends.sqlite3), so there is nothing to start. Do not add a compose file, another database or packages. localEnv needs only "migrate" (.venv/bin/python manage.py migrate --noinput) and an idempotent "seed" that creates one account per role. Each checkout has its own db.sqlite3 unless settings read its path from the environment: if that is a two-line change in ${djangoSqlite} (os.environ.get("SQLITE_PATH", <the current path>)), make it and set SQLITE_PATH in localEnv.env to an absolute path outside the repo, so every checkout shares the seeded accounts`,
+      );
     if (detected.envExample) found.push(`${detected.envExample.file} points at this machine for ${detected.envExample.keys.map((k) => k.key).join(", ")}`);
     if (config?.localEnv) found.push(`vibeboard.config.json already has a localEnv section: ${JSON.stringify({ ...config.localEnv, env: config.localEnv.env ? Object.keys(config.localEnv.env) : undefined })} (extend it)`);
     const dockerLine = docker ? (docker.running ? `${docker.runtimeLabel ?? "Docker"} ${docker.serverVersion ?? docker.version ?? ""}, compose ${docker.compose.version ?? "missing"}`.trim() : (docker.problem ?? "")) : "";
@@ -342,6 +434,8 @@ export class LocalEnvServiceImpl implements LocalEnvApi {
       roles,
       productionData: this.#productionData(project.id),
       typecheck: config?.agent?.typecheck ?? "",
+      portBase: portBase ?? 54330,
+      portBase1: (portBase ?? 54330) + 1,
     });
   }
 
@@ -354,9 +448,9 @@ export class LocalEnvServiceImpl implements LocalEnvApi {
     const hit = this.#stacks.get(project.id);
     if (!opts.fresh && hit && Date.now() - hit.at < STACK_CACHE_MS) return hit.status;
     const { configured, detected } = this.#context(project.id);
-    const { plan } = planOf(configured, detected);
+    const { plan } = planOf(configured, detected, project.root);
     const docker = await this.docker(opts.fresh);
-    const status = await resolveStack({ projectId: project.id, root: project.root, composeFiles: plan.compose.length ? plan.compose : detected.compose.slice(0, 1), env: plan.env, adopted: this.#prefs(project.id).adopted, dockerRunning: docker.running, run: this.#run });
+    const status = await resolveStack({ projectId: project.id, root: project.root, composeFiles: plan.compose.length ? plan.compose : detected.compose.slice(0, 1), env: plan.env, adopted: this.#prefs(project.id).adopted, dockerRunning: docker.running, run: this.#run, ownContainers: managedContainers(project.root, plan.up) });
     this.#stacks.set(project.id, { at: Date.now(), status });
     this.#lastStack.set(project.id, status);
     return status;
@@ -405,9 +499,9 @@ export class LocalEnvServiceImpl implements LocalEnvApi {
   /** The database tools for this project: the detected target (or why none), and a session when it is usable. */
   async dbOpen(projectId: Id): Promise<{ info: DbInfo; session: DbSession | null; migrate: string | null; root: string }> {
     const { project, configured, detected } = this.#context(projectId);
-    const { plan } = planOf(configured, detected);
+    const { plan } = planOf(configured, detected, project.root);
     const stack = await this.stack(project.id);
-    const { info, conn } = detectDb({ root: project.root, env: plan.env, stack, productionData: this.#productionData(project.id), useForCaptures: this.#useForCaptures(this.#prefs(project.id), configured) });
+    const { info, conn } = detectDb({ root: project.root, env: plan.env, stack, productionData: this.#productionData(project.id), useForCaptures: this.#useForCaptures(this.#prefs(project.id), configured, plan) });
     return { info, session: conn ? openSession(conn, this.#run, project.root) : null, migrate: plan.migrate, root: project.root };
   }
 
@@ -427,7 +521,7 @@ export class LocalEnvServiceImpl implements LocalEnvApi {
   /** Delete fresh sign-up accounts with localEnv.cleanup: one run's, or all not deleted yet. Never touches anything without that command. */
   async cleanupSignups(projectId: Id, opts: { runId?: string; confirm?: unknown }): Promise<{ cleaned: number; left: number; skipped: string | null }> {
     const { project, config, configured, detected } = this.#context(projectId);
-    const { plan } = planOf(configured, detected);
+    const { plan } = planOf(configured, detected, project.root);
     const file = signupsFile(this.#ctx.home, project.id);
     const all = readSignups(file).filter((r) => !r.cleanedAt);
     const mine = opts.runId ? all.filter((r) => r.runId === opts.runId) : all;
@@ -472,13 +566,14 @@ export class LocalEnvServiceImpl implements LocalEnvApi {
 
   #prefs(projectId: Id): Prefs {
     const file = localEnvFile(this.#ctx.home, projectId);
-    const empty: Prefs = { useForCaptures: null, last: null, setupTaskId: null, adopted: null };
+    const empty: Prefs = { useForCaptures: null, last: null, seededAt: null, setupTaskId: null, adopted: null };
     if (!existsSync(file)) return empty;
     try {
       const data = JSON.parse(readFileSync(file, "utf8")) as Partial<Prefs>;
       return {
         useForCaptures: typeof data.useForCaptures === "boolean" ? data.useForCaptures : null,
         last: data.last && typeof data.last === "object" ? data.last : null,
+        seededAt: typeof data.seededAt === "string" ? data.seededAt : null,
         setupTaskId: typeof data.setupTaskId === "string" ? data.setupTaskId : null,
         adopted: typeof data.adopted === "string" && COMPOSE_PROJECT.test(data.adopted) ? data.adopted : null,
       };
@@ -493,5 +588,39 @@ export class LocalEnvServiceImpl implements LocalEnvApi {
     const tmp = `${file}.${process.pid}.tmp`;
     writeFileSync(tmp, `${JSON.stringify({ version: 1, ...prefs }, null, 2)}\n`, { mode: 0o600 });
     renameSync(tmp, file);
+  }
+}
+
+/** Creates the folders of the env's SQLite files (an empty folder: git does not see it), so the app can open them. */
+function makeSqliteDirs(env: Record<string, string>): void {
+  for (const dir of sqliteDirs(env)) {
+    try {
+      mkdirSync(dir, { recursive: true });
+    } catch {
+      // The app's own error names the path.
+    }
+  }
+}
+
+/** Why `docker compose ps` gave no list, in words for the stack line. */
+export function composePsProblem(ps: { code: number | null; timedOut: boolean; output: string }): string {
+  if (ps.timedOut) return "Docker is not answering (docker compose ps timed out)";
+  const last = ps.output.trim().split("\n").filter(Boolean).pop() ?? "";
+  const unset = /required variable (\w+) is missing/.exec(ps.output)?.[1];
+  if (unset) return `The compose file needs ${unset} set, so docker compose could not read it. Docker itself is fine.`;
+  if (/error while interpolating|yaml:|is invalid/i.test(ps.output)) return `docker compose could not read the compose file: ${last.slice(0, 200)}`;
+  return `Docker is not answering (docker compose ps failed${last ? `: ${last.slice(0, 200)}` : ""})`;
+}
+
+/**
+ * When the seed thread (Get started's "Seed sign-ins") last made accounts: its result in seed.json. The accounts
+ * exist then even if the Seed button never ran here. null without one.
+ */
+function seedThreadAt(home: string, projectId: Id): string | null {
+  try {
+    const data = JSON.parse(readFileSync(join(home, "projects", projectId, "seed.json"), "utf8")) as { result?: { at?: unknown } | null };
+    return typeof data.result?.at === "string" && data.result.at ? data.result.at : null;
+  } catch {
+    return null;
   }
 }

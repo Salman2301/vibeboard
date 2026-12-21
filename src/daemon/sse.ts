@@ -24,6 +24,8 @@ export function eventForViewer(viewer: Viewer, event: VibeBoardEvent): VibeBoard
     case "task.removed":
     case "pages.changed":
     case "frontier.changed":
+    // Frame ids and versions only: the client refetches what it may see.
+    case "design.changed":
       return viewerMaySee(viewer, event.projectId) ? event : null;
     case "comment.updated": {
       if (!viewerMaySee(viewer, event.projectId)) return null;

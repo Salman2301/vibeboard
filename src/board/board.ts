@@ -9,7 +9,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import type { VibeBoardConfig } from "../shared/config.ts";
-import type { Board, BoardScreen, ElementMap, Flow, FlowHealth, FlowRolePlan, GitState, Id, Page, Project, RoleMerge, Screen, ScreenDetail, Shot, ShotCapture, ShotState, Viewer } from "../shared/types.ts";
+import type { Board, BoardScreen, DesignSystem, ElementMap, Flow, FlowHealth, FlowRolePlan, GitState, Id, Page, Project, RoleMerge, Screen, ScreenDetail, Shot, ShotCapture, ShotState, Viewer } from "../shared/types.ts";
 import { deviceOf, isRoleVariant, variantKey } from "../shared/variants.ts";
 import { HttpError } from "../core/context.ts";
 import type { BoardService, Ctx, DiscoveredFlow, IngestInput, IngestResult } from "../core/context.ts";
@@ -116,6 +116,8 @@ export class BoardServiceImpl implements BoardService {
   private mapSourceCache = new Map<string, string[]>();
   /** The newest git state of each worktree page's checkout (real path), for guests' reads. */
   private pageStates = new Map<string, { state: GitState; at: number }>();
+  /** The design system of the project's main checkout (design-routes.ts); set by the board module's init. */
+  designSystem?: (projectId: Id) => Promise<DesignSystem>;
 
   constructor(deps: BoardDeps) {
     this.deps = deps;

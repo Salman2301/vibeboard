@@ -1,13 +1,13 @@
 // detectStack on temp repos (compose, Supabase, Prisma, scripts, env examples), the localEnv config check and
-// the plan: the config over detection, env from the config only.
+// the plan: the config over detection, env from the config (or from vibeboard's own Postgres) only.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { validateConfig } from "../../../src/board/config-file.ts";
-import { checkLocalEnv, planOf, pointsHere, seedTargetProblem } from "../../../src/localenv/config.ts";
-import { classifyScript, detectStack, foregroundComposeUp, localKeys } from "../../../src/localenv/detect.ts";
+import { absoluteFileUrl, checkLocalEnv, planOf, pointsHere, seedTargetProblem, sqliteDirs } from "../../../src/localenv/config.ts";
+import { classifyScript, detectStack, foregroundComposeUp, localKeys, managedPostgres, djangoSqliteSettings, managedMongoName, managedContainers } from "../../../src/localenv/detect.ts";
 
 function repo(files: Record<string, string>): { root: string; cleanup: () => void } {
   const root = mkdtempSync(join(tmpdir(), "vibeboard-localenv-"));
@@ -69,6 +69,37 @@ test("devcontainer compose and an empty repo", () => {
   } finally {
     a.cleanup();
     b.cleanup();
+  }
+});
+
+test("a Postgres app with no compose file gets vibeboard's own container, and its URL under the app's key", () => {
+  const r = repo({
+    "package.json": JSON.stringify({ scripts: { "db:migrate": "drizzle-kit migrate", "db:seed": "npx tsx lib/db/seed.ts" }, dependencies: { postgres: "^3.4.5", "drizzle-orm": "^0.43.1" } }),
+    ".env.example": "POSTGRES_URL=postgresql://***\nAUTH_SECRET=***\n",
+  });
+  const plain = repo({ "package.json": JSON.stringify({ dependencies: { pg: "^8" } }) });
+  try {
+    const d = detectStack(r.root);
+    const db = managedPostgres(r.root, "POSTGRES_URL");
+    assert.match(db.container, /^vibeboard-vibeboard-localenv-[a-z0-9-]+-postgres$/);
+    assert.ok(db.port >= 55000 && db.port < 55900);
+    assert.equal(managedPostgres(r.root, "POSTGRES_URL").port, db.port, "the same checkout keeps its port");
+    assert.equal(d.proposal.up, db.up);
+    assert.match(db.up, /docker start .* \|\| docker run -d .* -p 127\.0\.0\.1:\d+:5432 postgres:17 -c ssl=on /, "the Debian image with its snakeoil cert: apps that ask for sslmode=require still connect");
+    assert.equal(d.proposal.down, `docker stop ${db.container}`);
+    assert.deepEqual(d.proposal.env, { POSTGRES_URL: `postgres://postgres:postgres@127.0.0.1:${db.port}/postgres` });
+    assert.equal(d.proposal.seed, "pnpm run db:migrate && pnpm run db:seed".replace(/pnpm run/g, "npm run"));
+    assert.ok(d.notes.some((n) => n.includes("vibeboard's own Postgres")));
+    // The plan applies that env (vibeboard runs the container), and the config's own env wins.
+    assert.deepEqual(planOf(null, d).plan.env, d.proposal.env);
+    assert.deepEqual(planOf({ env: { POSTGRES_URL: "postgres://me@localhost:5432/x" } }, d).plan.env, { POSTGRES_URL: "postgres://me@localhost:5432/x" });
+    // With the repo's own start command, none of it applies.
+    assert.deepEqual(planOf({ up: "make db" }, d).plan.env, {});
+    // No env example: DATABASE_URL.
+    assert.deepEqual(Object.keys(detectStack(plain.root).proposal.env ?? {}), ["DATABASE_URL"]);
+  } finally {
+    r.cleanup();
+    plain.cleanup();
   }
 });
 
@@ -174,4 +205,111 @@ test("seed target: localEnv.env must exist and point at this machine", () => {
   assert.equal(seedTargetProblem({ NODE_ENV: "test" }, false), null, "no database URL: allowed without production data");
   assert.match(seedTargetProblem({ NODE_ENV: "test" }, true) ?? "", /no database URL/);
   assert.equal(seedTargetProblem({ UPGRADE_URL: "https://example.com/upgrade" }, true) !== null, true, "production data needs a database URL");
+});
+
+test("a catch-all setup script that builds the app is neither the migrate nor the seed step", () => {
+  assert.equal(classifyScript("setup", "npm run build && prisma migrate deploy && prisma generate --sql && playwright install"), null);
+  assert.equal(classifyScript("db:migrate", "npm run build && prisma migrate deploy"), "migrate", "named after the step: kept");
+  assert.equal(classifyScript("setup", "prisma migrate deploy"), "migrate");
+});
+
+test("a SQLite app needs nothing started: its database URL becomes one absolute file and its secrets get local values", () => {
+  const r = repo({
+    "package.json": JSON.stringify({ dependencies: { "@prisma/client": "5" } }),
+    "prisma/schema.prisma": 'datasource db {\n  provider = "sqlite"\n  url = env("DATABASE_URL")\n}\n',
+    ".env.example": 'DATABASE_URL="file:./data.db?connection_limit=1"\nSESSION_SECRET="super-duper-s3cret"\nSTRIPE_KEY=\n',
+  });
+  try {
+    const d = detectStack(r.root);
+    assert.equal(d.proposal.up, undefined);
+    assert.deepEqual(d.proposal.env, { DATABASE_URL: `file:${join(r.root, "prisma", "data.db")}?connection_limit=1`, SESSION_SECRET: "super-duper-s3cret" });
+    assert.ok(!d.notes.some((n) => /No compose file/.test(n)));
+    const { plan, source } = planOf(null, d, r.root);
+    assert.equal(source, "detected");
+    assert.deepEqual(plan.env, d.proposal.env);
+    assert.equal(seedTargetProblem(plan.env, false), null, "a file database points here: no warning");
+    // A relative file URL in the config resolves next to the Prisma schema, the same for every checkout.
+    assert.equal(planOf({ env: { DATABASE_URL: "file:./other.db" } }, d, r.root).plan.env.DATABASE_URL, `file:${join(r.root, "prisma", "other.db")}`);
+  } finally {
+    r.cleanup();
+  }
+});
+
+test("absolute file URLs: relative paths resolve under the base; absolute paths, other schemes and file:// stay", () => {
+  assert.equal(absoluteFileUrl("file:./a.db", "/p"), "file:/p/a.db");
+  assert.equal(absoluteFileUrl("file:a.db?x=1", "/p"), "file:/p/a.db?x=1");
+  assert.equal(absoluteFileUrl("file:/abs/a.db", "/p"), "file:/abs/a.db");
+  assert.equal(absoluteFileUrl("file:///abs/a.db", "/p"), "file:///abs/a.db");
+  assert.equal(absoluteFileUrl("postgres://localhost/x", "/p"), "postgres://localhost/x");
+});
+
+test("a client/server repo whose compose file only builds the app gets vibeboard's Postgres, with the server's database keys", () => {
+  const r = repo({
+    "package.json": JSON.stringify({ name: "store" }),
+    "docker-compose.yml": "services:\n  server:\n    build: ./server\n  client:\n    build: ./client\n",
+    "server/package.json": JSON.stringify({ dependencies: { express: "4.0.0", pg: "8.0.0" } }),
+    "server/.env.example": "POSTGRES_HOST=\nPOSTGRES_PORT=5432\nPOSTGRES_USER=\nPOSTGRES_PASSWORD=\nPOSTGRES_DATABASE=\n",
+  });
+  try {
+    const d = detectStack(r.root);
+    assert.deepEqual(d.compose, [], "the app-only compose file is not the local stack");
+    assert.ok(d.notes.some((n) => /docker-compose\.yml only builds the app's own containers/.test(n)));
+    assert.match(d.proposal.up ?? "", /docker run -d --name vibeboard-/);
+    const env = d.proposal.env ?? {};
+    assert.equal(env.POSTGRES_HOST, "127.0.0.1");
+    assert.equal(env.POSTGRES_PORT, env.PGPORT);
+    assert.equal(env.POSTGRES_USER, "postgres");
+    assert.equal(env.POSTGRES_DATABASE, "postgres");
+    assert.equal(env.PGPASSWORD, "postgres");
+  } finally {
+    r.cleanup();
+  }
+});
+
+test("a bare relative SQLite path in localEnv.env points every checkout at one file under the project, and its folder is listed", () => {
+  const r = repo({ "package.json": JSON.stringify({ dependencies: { "better-sqlite3": "11.0.0" } }) });
+  try {
+    const { plan } = planOf({ env: { DATABASE_URL: ".local-env/app.db", ORIGIN: "http://localhost:5173" } }, detectStack(r.root), r.root);
+    assert.equal(plan.env.DATABASE_URL, join(r.root, ".local-env/app.db"));
+    assert.equal(plan.env.ORIGIN, "http://localhost:5173");
+    assert.deepEqual(sqliteDirs(plan.env), [join(r.root, ".local-env")]);
+    assert.deepEqual(sqliteDirs({ DATABASE_URL: `file:${join(r.root, "prisma/dev.db")}` }), [join(r.root, "prisma")]);
+  } finally {
+    r.cleanup();
+  }
+});
+
+test("a Django app whose settings keep the database in SQLite is found, so Set up with AI adds no compose file", () => {
+  const root = mkdtempSync(join(tmpdir(), "vibeboard-django-"));
+  try {
+    writeFileSync(join(root, "manage.py"), "");
+    mkdirSync(join(root, "django_project"));
+    writeFileSync(join(root, "django_project", "settings.py"), 'DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"}}\n');
+    assert.equal(djangoSqliteSettings(root), "django_project/settings.py");
+    writeFileSync(join(root, "django_project", "settings.py"), 'DATABASES = {"default": {"ENGINE": "django.db.backends.postgresql"}}\n');
+    assert.equal(djangoSqliteSettings(root), null);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a seeder script is the seed, and a mongoose app without compose gets vibeboard's own MongoDB under its env key", () => {
+  assert.equal(classifyScript("data:import", "node backend/seeder"), "seed");
+  const root = mkdtempSync(join(tmpdir(), "vibeboard-mongo-"));
+  try {
+    writeFileSync(join(root, "package.json"), JSON.stringify({ scripts: { "data:import": "node backend/seeder", start: "node backend/server.js" }, dependencies: { express: "4", mongoose: "8" } }));
+    writeFileSync(join(root, ".env.example"), "NODE_ENV=development\nMONGO_URI=your mongodb uri\nPORT=5000\n");
+    const d = detectStack(root);
+    const name = managedMongoName(root);
+    assert.match(d.proposal.up ?? "", new RegExp(`docker run -d --name ${name} -p 127\\.0\\.0\\.1:\\d+:27017 mongo:7`));
+    assert.equal(d.proposal.down, `docker stop ${name}`);
+    assert.deepEqual(Object.keys(d.proposal.env ?? {}), ["MONGO_URI"]);
+    assert.match(d.proposal.env?.MONGO_URI ?? "", /^mongodb:\/\/127\.0\.0\.1:56\d\d\d\/vibeboard_mongo_/);
+    assert.equal(d.proposal.seed, "npm run data:import");
+    assert.ok(d.notes.some((n) => n.includes("own MongoDB container")));
+    assert.ok(!d.notes.some((n) => n.startsWith("No compose file, Supabase")));
+    assert.deepEqual(managedContainers(root, d.proposal.up), [name], "the stack counts the container as its own");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

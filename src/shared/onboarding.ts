@@ -11,6 +11,8 @@ export interface OnboardingStep {
   state: OnboardingState;
   /** One line: what is happening, what failed or why it was skipped. */
   reason: string | null;
+  /** Skipped by the owner (Undo skip brings it back), not skipped because there is nothing to do. */
+  skippedByOwner?: boolean;
   startedAt: ISODate | null;
   finishedAt: ISODate | null;
   /** The thread behind the step (init, explore, auto-seed). */

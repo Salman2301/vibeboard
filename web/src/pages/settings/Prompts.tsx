@@ -2,6 +2,7 @@
 // a live preview filled from a real comment, model · variant · runtime mode, scope, reset.
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ModelSelection, PromptName, PromptTemplate, RuntimeMode } from "../../../../src/shared/types";
+import { isApprovalOnly } from "../../../../src/shared/types";
 import { api, errorMessage } from "../../api";
 import { useCatalog, useComments, useProjects } from "../../state";
 import { Badge, Button, ConfirmDialog, EmptyState, ErrorState, Icon, ModelPicker, Segmented, Select, Skeleton, SkeletonText, Tooltip, cx, toast, useIsPhone, type Tone } from "../../ui";
@@ -95,7 +96,7 @@ export function PromptsSection({ onDirtyChange }: { onDirtyChange: (dirty: boole
     if (!draft || !tpl) return;
     setSaving(true);
     try {
-      const next = await api.savePrompt(tpl.name, { body: draft.body, scope: draft.scope, project: draft.scope === "project" ? slug : undefined, model: draft.model, runtimeMode: draft.runtimeMode });
+      const next = await api.savePrompt(tpl.name, { body: draft.body, scope: draft.scope, project: draft.scope === "project" ? slug : undefined, model: draft.model, runtimeMode: isApprovalOnly(tpl.name) ? null : draft.runtimeMode });
       setList((l) => ({ ...l, data: l.data.map((t) => (t.name === next.name ? next : t)) }));
       toast.success(`Saved “${tpl.title}”`, undefined);
     } catch (err) {
@@ -190,13 +191,23 @@ export function PromptsSection({ onDirtyChange }: { onDirtyChange: (dirty: boole
                 <ModelPicker size="sm" value={draft.model} onChange={(m) => setDraft({ ...draft, model: m })} catalog={catalog} allowDefault defaultLabel="T3 default" label={`Model for ${tpl.title}`} />
               </div>
               <div className="prompts__launch-item">
-                <Select
-                  size="sm"
-                  label="Runtime mode"
-                  value={draft.runtimeMode ?? ""}
-                  onChange={(e) => setDraft({ ...draft, runtimeMode: (e.target.value || null) as RuntimeMode | null })}
-                  options={[{ value: "", label: "T3 default" }, ...RUNTIME_MODES.map((r) => ({ value: r.value, label: r.label }))]}
-                />
+                {isApprovalOnly(tpl.name) ? (
+                  <>
+                    <span className="prompts__k">Runtime mode</span>
+                    <span className="prompts__fixed" title="These threads work in the main checkout, so the agent asks before it changes a file.">
+                      <Icon name="lock" size={13} />
+                      Always asks first (main checkout)
+                    </span>
+                  </>
+                ) : (
+                  <Select
+                    size="sm"
+                    label="Runtime mode"
+                    value={draft.runtimeMode ?? ""}
+                    onChange={(e) => setDraft({ ...draft, runtimeMode: (e.target.value || null) as RuntimeMode | null })}
+                    options={[{ value: "", label: "T3 default" }, ...RUNTIME_MODES.map((r) => ({ value: r.value, label: r.label }))]}
+                  />
+                )}
               </div>
               <div className="prompts__launch-item">
                 <span className="prompts__k">Save for</span>

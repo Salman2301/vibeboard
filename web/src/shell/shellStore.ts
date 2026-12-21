@@ -21,6 +21,8 @@ interface ShellState {
   navCollapsed: boolean;
   /** Desktop, unpinned: the nav floats over the page right now. */
   navOverlay: boolean;
+  /** The page wants the whole window (the design canvas): the nav floats there even when pinned. The pin stays saved. */
+  navFloats: boolean;
   /** Phones: the project nav, as a sheet. */
   navSheet: boolean;
   /** The "new page" dialog of the project nav. */
@@ -66,6 +68,7 @@ export const useShell = create<ShellState>()(() => ({
   navPinned: pinnedAtStart,
   navCollapsed: !pinnedAtStart,
   navOverlay: false,
+  navFloats: false,
   navSheet: false,
   newPage: null,
   memory: false,
@@ -90,12 +93,16 @@ export function setNavPinned(navPinned: boolean): void {
   }
   useShell.setState({ navPinned, navCollapsed: !navPinned, navOverlay: false });
 }
-export const setNavOverlay = (navOverlay: boolean) => useShell.setState({ navOverlay: navOverlay && !useShell.getState().navPinned });
+/** The nav is a column beside the page: pinned, on a page that does not want the whole window. */
+export const navIsColumn = (s: Pick<ShellState, "navPinned" | "navFloats">): boolean => s.navPinned && !s.navFloats;
+/** Set by the layout from the route: true on pages where the nav always floats (the design canvas). */
+export const setNavFloats = (navFloats: boolean) => useShell.setState((s) => (s.navFloats === navFloats ? s : { navFloats, navOverlay: false }));
+export const setNavOverlay = (navOverlay: boolean) => useShell.setState({ navOverlay: navOverlay && !navIsColumn(useShell.getState()) });
 /** ⌘\ and the top bar's toggle: hide a pinned nav; open or close a floating one. */
 export const toggleNav = () => {
-  const { navPinned, navOverlay } = useShell.getState();
-  if (navPinned) setNavPinned(false);
-  else setNavOverlay(!navOverlay);
+  const s = useShell.getState();
+  if (navIsColumn(s)) setNavPinned(false);
+  else setNavOverlay(!s.navOverlay);
 };
 export const setActivityOpen = (activity: boolean) => useShell.setState({ activity });
 export const toggleActivity = () => setActivityOpen(!useShell.getState().activity);

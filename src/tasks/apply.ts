@@ -95,6 +95,12 @@ export class Applier {
     const merge = await this.#merge(root, row, it, targetSha);
     const files = await this.#files(root, row, it, targetSha, merge.tree);
     const landing = await this.#landingCheckout(root, row.targetBranch);
+    const wip = merge.conflicts.length ? new Set(await this.#userWip(root, row, targetSha)) : new Set<string>();
+    // Uncommitted edits (or an untracked file) in the landing checkout on a path the try changes: landing would refuse
+    // ("overlap this change"), so it is a commit-first conflict now, not a failure after Apply.
+    const dirty = landing ? (await this.#dirtyPaths(landing)).filter((f) => files.some((x) => x.path === f && x.selected)) : [];
+    for (const f of dirty) wip.add(f);
+    const conflicts = [...new Set([...merge.conflicts, ...dirty])];
     return {
       taskId: row.id,
       iteration: it.n,
@@ -102,10 +108,12 @@ export class Applier {
       targetSha,
       base: merge.base,
       baseKind: merge.baseKind,
-      conflicts: merge.conflicts,
+      conflicts,
+      wipConflicts: conflicts.filter((f) => wip.has(f)),
       files,
       needsVerify: merge.tree !== it.tree || files.some((f) => !f.selected),
       unpushed: await this.#unpushed(root, row.targetBranch, targetSha),
+      hasOrigin: (await git(root, ["remote"])).stdout.split("\n").some((r) => r.trim() === "origin"),
       landingCheckout: landing,
       regressions: it.regressions,
     };
@@ -148,7 +156,7 @@ export class Applier {
     const numstat = parseNumstat(await mustGit(root, ["diff-tree", "-r", "--no-renames", "--numstat", "-z", targetSha, resultTree]));
     const sizes = await this.#sizes(root, resultTree, status.map((s) => s.path));
     const untracked = new Set(this.#core.store.kvGet<string[]>(untrackedKey(row.id, it.n), []));
-    const wip = new Set(await this.#userWip(root, row));
+    const wip = new Set(await this.#userWip(root, row, targetSha));
     const config = this.#core.vars.config(row.projectId);
     return status.map(({ path, kind }) => {
       const flags: ApplyFile["flags"] = [];
@@ -161,11 +169,22 @@ export class Applier {
     });
   }
 
-  /** Paths the user had uncommitted when the fork was taken (fork = commit of the shot's tree on its head). */
-  async #userWip(root: string, row: TaskRow): Promise<string[]> {
+  /**
+   * Paths the user had uncommitted when the fork was taken (fork = commit of the shot's tree on its head) and that
+   * the target does not have in that state yet: once the owner commits such a file, only the agent's change is left.
+   */
+  async #userWip(root: string, row: TaskRow, targetSha: string): Promise<string[]> {
     const parent = await this.#forkSnapshotParent(root, row);
     if (!parent || !row.forkSha) return [];
-    return this.#core.services.git.changedBetween(root, parent, row.forkSha).catch(() => []);
+    const changed = await this.#core.services.git.changedBetween(root, parent, row.forkSha).catch(() => [] as string[]);
+    if (!changed.length) return [];
+    const differs = new Set<string>();
+    for (let i = 0; i < changed.length; i += 400) {
+      const r = await git(root, ["diff", "--name-only", "--no-renames", "-z", targetSha, row.forkSha, "--", ...changed.slice(i, i + 400)]);
+      if (r.code !== 0) return changed;
+      for (const f of r.stdout.split("\0").filter(Boolean)) differs.add(f);
+    }
+    return changed.filter((f) => differs.has(f));
   }
 
   /** The head under a fork that vibeboard snapshotted from a dirty state; null when the fork is a plain commit. */
@@ -196,6 +215,21 @@ export class Applier {
     return r.code === 0 ? parseLog(r.stdout) : [];
   }
 
+  /** Paths with uncommitted changes in a checkout, untracked files included. */
+  async #dirtyPaths(checkout: string): Promise<string[]> {
+    const r = await git(checkout, ["status", "--porcelain", "-uall", "-z"]);
+    if (r.code !== 0) return [];
+    const out: string[] = [];
+    const entries = r.stdout.split("\0");
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i];
+      if (e.length < 4) continue;
+      out.push(e.slice(3));
+      if (e[0] === "R" || e[0] === "C") i++; // a rename's old path follows
+    }
+    return out;
+  }
+
   async #landingCheckout(root: string, target: string): Promise<string | null> {
     const list = await this.#core.services.git.worktrees(root).catch(() => []);
     return list.find((w) => w.branch === target || w.branch === `refs/heads/${target}`)?.path ?? null;
@@ -218,6 +252,9 @@ export class Applier {
       }
       const it = this.#iteration(row, input.iteration);
       const plan = await this.planApply(row.id, it.n);
+      if (plan.wipConflicts.length) {
+        throw new HttpError(409, wipConflictMessage(plan.wipConflicts, row.targetBranch), "conflicts");
+      }
       if (plan.conflicts.length) {
         throw new HttpError(409, `Try ${it.n} conflicts with ${row.targetBranch} in ${plan.conflicts.join(", ")}. Ask the agent to rebase, or open a PR.`, "conflicts");
       }
@@ -663,6 +700,13 @@ export class Applier {
     if (!flowIds.length) return;
     const runs = await runner.capture({ projectId: row.projectId, checkout: project.root, flowIds, trigger: "confirm", priority: "manual", taskId: null, requestedBy: SYSTEM }).catch(unlessNeedsSignIn);
     const done = await Promise.all(runs.map((r) => runner.wait(r.id)));
+    // A run that failed before any flow (the dev server did not start, nothing installed) captured nothing: the
+    // try is landed, so the thread stays applied, but it says the board still shows the earlier versions.
+    const broken = brokenRuns(done);
+    if (broken.length) {
+      core.update(row.id, { error: `Applied, but the recapture of ${j.target} failed, so the board still shows the earlier versions: ${broken[0]}` });
+      core.notify(row, "task-failed", `Task #${row.number}: recapture failed`, broken[0]);
+    }
     const problems = this.#confirmProblems(row, done, tryScreens);
     if (!problems.length) return;
     const message = `The recapture after applying found regressions: ${problems.join("; ")}`;
@@ -1108,6 +1152,18 @@ function parseLog(out: string): CommitRef[] {
       const [sha, shortSha, subject, author, at, refs] = record.split("\x1f");
       return { sha, short: shortSha, subject, author, at, refs: refs ? refs.split(", ").filter(Boolean) : [] };
     });
+}
+
+/** The errors of runs that failed before any flow ran (no flow failure to point at, nothing captured). */
+export function brokenRuns(runs: Pick<Run, "status" | "error" | "failure" | "shotIds">[]): string[] {
+  return runs.filter((r) => r.status === "failed" && !r.failure && !r.shotIds.length && !!r.error).map((r) => (r.error as string).split("\n")[0].slice(0, 300));
+}
+
+/** Why a try that changed the owner's uncommitted files cannot land yet, and what clears it. */
+export function wipConflictMessage(files: string[], target: string): string {
+  const list = files.join(", ");
+  const one = files.length === 1;
+  return `${list} ${one ? "has" : "have"} uncommitted changes in your checkout, and the agent changed ${one ? "it" : "them"} too. Commit ${one ? "it" : "them"} on ${target} first (in the Git tab of the board's side panel, or with git commit), then apply.`;
 }
 
 /** git's refusal to fast-forward over local edits, in words: which files. */

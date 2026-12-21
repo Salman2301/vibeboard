@@ -46,7 +46,7 @@ export function TaskPage(props: { project: string; number: number }) {
         </span>
       }
       docTitle={task ? `#${number} ${task.title}` : `Thread #${number}`}
-      crumbs={[{ label: page?.title ?? "Board", to: home }]}
+      crumbs={[{ label: page?.title ?? pages?.find((p) => p.base)?.title ?? "Board", to: home }]}
       actions={task && !redirect ? <ThreadHeader task={task} slug={project} extra={<EnvChip project={project} compact />} /> : undefined}
       className="thread-bar"
       width="full"

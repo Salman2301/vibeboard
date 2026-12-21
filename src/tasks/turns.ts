@@ -28,6 +28,9 @@ interface CaptureResult {
 
 const needsSignIn = (error: unknown): string | null => (error instanceof HttpError && error.code === "needs_sign_in" ? error.message : null);
 
+/** The last T3 run whose end was handled for a task, so a replayed run-ended event never captures twice. */
+export const handledRunKey = (taskId: Id): string => `turn-handled:${taskId}`;
+
 export const untrackedKey = (taskId: Id, n: number): string => `iteration-untracked:${taskId}:${n}`;
 
 /** A problem's device: left out for the app's primary device (""), as before devices. */
@@ -147,6 +150,14 @@ export class Turns {
     if (this.#handled.has(key)) return;
     this.#handled.add(key);
     const core = this.#core;
+    const current = core.store.task(taskId);
+    if (!current || isFinal(current.state)) return;
+    // Kept across restarts: a run-ended event replayed after the daemon reconnects to T3 is not a new turn.
+    if (core.store.kvGet<string | null>(handledRunKey(taskId), null) === runId) {
+      core.ctx.log.info("tasks: run end already handled before a restart, nothing captured", { taskId, runId });
+      return;
+    }
+    core.store.kvSet(handledRunKey(taskId), runId);
     void this.turnEnded(taskId)
       .catch((error) => core.ctx.log.error("tasks: turn-end capture failed", { taskId, error: errorText(error) }))
       .finally(() => {
@@ -180,6 +191,7 @@ export class Turns {
     const core = this.#core;
     const { runner } = core.services;
     for (const row of core.store.tasks(null, { states: ["capturing"] })) {
+      if (isFinal(row.state)) continue;
       const leftover = runner.runs(row.projectId, { taskId: row.id, active: true, limit: 50 }).filter((r) => r.trigger === "turn-end");
       for (const run of leftover) runner.cancel(run.id);
       core.ctx.log.info("tasks: capturing again after a daemon restart interrupted the turn-end capture", { taskId: row.id, cancelled: leftover.map((r) => r.id) });
@@ -209,8 +221,9 @@ export class Turns {
     }
     // Project setup is read-only: nothing to capture, whatever the settings say.
     if (row.kind === "init") return initTurnEnded(core, row);
-    // A question is answered in the thread: nothing to capture, whatever the settings say.
-    if (row.kind === "question") {
+    // A question is answered in the thread, a design thread draws on the canvas: nothing to capture, whatever the
+    // settings say.
+    if (row.kind === "question" || row.kind === "design") {
       core.update(row.id, { state: "answered", error: null });
       return;
     }
@@ -231,8 +244,20 @@ export class Turns {
       core.update(row.id, { state: idle, error: `Could not read the git state of ${checkout}.` });
       return;
     }
+    // The folder is on another thread's branch: its station went to that thread, and what is there is not this
+    // task's work. (A branch the agent made itself is still this task's.)
+    const owner = state.branch && state.branch !== row.branch ? core.store.tasks(row.projectId).find((t) => t.id !== row.id && t.branch === state.branch) : undefined;
+    if (owner) {
+      core.ctx.log.warn("tasks: turn-end capture refused, the checkout is on another task's branch", { taskId: row.id, checkout, branch: state.branch, taskBranch: row.branch, branchOf: owner.id });
+      core.update(row.id, { state: idle, error: `Not captured: ${checkout} is on ${state.branch}, the branch of task #${owner.number}, not this task's.` });
+      return;
+    }
     const baseTree = last?.tree ?? (row.forkSha ? await this.#treeOf(checkout, row.forkSha) : null);
-    if (state.tree === baseTree) {
+    // A rebase that keeps the same files still moves the try onto a new base: that is a new try (Apply re-plans
+    // against it), not a refresh of the old one, whose parent is the old base.
+    const lastParent = last && state.tree === baseTree && state.head ? await this.#parentOf(checkout, last.sha) : null;
+    const rebased = !!lastParent && lastParent !== state.head;
+    if (state.tree === baseTree && !rebased) {
       // Same code as the last try, but the agent may have captured it again (e.g. after an environment fix).
       if (last) await this.#refreshIteration(row, checkout, last);
       core.update(row.id, { state: idle, error: null });
@@ -477,7 +502,9 @@ export class Turns {
     const changedApps = new Set(changed.flatMap((path) => appsForPath(config, path)));
     for (const f of runnable(flows)) {
       const widened = changedApps.has(f.app) || (f.watch.length > 0 && changed.some((p) => matchesAny(p, f.watch)));
-      if (changed.includes(f.path) || (widened && !scoped)) ids.add(f.id);
+      // Another thread's proposed flows live only in that thread's checkout until it is applied: not widened in.
+      const others = f.proposedBy !== null && f.proposedBy !== undefined && f.proposedBy !== row.id;
+      if (changed.includes(f.path) || (widened && !scoped && !others)) ids.add(f.id);
     }
     // New flow files in the worktree that the board does not know yet.
     for (const path of changed) {
@@ -504,14 +531,14 @@ export class Turns {
     return edited;
   }
 
-  /** Screens the task was asked about: its comments' screens, or the regression's screen. */
+  /** Screens the task was asked about: its comments' screens, the regression's screen, or the screens a build builds. */
   #askedScreens(row: TaskRow): string[] {
     return [...new Set(this.#askedTargets(row).map((t) => t.screenId))];
   }
 
   /**
    * The same with the device each was asked about: a pin's or the regression shot's (stored, "" = the app's primary);
-   * null for a screen attached as context (any device will do).
+   * null for a screen attached as context or a build's frame (any device will do).
    */
   #askedTargets(row: TaskRow): { screenId: string; device: string | null }[] {
     const targets = new Map<string, { screenId: string; device: string | null }>();
@@ -525,6 +552,11 @@ export class Turns {
       const shotId = this.#core.store.kvGet<{ shotId: Id | null }>(`task-args:${row.id}`, { shotId: null }).shotId;
       const shot = this.#core.vars.shot(shotId);
       if (shot) add(shot.screenId, shot.device);
+    }
+    // A build's frames: their screen ids are the screens its flows shoot (as of the launch).
+    if (row.kind === "build") {
+      const design = this.#core.store.kvGet<{ design?: { screenIds?: string[] } }>(`task-args:${row.id}`, {}).design;
+      for (const screenId of design?.screenIds ?? []) add(screenId, null);
     }
     return [...targets.values()];
   }
@@ -590,7 +622,7 @@ export class Turns {
       regressions: await this.#regressions(row, shots, runs, forkTree),
       missing: this.#missing(row, shots, runs),
       model: thread?.model ?? row.model,
-      behindBy: await this.#behindBy(row),
+      behindBy: await this.#behindBy(row, snap.sha),
       createdAt: now(),
       seenAt: null,
     };
@@ -643,7 +675,7 @@ export class Turns {
         else for (const device of lost) out.push({ screenId, ...deviceField(device), reason });
       }
     }
-    if (row.kind !== "comment" && row.kind !== "regression" && row.kind !== "ask") return out;
+    if (row.kind !== "comment" && row.kind !== "regression" && row.kind !== "ask" && row.kind !== "build") return out;
     const threshold = this.#minChangedPercent(row.projectId);
     for (const shot of shots) {
       if (asked.has(shot.screenId) || proposed.has(shot.screenId)) continue;
@@ -693,10 +725,12 @@ export class Turns {
     return fromConfig ?? this.#core.services.settings.get().diff.minChangedPercent;
   }
 
-  async #behindBy(row: TaskRow): Promise<number> {
-    if (!row.forkSha) return 0;
+  /** Commits on the target branch the try does not have (counted from the try, so a thread that merged main is not behind). */
+  async #behindBy(row: TaskRow, trySha?: string | null): Promise<number> {
+    const from = trySha || row.forkSha;
+    if (!from) return 0;
     const root = this.#core.project(row).root;
-    const r = await git(root, ["rev-list", "--count", `${row.forkSha}..refs/heads/${row.targetBranch}`]);
+    const r = await git(root, ["rev-list", "--count", `${from}..refs/heads/${row.targetBranch}`]);
     return r.code === 0 ? Number(r.stdout.trim()) || 0 : 0;
   }
 
@@ -709,6 +743,12 @@ export class Turns {
     const added = await git(checkout, ["diff-tree", "-r", "--no-renames", "--name-only", "-z", "--diff-filter=A", head, tree]);
     if (added.code !== 0) return [...untracked];
     return added.stdout.split("\0").filter((p) => p && untracked.has(p));
+  }
+
+  /** The first parent of `commit` (a try's snapshot: the worktree HEAD it was taken on); null for a root commit. */
+  async #parentOf(cwd: string, commit: string): Promise<string | null> {
+    const r = await git(cwd, ["rev-parse", "--verify", "--quiet", `${commit}^1`]);
+    return r.code === 0 ? r.stdout.trim() : null;
   }
 
   async #treeOf(cwd: string, commit: string): Promise<string | null> {

@@ -1,5 +1,5 @@
 // The app: boot (viewer → data → live events), then route to a page inside the shell.
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { BoardPage } from "./board/BoardPage";
 import { AddProjectPage } from "./pages/AddProjectPage";
 import { GuestMinePage } from "./pages/GuestMinePage";
@@ -15,9 +15,12 @@ import { AppLayout } from "./shell/AppLayout";
 import { Page } from "./shell/Page";
 import { openUnlock } from "./shell/shellStore";
 import { bootData, getState, loadViewer, startLive, useViewer } from "./state";
-import { Button, EmptyState, LogoMark, Spinner } from "./ui";
+import { Button, EmptyState, LoadingState, LogoMark, Spinner } from "./ui";
 import type { Viewer } from "../../src/shared/types";
 
+
+// The design editor is large (canvas, panels, UI kit): it loads when its page is first opened.
+const DesignPage = lazy(() => import("./design/DesignPage").then((m) => ({ default: m.DesignPage })));
 
 const OWNER_ONLY: Route["name"][] = ["new", "tables", "runs", "projectRuns", "settings", "inbox", "setup"];
 
@@ -47,6 +50,12 @@ function RouteView({ route }: { route: Route }) {
       return <RunsPage key={route.project} project={route.project} />;
     case "mine":
       return <GuestMinePage key={route.project} project={route.project} />;
+    case "design":
+      return (
+        <Suspense fallback={<LoadingState size="page" label="Opening the canvas" />}>
+          <DesignPage key={route.project} project={route.project} />
+        </Suspense>
+      );
     case "tables":
       return <TablesPage />;
     case "runs":

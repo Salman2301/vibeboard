@@ -14,7 +14,8 @@ export async function openNewProject(p: Project, opts: { readRepo?: boolean } = 
   // a T3 thread reading the sample app would spend the user's tokens on nothing of theirs.
   if (opts.readRepo !== false) {
     const t3 = getState().t3 ?? (await loadT3());
-    if (t3?.connected) void api.initializeProject(p.slug).catch(() => {});
+    // Awaited (it only queues the thread): Get started then opens with "Read the repo" already running.
+    if (t3?.connected) await api.initializeProject(p.slug).catch(() => {});
   }
   const runs = await api.explore(p.slug).catch(() => []);
   navigate(runs.length > 0 ? paths.board(p.slug) : paths.setup(p.slug, "start"));

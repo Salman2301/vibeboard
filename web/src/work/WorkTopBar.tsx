@@ -170,7 +170,7 @@ function T3Actions({ slug, page, tasks, stacked }: { slug: string; page: Page; t
           <Icon name={TASK_KIND_META[task.kind].icon} size={14} />
           <WorkingDot task={task} />
           <span>Thread #{task.number}</span>
-          <TaskStateChip state={task.state} tryNumber={task.iterations.at(-1)?.n} />
+          <TaskStateChip state={task.state} tryNumber={task.iterations.at(-1)?.n} kind={task.kind} />
         </button>
       )}
       {link && (
@@ -443,7 +443,7 @@ function ChangeSheet({ slug, page, tasks, git }: { slug: string; page: Page; tas
                       <span>
                         #{t.number} {t.title}
                       </span>
-                      <TaskStateChip state={t.state} />
+                      <TaskStateChip state={t.state} kind={t.kind} />
                     </button>
                   </li>
                 ))}

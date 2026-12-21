@@ -269,3 +269,12 @@ test("guests get an allow-list: a field the map gains later never reaches them o
   const guest = guestMap(later);
   assert.ok(guest.elements.every((e) => e.component.length === 0 && e.source === null && e.style === null));
 });
+
+test("normalizeRoute treats CUID, cuid2 and nanoid-like segments as ids, but keeps words and slugs", () => {
+  assert.equal(normalizeRoute("/notes/cmxwlqmbq0002drhi9howsepw"), "/notes/:id");
+  assert.equal(normalizeRoute("/p/tz4a98xxat96iws9zmbrgj3a/edit"), "/p/:id/edit");
+  assert.equal(normalizeRoute("/share/V1StGXR8Z5jdHi6B9myT"), "/share/:id");
+  assert.equal(normalizeRoute("/settings/notifications"), "/settings/notifications");
+  assert.equal(normalizeRoute("/blog/release-notes-2024-12"), "/blog/release-notes-2024-12");
+  assert.equal(normalizeRoute("/internationalization"), "/internationalization");
+});

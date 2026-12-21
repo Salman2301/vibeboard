@@ -12,6 +12,7 @@ export {
   VersionPill,
   THREAD_STATE,
   TASK_STATE,
+  taskStateMeta,
   RUN_STATUS,
   SCREEN_BADGE,
   type Tone,

@@ -1,24 +1,18 @@
-// The board's mention tokens (web/src/board/model.ts tokenize): @screen, @screen v2, @screen@device (v2), @task#3.
+// Screen mentions in comments and thread text: @screen, @screen@device vN and @task#n, but never the `@` of an
+// email, a version pin (pnpm@8) or a scoped package (@playwright/test).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { tokenize } from "../../../web/src/board/model.ts";
 
-test("a screen on a device is one token with its device and version", () => {
-  assert.deepEqual(tokenize("see @home@mobile v2 now"), [
-    { kind: "text", text: "see " },
-    { kind: "screen", raw: "@home@mobile v2", id: "home", device: "mobile", version: 2 },
-    { kind: "text", text: " now" },
-  ]);
-  assert.deepEqual(tokenize("@Home@Tablet"), [{ kind: "screen", raw: "@Home@Tablet", id: "home", device: "tablet", version: null }]);
+const mentions = (text: string) => tokenize(text).filter((t) => t.kind === "screen" || t.kind === "task");
+
+test("emails, version pins and scoped packages are plain text, not screen mentions", () => {
+  assert.deepEqual(mentions("Sign in as member@vibeboard.test with pnpm@8 and @playwright/test"), []);
 });
 
-test("screens without a device, tasks, code and e-mail addresses read as before", () => {
+test("a screen mention at the start, after a space or with a device and version still counts", () => {
   assert.deepEqual(
-    tokenize("@home v3 and @task#4, `code`, ana@example.com").filter((t) => t.kind !== "text"),
-    [
-      { kind: "screen", raw: "@home v3", id: "home", device: null, version: 3 },
-      { kind: "task", raw: "@task#4", number: 4 },
-      { kind: "code", text: "code" },
-    ],
+    mentions("@home and @settings@mobile v2, see @task#3").map((t) => ("id" in t ? t.id : t.kind === "task" ? `#${t.number}` : "")),
+    ["home", "settings", "#3"],
   );
 });

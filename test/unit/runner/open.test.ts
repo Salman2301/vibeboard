@@ -104,11 +104,11 @@ test("Playwright open mode: the first project only, VIBEBOARD_OPEN_AT / VIBEBOAR
   try {
     const files = ["/repo/e2e/a.spec.ts"];
     const capture = playwrightInvocation({ wrapper: "/run/w.mjs", projects: ["chromium", "mobile"], files });
-    assert.deepEqual(capture.args, ["test", "-c", "/run/w.mjs", "--project", "chromium", "--project", "mobile", specFilter(files[0])]);
+    assert.deepEqual(capture.args, ["test", specFilter(files[0]), "-c", "/run/w.mjs", "--project=chromium", "--project=mobile"]);
     assert.deepEqual(capture.env, { VIBEBOARD_SHOT_RUNTIME: SHOT_RUNTIME });
 
     const open = playwrightInvocation({ wrapper: "/run/w.mjs", projects: ["chromium", "mobile"], files, open: { shot: "today", dir: "/run" } });
-    assert.deepEqual(open.args, ["test", "-c", "/run/w.mjs", "--project", "chromium", specFilter(files[0])]);
+    assert.deepEqual(open.args, ["test", specFilter(files[0]), "-c", "/run/w.mjs", "--project=chromium"]);
     assert.deepEqual(open.env, { VIBEBOARD_SHOT_RUNTIME: SHOT_RUNTIME, VIBEBOARD_OPEN_AT: "today", VIBEBOARD_OPEN_DIR: "/run" });
 
     // The generated configs, loaded as Playwright would: the repo's use and projects keep their own settings.

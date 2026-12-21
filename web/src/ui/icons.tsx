@@ -92,6 +92,16 @@ const ICONS = {
   history: <><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6" /><path d="M3 3.5V8h4.5" /></>,
   "split-view": <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M12 4v16" /></>,
   dot: <circle cx="12" cy="12" r="4" fill="currentColor" stroke="none" />,
+  // design canvas tools and layers
+  cursor: <path d="M5.5 3.5 18.5 11l-5.6 1.6-2.9 5.4-4.5-14.5Z" />,
+  hand: <><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11" /><path d="M11 10.5V4a1.5 1.5 0 0 1 3 0v6.5" /><path d="M14 10.5V5.5a1.5 1.5 0 0 1 3 0V14" /><path d="M8 12.5 6.6 11a1.6 1.6 0 0 0-2.4 2.1L7.5 18a6 6 0 0 0 5 2.5h.5a5 5 0 0 0 5-5V9.5a1.5 1.5 0 0 1 3 0" /></>,
+  frame: <path d="M8 3v18M16 3v18M3 8h18M3 16h18" />,
+  circle: <circle cx="12" cy="12" r="8" />,
+  line: <path d="M5 19 19 5" />,
+  type: <path d="M5 6.5V5h14v1.5M12 5v14M9.5 19h5" />,
+  group: <><rect x="3.5" y="3.5" width="17" height="17" rx="2" strokeDasharray="3 3" /><rect x="7.5" y="7.5" width="9" height="9" rx="1" /></>,
+  "auto-layout": <><rect x="4" y="4" width="16" height="6" rx="1.5" /><rect x="4" y="14" width="16" height="6" rx="1.5" /></>,
+  "box-select": <rect x="4.5" y="4.5" width="15" height="15" rx="1" strokeDasharray="3 2.5" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;

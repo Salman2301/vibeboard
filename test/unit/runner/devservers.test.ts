@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { openDb } from "../../../src/core/db.ts";
-import { DevServerManager, startFailureCause, type DevServerSpec } from "../../../src/runner/devservers.ts";
+import { DevServerManager, missingEnvVar, startFailureCause, type DevServerSpec } from "../../../src/runner/devservers.ts";
 import { PortAllocator } from "../../../src/runner/ports.ts";
 import type { ProcessAdapter } from "../../../src/runner/procs.ts";
 
@@ -91,7 +91,7 @@ test("a server still booting (no answer, then 503) waits for the timeout and nam
   const log: string[] = [];
   try {
     await assert.rejects(ensure(devServers, spec({ url: "http://localhost:${port}/health", timeoutSec: 0.2 }), log), (err: Error) => {
-      assert.match(err.message.split("\n")[0], /^worker was not ready after 0\.2 s on port 4400 \(last check: GET http:\/\/localhost:4400\/health answered 503 Service Unavailable\):$/);
+      assert.match(err.message.split("\n")[0], /^worker was not ready after 0\.2 s on port 4400 \(last check: GET http:\/\/localhost:4400\/health answered 503 Service Unavailable\)\.$/);
       return true;
     });
     assert.deepEqual(
@@ -101,6 +101,28 @@ test("a server still booting (no answer, then 503) waits for the timeout and nam
   } finally {
     done();
   }
+});
+
+test("a server that keeps answering 500 fails early, while 503 (booting) still waits", async () => {
+  const { devServers, done } = manager(() => new Response("boom", { status: 500, statusText: "Internal Server Error" }));
+  devServers.wrongRouteGraceMs = 50;
+  try {
+    await assert.rejects(ensure(devServers, spec({ url: "http://localhost:${port}/", timeoutSec: 30 })), (err: Error) => {
+      assert.match(err.message.split("\n")[0], /^worker is up on port 4400, but it answers 500 \(a server error\) for \d+ s:/);
+      return true;
+    });
+  } finally {
+    done();
+  }
+});
+
+test("a missing env var in the log is named, with where to set it", () => {
+  assert.equal(missingEnvVar("Error: POSTGRES_URL environment variable is not set\n at x"), "POSTGRES_URL");
+  assert.equal(missingEnvVar("Missing environment variable: STRIPE_SECRET_KEY"), "STRIPE_SECRET_KEY");
+  assert.equal(missingEnvVar("process.env.AUTH_SECRET is undefined"), "AUTH_SECRET");
+  assert.equal(missingEnvVar("Error: listen EADDRINUSE"), null);
+  const cause = startFailureCause(" ⨯ Error: POSTGRES_URL environment variable is not set\n    at lib/db/drizzle.ts:9:9\n");
+  assert.match(cause ?? "", /POSTGRES_URL environment variable is not set \(thrown at lib\/db\/drizzle\.ts:9\) \(the app needs POSTGRES_URL: start the local services on the Setup page/);
 });
 
 test("a server that answers 2xx is up", async () => {
@@ -165,6 +187,38 @@ test("a server that exits before it is ready says why on the error's first line 
   }
 });
 
+test("a start command that is not found (exit 127) names the missing binary, hints at dependencies, and shows only this start's log", async () => {
+  const home = mkdtempSync(join(tmpdir(), "vibeboard-devservers-"));
+  const db = openDb(home);
+  const logDir = join(home, "projects", "prj_1", "devservers");
+  mkdirSync(logDir, { recursive: true });
+  writeFileSync(join(logDir, "web-4400.log"), "older start: something else broke\n");
+  const procs: ProcessAdapter = {
+    ...fakeProcs(),
+    spawn: (_file, _args, opts) => {
+      appendFileSync(opts.logFile, "/bin/sh: ./node_modules/.bin/next: No such file or directory\n");
+      return { pid: 4242, done: Promise.resolve({ code: 127, signal: null }) };
+    },
+  };
+  const devServers = new DevServerManager({ db, home, procs, ports: new PortAllocator(db, async () => true), log: quiet, fetch: (async () => { throw new TypeError("fetch failed"); }) as typeof fetch });
+  devServers.readyPollMs = 5;
+  try {
+    await assert.rejects(devServers.ensure({ projectId: "prj_1", checkout: tmpdir(), mainRoot: tmpdir(), name: "web", spec: spec({ url: "http://localhost:${port}/" }), vars: {} }), (err: Error) => {
+      const [first, ...rest] = err.message.split("\n");
+      assert.equal(first, "web exited (code 127) before it was ready: /bin/sh: ./node_modules/.bin/next: No such file or directory (the start command was not found: are dependencies installed in this checkout?)");
+      assert.doesNotMatch(rest.join("\n"), /older start/);
+      return true;
+    });
+  } finally {
+    db.close();
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("startFailureCause picks up a shell's command not found", () => {
+  assert.equal(startFailureCause("> cross-env NODE_ENV=development node server.js\nsh: cross-env: command not found\n ELIFECYCLE  Command failed.\n"), "sh: cross-env: command not found");
+});
+
 test("a server that answers 401 (every route behind a sign-in) is up", async () => {
   const { devServers, done } = manager(() => new Response("", { status: 401, statusText: "Unauthorized" }));
   try {
@@ -175,4 +229,23 @@ test("a server that answers 401 (every route behind a sign-in) is up", async () 
     await devServers.stopAll();
     done();
   }
+});
+
+test("startFailureCause says where an uncaught error was thrown and that a dependency uses a removed Node.js API", () => {
+  const log = [
+    "> node server.js",
+    "/app/node_modules/buffer-equal-constant-time/index.js:37",
+    "var origSlowBufEqual = SlowBuffer.prototype.equal;",
+    "                                  ^",
+    "",
+    "TypeError: Cannot read properties of undefined (reading 'prototype') at SlowBuffer",
+    "    at Object.<anonymous> (/app/node_modules/buffer-equal-constant-time/index.js:37:35)",
+    "    at Module._compile (node:internal/modules/cjs/loader:1554:14)",
+  ].join("\n");
+  const cause = startFailureCause(log) ?? "";
+  assert.match(cause, /\(thrown at node_modules\/buffer-equal-constant-time\/index\.js:37\)/);
+  assert.match(cause, /uses a Node\.js API that Node .* removed/);
+  // Without the caret block, the first stack frame outside Node's internals.
+  const frames = startFailureCause("Error: boom failed\n    at node:internal/x:1:1\n    at start (/srv/app/src/server/index.ts:12:5)\n") ?? "";
+  assert.equal(frames, "Error: boom failed (thrown at src/server/index.ts:12)");
 });

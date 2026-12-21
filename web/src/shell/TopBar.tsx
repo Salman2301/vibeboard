@@ -9,7 +9,7 @@ import { usePages, useProject, useProjects, useViewer } from "../state";
 import { Icon, IconButton, Menu, Monogram, cx, useIsPhone, type MenuItem } from "../ui";
 import { useBusy } from "./Activity";
 import { GlobalCluster } from "./GlobalCluster";
-import { NAV_SHORTCUT, setNavSheet, setNavPinned, toggleNav, useShell } from "./shellStore";
+import { NAV_SHORTCUT, navIsColumn, setNavSheet, setNavPinned, toggleNav, useShell } from "./shellStore";
 
 export interface TopBarProps {
   /** Page title (also the document title unless docTitle is given). */
@@ -63,6 +63,7 @@ function PageTitleMenu({ slug, title }: { slug: string; title: ReactNode }) {
   const route = useRoute();
   const { data: project } = useProject(slug);
   const pages = usePages(slug);
+  const floats = useShell((s) => s.navFloats);
   const items = useMemo<MenuItem[]>(() => {
     const live = (pages.data ?? []).filter((p) => !p.archivedAt);
     const explore = live.filter((p) => p.kind === "explore").sort((a, b) => Number(b.base) - Number(a.base) || a.order - b.order);
@@ -72,10 +73,10 @@ function PageTitleMenu({ slug, title }: { slug: string; title: ReactNode }) {
       { type: "label", label: project?.name ?? slug },
       ...explore.map(row),
       ...(work.length ? ([{ type: "separator" }, { type: "label", label: "Threads and PRs" }, ...work.map(row)] as MenuItem[]) : []),
-      { type: "separator" },
-      { id: "pin", label: "Pin the pages", icon: "sidebar", shortcut: NAV_SHORTCUT, onSelect: () => setNavPinned(true) },
+      // Pinning shows nothing on a page where the nav always floats (the design canvas).
+      ...(floats ? [] : ([{ type: "separator" }, { id: "pin", label: "Pin the pages", icon: "sidebar", shortcut: NAV_SHORTCUT, onSelect: () => setNavPinned(true) }] as MenuItem[])),
     ];
-  }, [pages.data, route, slug, project?.name]);
+  }, [pages.data, route, slug, project?.name, floats]);
   return (
     <Menu
       label="Pages"
@@ -111,7 +112,7 @@ function PhoneProjectTitle({ slug, page }: { slug: string; page: ReactNode }) {
 export function TopBar({ title, docTitle, project, crumbs, center, actions, centerOnPhone, className }: TopBarProps) {
   const phone = useIsPhone();
   const { data: proj } = useProject(project ?? null);
-  const navPinned = useShell((s) => s.navPinned);
+  const navPinned = useShell(navIsColumn);
   const textTitle = docTitle ?? (typeof title === "string" ? title : undefined);
   useDocumentTitle(textTitle ? (proj ? `${textTitle} · ${proj.name}` : textTitle) : proj?.name);
   // The pages nav is a column beside the page, or it floats (closed or over the page). Only then does
@@ -130,7 +131,9 @@ export function TopBar({ title, docTitle, project, crumbs, center, actions, cent
               <Link to={c.to} className="topbar__crumb-link">
                 {c.label}
               </Link>
-              <Icon name="chevron-right" size={13} className="topbar__sep" />
+              {/* The chevron is drawn; screen readers and copied text get a slash ("main / #5", not "main#5"). */}
+              <Icon name="chevron-right" size={13} className="topbar__sep" aria-hidden="true" />
+              <span className="sr-only"> / </span>
             </span>
           ))}
         {title && !(phone && project) && (menuTitle && project ? <PageTitleMenu slug={project} title={title} /> : <h1 className={cx("topbar__title", inNav && "topbar__title--plain")}>{title}</h1>)}

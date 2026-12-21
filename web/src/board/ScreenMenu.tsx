@@ -13,7 +13,8 @@ import { create } from "zustand";
 import type { VibeBoardConfig } from "../../../src/shared/config";
 import type { AppInfo, BoardScreen, Flow, Page, ShotRef } from "../../../src/shared/types";
 import { api } from "../api";
-import { routeProject, useRoute } from "../router";
+import { navigate, routeProject, useRoute } from "../router";
+import { designFrameLink, useDesignFrameFor } from "../design/flows/designIndex";
 import { action, getState, useAppStore, useProject, useSetup, useTables, useViewer } from "../state";
 import { useShotMap } from "../state/maps";
 import { anyBoardOf } from "../state/store";
@@ -144,6 +145,7 @@ function ScreenMenuBody({ target, point, inViewer = false, close }: { target: Sc
   const { screen, shot } = target;
   const onBoard = !inViewer && !!ctx;
   const element = useElementItems(target, point, onBoard, !!ctx?.readOnly);
+  const designFrame = useDesignFrameFor(target.slug, screen.id);
 
   // Switching views replaces the focused item: move focus to the new first one (the panel focuses the first view).
   const switched = useRef(false);
@@ -178,6 +180,8 @@ function ScreenMenuBody({ target, point, inViewer = false, close }: { target: Sc
           onSelect: () => model.home && model.open(model.home),
         },
         ...(!model.blocked && model.flows.length > 1 ? [{ id: "flows", icon: "layers" as const, label: "Open with another flow…", hint: `${model.flows.length} flows reach it`, onSelect: () => setView("flows") }] : []),
+        // The design canvas has a frame that builds into this screen.
+        ...(designFrame ? [{ id: "design", icon: "frame" as const, label: "Open design", hint: designFrame.name, onSelect: () => navigate(designFrameLink(target.slug, designFrame.id)) }] : []),
       ],
       url: model.url
         ? [

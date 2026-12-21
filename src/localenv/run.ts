@@ -5,6 +5,7 @@
 import { spawn } from "node:child_process";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
+import { pnpmAllowBuilds } from "../core/util.ts";
 
 export interface RunOptions {
   cwd: string;
@@ -98,5 +99,6 @@ export const runCommand: LocalEnvRunner = (file, args, opts) =>
 
 /** A shell command line (the project's up/down/seed), run by /bin/sh. */
 export function shell(run: LocalEnvRunner, command: string, opts: RunOptions): Promise<RunResult> {
-  return run("/bin/sh", ["-c", command], opts);
+  // A project script run with pnpm 11 installs missing dependencies first, and fails on their build scripts.
+  return run("/bin/sh", ["-c", command], { ...opts, env: { ...pnpmAllowBuilds(opts.cwd), ...opts.env } });
 }

@@ -1,0 +1,152 @@
+/*
+ * The design canvas editor (web/src/design). Class prefix dz-. vibeboard tokens (styles/tokens.css), light and dark.
+ * Selection and handles use the indigo brand family; smart guides are red like other design tools. The frame
+ * content reset (.dz-frame) is the one the HTML export uses (docs/plans/design-canvas.md, "The CSS reset"), so the
+ * canvas shows what Build receives.
+ */
+
+:root {
+  --dz-sel: light-dark(#5b5bd6, #8b8cf8);
+  --dz-sel-soft: light-dark(rgb(91 91 214 / 0.08), rgb(139 140 248 / 0.12));
+  --dz-guide: light-dark(#e5484d, #ff6b6b);
+  --dz-canvas: var(--board-bg);
+  --dz-dot: var(--board-dot);
+  --dz-panel-bg: var(--surface);
+}
+
+/* ───────────────────────────────────────────── page */
+.dz-page { position: relative; display: flex; flex: 1; min-height: 0; min-width: 0; }
+.dz-main { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; display: flex; background: var(--dz-canvas); }
+.dz-main.is-drop::after { content: ""; position: absolute; inset: 8px; border: 2px dashed var(--dz-sel); border-radius: var(--radius-lg); pointer-events: none; z-index: 5; }
+.dz-loading { flex: 1; display: grid; place-items: center; }
+
+.dz-side { position: relative; flex: none; display: flex; flex-direction: column; min-height: 0; background: var(--dz-panel-bg); z-index: var(--z-sidebar); }
+.dz-side--left { border-right: 1px solid var(--border); }
+.dz-side--right { border-left: 1px solid var(--border); }
+.dz-side-handle { position: absolute; top: 0; bottom: 0; width: 6px; cursor: col-resize; z-index: 2; touch-action: none; }
+.dz-side-handle--left { right: -3px; }
+.dz-side-handle--right { left: -3px; }
+.dz-side-handle:hover, .dz-side-handle:focus-visible { background: linear-gradient(to right, transparent 2px, var(--dz-sel) 2px, var(--dz-sel) 4px, transparent 4px); outline: none; }
+
+.dz-panel-head { display: flex; align-items: center; height: 36px; padding: 0 12px; flex: none; font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--text); border-bottom: 1px solid var(--border); }
+.dz-panel-empty { padding: 12px; margin: 0; font-size: var(--text-sm); color: var(--text-muted); }
+
+/* ───────────────────────────────────────────── top bar parts */
+.dz-tools { display: flex; align-items: center; gap: 2px; padding: 2px; border-radius: var(--radius-md); }
+.dz-tools__item { display: inline-flex; align-items: center; }
+.dz-tools__caret.icon-btn { width: 16px; min-width: 16px; margin-left: -2px; color: var(--text-faint); }
+.dz-tools .icon-btn.is-pressed { background: var(--dz-sel); color: #fff; }
+.dz-zoom { height: 28px; min-width: 52px; padding: 0 8px; border-radius: var(--radius-md); font-size: var(--text-sm); font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.dz-zoom:hover, .dz-zoom[aria-expanded="true"] { background: var(--surface-3); color: var(--text); }
+.dz-save { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border-radius: var(--radius-md); font-size: var(--text-sm); color: var(--text-muted); white-space: nowrap; cursor: default; }
+.dz-save__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--status-done-solid); }
+.dz-save--saving .dz-save__dot { background: var(--text-faint); animation: dz-pulse 1s var(--ease-in-out) infinite alternate; }
+.dz-save--offline, .dz-save--error { cursor: pointer; color: var(--status-needs-fg); }
+.dz-save--offline .dz-save__dot { background: var(--status-needs-solid); }
+.dz-save--error { color: var(--status-error-fg); }
+.dz-save--error .dz-save__dot { background: var(--status-error-solid); }
+.dz-save--offline:hover, .dz-save--error:hover { background: var(--surface-3); }
+@keyframes dz-pulse { from { opacity: 0.35; } to { opacity: 1; } }
+
+/* ───────────────────────────────────────────── canvas */
+.dz-canvas {
+  position: relative; flex: 1; min-width: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none;
+  background-color: var(--dz-canvas);
+  background-image: radial-gradient(circle, var(--dz-dot) 1px, transparent 1.2px);
+  outline: none; contain: strict;
+}
+.dz-world { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
+
+/* contain: layout makes the frame the containing block of position: fixed content (fixed to the screen, as in the
+   exported page) without clipping what overflows it. */
+.dz-frame {
+  position: absolute; contain: layout; box-shadow: 0 0 0 1px light-dark(rgb(22 22 26 / 0.06), rgb(255 255 255 / 0.08)), 0 1px 3px light-dark(rgb(22 22 26 / 0.06), rgb(0 0 0 / 0.4));
+  color-scheme: light; color: #000; font-family: Inter, system-ui, sans-serif; font-size: 16px; line-height: 1.4; font-weight: 400;
+  letter-spacing: normal; text-align: left; -webkit-font-smoothing: antialiased;
+}
+/* The content reset itself comes from canvas/frameReset.ts (the export's rules, scoped to .dz-frame). */
+.dz-frame [data-nid] { cursor: inherit; }
+.dz-frame [data-locked], .dz-frame [data-locked] * { pointer-events: none; }
+.dz-frame :where(input, textarea, select) { pointer-events: auto; }
+.dz-img-missing { background: repeating-linear-gradient(45deg, #ececec 0 8px, #f6f6f6 8px 16px); min-width: 8px; min-height: 8px; }
+.dz-text-editing { caret-color: var(--dz-sel); }
+.dz-text-editing::selection { background: rgb(91 91 214 / 0.25); }
+
+/* Frame labels */
+.dz-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.dz-label {
+  position: absolute; left: 0; top: 0; height: 20px; display: flex; align-items: center; gap: 6px; pointer-events: auto; cursor: default;
+  font-size: var(--text-xs); line-height: 20px; color: var(--text-muted); white-space: nowrap; min-width: 0;
+}
+.dz-label__name { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; font-weight: var(--weight-medium); }
+.dz-label__meta { color: var(--text-faint); flex: 0 100 auto; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.dz-label__status { margin-left: auto; flex: none; display: inline-flex; }
+.dz-label.is-hover .dz-label__name { color: var(--text); }
+.dz-label.is-selected .dz-label__name { color: var(--dz-sel); }
+.dz-label__input { height: 20px; min-width: 120px; padding: 0 4px; font: inherit; font-weight: var(--weight-medium); color: var(--text); background: var(--surface); border: 1px solid var(--dz-sel); border-radius: 4px; outline: none; }
+.dz-chip { display: inline-flex; align-items: center; height: 16px; padding: 0 6px; border-radius: var(--radius-pill); font-size: var(--text-2xs); font-weight: var(--weight-medium); background: var(--surface-3); color: var(--text-muted); }
+
+/* Overlay (screen space) */
+.dz-overlay { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.dz-overlay__svg { position: absolute; inset: 0; overflow: visible; }
+.dz-ov-hover { fill: none; stroke: var(--dz-sel); stroke-width: 1.5; }
+.dz-ov-sel { fill: none; stroke: var(--dz-sel); stroke-width: 1; }
+.dz-ov-item { fill: none; stroke: var(--dz-sel); stroke-width: 1; opacity: 0.7; }
+.dz-ov-editing { fill: none; stroke: var(--dz-sel); stroke-width: 1; stroke-dasharray: 3 2; }
+.dz-ov-marquee { fill: var(--dz-sel-soft); stroke: var(--dz-sel); stroke-width: 1; }
+.dz-ov-ghost { fill: var(--dz-sel-soft); stroke: var(--dz-sel); stroke-width: 1; stroke-dasharray: 4 3; }
+.dz-ov-draw { fill: none; stroke: var(--dz-sel); stroke-width: 1; }
+.dz-ov-insert { stroke: var(--dz-sel); stroke-width: 2; stroke-linecap: round; }
+.dz-ov-guide { stroke: var(--dz-guide); stroke-width: 1; }
+.dz-ov-gap { stroke: var(--dz-guide); stroke-width: 1; }
+.dz-ov-label {
+  position: absolute; transform: translate(-50%, 0); padding: 1px 5px; border-radius: 4px; white-space: nowrap;
+  font-size: var(--text-2xs); line-height: 14px; font-weight: var(--weight-medium); font-variant-numeric: tabular-nums;
+  background: var(--dz-sel); color: #fff;
+}
+.dz-ov-label--guide { transform: translate(-50%, -50%); background: var(--dz-guide); }
+.dz-handle {
+  position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; pointer-events: auto; touch-action: none;
+  background: #fff; border: 1px solid var(--dz-sel); border-radius: 2px; box-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.6);
+}
+.dz-handle::after { content: ""; position: absolute; inset: -6px; }
+.dz-handle--nw, .dz-handle--se { cursor: nwse-resize; }
+.dz-handle--ne, .dz-handle--sw { cursor: nesw-resize; }
+.dz-handle--n, .dz-handle--s { cursor: ns-resize; }
+.dz-handle--e, .dz-handle--w { cursor: ew-resize; }
+.dz-canvas.is-editing .dz-handle { display: none; }
+
+.dz-menu-anchor { position: fixed; width: 0; height: 0; pointer-events: none; }
+
+/* Empty state */
+.dz-empty { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; padding: 24px; }
+.dz-empty__card {
+  pointer-events: auto; max-width: 380px; padding: 24px 24px 20px; text-align: center;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xl); box-shadow: var(--shadow-sm);
+  margin-bottom: 80px;
+}
+.dz-empty__title { margin: 0 0 6px; font-size: var(--text-lg); font-weight: var(--weight-semibold); letter-spacing: var(--tracking-tight); }
+.dz-empty__body { margin: 0 0 16px; font-size: var(--text-md); color: var(--text-muted); line-height: var(--leading-normal); }
+.dz-empty__body .kbd { vertical-align: 1px; }
+.dz-empty__presets { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+
+/* AI bar, phone strip and sheets: web/src/design/flows/flows.css (W3). */
+
+/* ───────────────────────────────────────────── panel stubs (W2 replaces) */
+.dz-layers, .dz-inspector { display: flex; flex-direction: column; min-height: 0; flex: 1; font-size: var(--text-sm); }
+.dz-layers__list { flex: 1; overflow: auto; padding: 4px 0; }
+.dz-layer { display: flex; align-items: center; gap: 6px; height: 28px; padding-right: 8px; color: var(--text-muted); cursor: default; white-space: nowrap; }
+.dz-layer:hover { background: var(--surface-3); color: var(--text); }
+.dz-layer.is-selected { background: var(--dz-sel-soft); color: var(--text); }
+.dz-layer.is-hidden { opacity: 0.5; }
+.dz-layer__name { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+.dz-layer__flag { color: var(--text-faint); }
+.dz-layer__input { flex: 1; min-width: 0; height: 22px; padding: 0 4px; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--dz-sel); border-radius: 4px; outline: none; }
+.dz-inspector { padding-bottom: 12px; }
+.dz-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 12px 0; }
+.dz-field { min-width: 0; display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid transparent; }
+.dz-field:focus-within { border-color: var(--dz-sel); }
+.dz-field > span { color: var(--text-faint); font-size: var(--text-xs); min-width: 10px; }
+.dz-field input, .dz-field select { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; color: var(--text); outline: none; height: 26px; }
+.dz-field input:disabled { color: var(--text-faint); }
+.dz-field--wide { margin: 12px 12px 0; }

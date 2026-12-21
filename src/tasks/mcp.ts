@@ -1,6 +1,7 @@
 // MCP surface of tasks and prompts: tools, the task resource, and every template as an MCP prompt.
 import { HttpError } from "../core/context.ts";
 import type { McpCallCtx, McpRegistry, McpToolResult, PromptVars } from "../core/context.ts";
+import { DESIGN_PLATFORMS, defaultDevice } from "../shared/design.ts";
 import { deviceName } from "../shared/devices.ts";
 import { parseVariant } from "../shared/variants.ts";
 import type { Comment, Id, ModelSelection, Project, PromptName, RuntimeMode, Shot, Task, TaskState } from "../shared/types.ts";
@@ -464,6 +465,18 @@ export function registerTaskMcp(mcp: McpRegistry, tasks: TasksServiceImpl, promp
         if (!shot) throw new Error("shot is required (the unexpected shot id)");
         return core.vars.regressionVars(project, task, shot, text);
       }
+      case "design": {
+        const frameIds = (args.frames ?? "").split(",").map((id) => id.trim()).filter(Boolean);
+        const platform = DESIGN_PLATFORMS.find((p) => p === args.platform);
+        if (args.platform && !platform) throw new Error(`platform must be one of ${DESIGN_PLATFORMS.join(", ")}`);
+        return core.vars.designVars(project, task, { request: text, author: "Owner", design: { frameIds, ...(platform ? { platform, device: defaultDevice(platform).id } : {}) }, context: { blocks: [], screenIds: [], flowIds: [], images: [] } });
+      }
+      case "build": {
+        const frameIds = (args.frames ?? "").split(",").map((id) => id.trim()).filter(Boolean);
+        if (!frameIds.length) throw new Error("frames is required (frame ids, comma-separated)");
+        const scope = args.scope === "full" ? "full" : "ui";
+        return core.vars.buildVars(project, task, { author: "Owner", design: { frameIds, scope, notes: text }, context: { blocks: [], screenIds: [], flowIds: [], images: [] } });
+      }
       default:
         return core.vars.previewVars(name, project.id, comment?.id ?? null, task.number);
     }
@@ -477,6 +490,16 @@ export function registerTaskMcp(mcp: McpRegistry, tasks: TasksServiceImpl, promp
     ],
     ask: [{ name: "text", description: "The request" }],
     question: [{ name: "text", description: "The question" }],
+    design: [
+      { name: "text", description: "What to design", required: true },
+      { name: "platform", description: "web, ios or android (default: web)" },
+      { name: "frames", description: "Frame ids to rework, comma-separated" },
+    ],
+    build: [
+      { name: "frames", description: "Frame ids, comma-separated", required: true },
+      { name: "scope", description: "ui (screens only, the default) or full (screens, API, database)" },
+      { name: "text", description: "Notes for the builder" },
+    ],
     explore: [
       { name: "text", description: "Optional focus" },
       { name: "budget", description: "New screens it may capture (default: the setup's budget)" },

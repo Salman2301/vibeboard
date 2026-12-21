@@ -435,8 +435,15 @@ export function isSpecFile(path: string): boolean {
   return /\.(?:ts|tsx|js|mjs|cjs)$/.test(path);
 }
 
+/** Playwright's own default also runs *.test.* files: flows only inside a dedicated flows folder, never the repo root. */
+const TEST_INCLUDE = ["**/*.test.ts", "**/*.test.tsx", "**/*.test.js", "**/*.test.mjs"];
+
+/**
+ * The flow files of an app with no `include`: Playwright specs (and, in a flowsDir of its own such as tests/e2e,
+ * Playwright's default *.test.* names too, so a repo's existing e2e tests are flows), or Maestro YAML.
+ */
 export function defaultInclude(app: AppConfig): string[] {
-  if (app.runner === "playwright") return SPEC_INCLUDE;
+  if (app.runner === "playwright") return flowsDirOf(app) ? [...SPEC_INCLUDE, ...TEST_INCLUDE] : SPEC_INCLUDE;
   if (app.runner === "maestro") return MAESTRO_INCLUDE;
   return [...MAESTRO_INCLUDE, ...SPEC_INCLUDE];
 }
@@ -508,11 +515,34 @@ function screenStep(step: FlowStep, screenId: string): FlowStep {
   return { ...step, screenId, label: makeStep("shot", `Screenshot ${screenId}`).label };
 }
 
+const HELPER_FILE = /(?:^|\/)vibeboard(?:\.(?:ts|tsx|js|mjs|cjs))?$/;
+const HELPER_IMPORT = /\b(?:from\s*|import\s*\(\s*)["'](?:[^"']*\/)?vibeboard(?:\.(?:ts|tsx|js|mjs|cjs))?["']/;
+const SHOT_CALL = /\bshot\s*\(/;
+
+/**
+ * Whether a Playwright spec is a vibeboard flow: it calls shot(), imports vibeboard's helper (vibeboard.ts next to
+ * the flows), or uses a file that does (deps, repo-relative). A repo's other tests never reach the board or a run.
+ */
+export function isVibeboardSpec(text: string, deps: readonly string[] = []): boolean {
+  return SHOT_CALL.test(text) || HELPER_IMPORT.test(text) || deps.some((d) => HELPER_FILE.test(d.replace(/\\/g, "/")));
+}
+
+const toldSkipped = new Set<string>();
+/** Each skipped spec is said once per process, not on every refresh. */
+function logSkippedOnce(message: string): void {
+  if (toldSkipped.has(message)) return;
+  toldSkipped.add(message);
+  console.warn(message);
+}
+
 /**
  * Every flow of every app, read from `root` (the main checkout). Files other flows run as
  * subflows (login, launch…) are building blocks, not lanes; each flow lists them in its deps.
+ * A Playwright spec that never uses vibeboard's helper (isVibeboardSpec) is skipped and logged as
+ * "not a vibeboard flow".
  */
-export async function discoverAll(root: string, config: VibeBoardConfig): Promise<(DiscoveredFlow & { errors: string[] })[]> {
+export async function discoverAll(root: string, config: VibeBoardConfig, opts: { log?: (message: string) => void } = {}): Promise<(DiscoveredFlow & { errors: string[] })[]> {
+  const log = opts.log ?? logSkippedOnce;
   const out: (DiscoveredFlow & { errors: string[]; subflows: string[] })[] = [];
   for (const [appId, app] of Object.entries(config.apps ?? {})) {
     const dir = flowsFolderOf(root, app);
@@ -526,7 +556,12 @@ export async function discoverAll(root: string, config: VibeBoardConfig): Promis
       } catch {
         continue;
       }
-      out.push(parseFlowFile({ root, appId, app, config, repoRelPath, text }));
+      const flow = parseFlowFile({ root, appId, app, config, repoRelPath, text });
+      if (isSpecFile(repoRelPath) && !flow.screens.length && !isVibeboardSpec(text, flow.deps)) {
+        log(`${repoRelPath}: not a vibeboard flow (no shot() and no import of vibeboard's helper), skipped`);
+        continue;
+      }
+      out.push(flow);
     }
   }
   const used = new Set(out.flatMap((f) => f.subflows));

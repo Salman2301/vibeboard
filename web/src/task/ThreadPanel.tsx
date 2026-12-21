@@ -290,7 +290,7 @@ export function HealBanner({ task, compact }: { task: Task; compact?: boolean })
   const waitMs = heal?.nextAt ? new Date(heal.nextAt).getTime() - now : 0;
   const scheduled = waitMs > 0;
   const exhausted = !!heal && heal.attempts >= heal.max && !scheduled;
-  const unhealable = /waits for a sign-in|Not captured: .*sign|Could not record the commented state/i.test(task.error ?? "");
+  const unhealable = /waits for a sign-in|Not captured: .*sign|Could not record the commented state|overlap this change/i.test(task.error ?? "");
   const title = scheduled
     ? `Healing itself in ${Math.ceil(waitMs / 1000)}s`
     : exhausted

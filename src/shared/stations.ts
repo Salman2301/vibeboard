@@ -56,7 +56,8 @@ export interface StationView {
 /** The project's local stack (Docker), as every station of the project sees it. */
 export interface StationStack {
   /** off: the project has no stack, or captures do not use it. */
-  state: "up" | "partial" | "down" | "starting" | "off" | "no-docker";
+  /** unknown: Docker runs but does not answer, so whether the stack is up cannot be told (no Start: it would hang too). */
+  state: "up" | "partial" | "down" | "starting" | "off" | "no-docker" | "unknown";
   text: string;
   services: { name: string; state: string; port: number | null }[];
   /** The one thing the owner can do about it. */
@@ -135,6 +136,8 @@ export interface StationsApi {
   prepare(taskId: Id, opts?: { app?: string; onDeps?: () => void }): Promise<string | null>;
   /** The thread's turn is over: its dev servers may stop once idle. */
   rest(taskId: Id): void;
+  /** Start the project's local stack when captures use it and it is down (not one the owner stopped). Never throws. */
+  ensureStack?(projectId: Id): Promise<void>;
   /** What is being done to the thread's station right now ("Installing dependencies"). */
   step(taskId: Id): string | null;
   view(projectId: Id): Promise<StationsView>;

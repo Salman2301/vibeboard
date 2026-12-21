@@ -66,7 +66,7 @@ function TaskBlock({ task }: { task: Task }) {
     <div className={cx("task-block", BUSY_TASK_STATES.includes(task.state) && "task-block--live")}>
       <div className="task-block__head">
         <span className="task-block__n">Thread #{task.number}</span>
-        <TaskStateChip state={task.state} tryNumber={tryN} />
+        <TaskStateChip state={task.state} tryNumber={tryN} kind={task.kind} />
         {ctx.owner && th && th.state !== "idle" && (
           <Badge tone={THREAD_STATE[th.state].tone} icon={THREAD_STATE[th.state].icon} live={THREAD_STATE[th.state].live} title={`T3 thread: ${THREAD_STATE[th.state].description}`}>
             T3 · {THREAD_STATE[th.state].label.toLowerCase()}

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Run } from "../../../src/shared/types.ts";
-import { runLine, turnEndRuns } from "../../../web/src/task/turnCapture.ts";
+import { appCount, runLine, turnEndRuns } from "../../../web/src/task/turnCapture.ts";
 
 const run = (over: Partial<Run>): Run =>
   ({ id: "run_1", app: "web", status: "queued", trigger: "turn-end", flowIds: ["a.spec.ts", "b.spec.ts"], shotIds: [], error: null, queuedAt: "2026-11-01T09:48:11.224Z", progress: { flowId: null, flowIndex: 0, flowCount: 2, step: null, stepIndex: 0, stepCount: null }, ...over }) as Run;
@@ -26,4 +26,9 @@ test("each run says where it is", () => {
   );
   assert.equal(runLine(run({ status: "failed", error: "worker was not ready after 240 s on port 4400:\nlog" })), "worker was not ready after 240 s on port 4400:");
   assert.equal(runLine(run({ status: "passed", shotIds: ["s1"] })), "1 screenshot");
+});
+
+test("the capture counts apps, not runs, when one app has several runs", () => {
+  const runs = [run({ id: "a" }), run({ id: "b" }), run({ id: "c", app: "mobile" })];
+  assert.equal(appCount(runs), 2);
 });

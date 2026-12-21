@@ -3,10 +3,12 @@
 // and its sentence can be tested; TaskCore.station() gathers the inputs.
 import type { TaskStation } from "../shared/station.ts";
 import { stationName, type TaskDesk } from "../shared/stations.ts";
-import type { Run, TableQueueEntry, TaskState, ThreadInfo } from "../shared/types.ts";
+import type { Run, TableQueueEntry, TaskKind, TaskState, ThreadInfo } from "../shared/types.ts";
 
 export interface StationInput {
   state: TaskState;
+  /** The task's kind: a design thread that is done says "Designed". Absent: any. */
+  kind?: TaskKind;
   error: string | null;
   updatedAt: string;
   thread: ThreadInfo | null;
@@ -79,7 +81,7 @@ export function computeStation(input: StationInput): TaskStation | null {
       out = station("idle", "No changes", updated);
       break;
     case "answered":
-      out = station("idle", "Answered", updated);
+      out = station("idle", input.kind === "design" ? "Designed" : "Answered", updated);
       break;
     case "applying":
       out = station("idle", "Applying", updated);

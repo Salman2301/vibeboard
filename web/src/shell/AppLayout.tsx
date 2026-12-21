@@ -12,7 +12,7 @@ import { NewPageDialog } from "./NewPageDialog";
 import { EnvChip } from "../setup/EnvChip";
 import { ProjectNav, ProjectNavSheet } from "./ProjectNav";
 import { ProjectRail } from "./ProjectRail";
-import { NAV_SHORTCUT, openPalette, openShortcuts, setMemoryOpen, setNavOverlay, setNavPinned, setNavSheet, toggleActivity, toggleNav, togglePalette, useShell } from "./shellStore";
+import { NAV_SHORTCUT, openPalette, openShortcuts, setMemoryOpen, setNavFloats, setNavOverlay, setNavPinned, setNavSheet, toggleActivity, toggleNav, togglePalette, useShell } from "./shellStore";
 import { useShortcut } from "./shortcuts";
 import { TabBar } from "./TabBar";
 
@@ -54,16 +54,20 @@ const NARROW_QUERY = "(max-width: 1099px)";
 export function AppLayout({ children, bare }: { children: ReactNode; /** No rail / tab bar (e.g. full-screen flows). */ bare?: boolean }) {
   const phone = useIsPhone();
   const narrow = useMediaQuery(NARROW_QUERY);
-  const slug = routeProject(useRoute());
+  const route = useRoute();
+  const slug = routeProject(route);
   const pathname = usePathname();
+  // The design canvas takes the whole window, like a design tool: the nav floats over it even when pinned.
+  const navFloats = route.name === "design";
+  useEffect(() => setNavFloats(navFloats), [navFloats]);
   const owner = useViewer()?.role === "owner";
   const navPinned = useShell((s) => s.navPinned);
   const navOverlay = useShell((s) => s.navOverlay);
   const [panelW] = usePanelWidth("panel");
   const [navW] = usePanelWidth("nav");
   const navHere = !phone && !bare && !!slug;
-  const column = navHere && navPinned;
-  const floating = navHere && !navPinned && navOverlay;
+  const column = navHere && navPinned && !navFloats;
+  const floating = navHere && !column && navOverlay;
   // Dragging the nav's edge below its minimum unpins it.
   useEffect(() => {
     setNavCollapseHandler(() => setNavPinned(false));

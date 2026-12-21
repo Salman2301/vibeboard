@@ -9,6 +9,7 @@ import { accountsFile, listAccounts } from "../runner/accounts.ts";
 import { ONBOARDING_STEPS, type Onboarding, type OnboardingStep, type OnboardingStepId } from "../shared/onboarding.ts";
 import { warmLabel, type WarmStatus } from "../shared/station.ts";
 import type { Author, Id, Task } from "../shared/types.ts";
+import type { LocalEnvStatus } from "../shared/localenv.ts";
 import type { SeedService } from "./seed.ts";
 import type { SetupServiceImpl } from "./service.ts";
 
@@ -57,7 +58,8 @@ export class OnboardingService {
     };
     const steps: OnboardingStep[] = ONBOARDING_STEPS.map((id) => {
       let part = parts[id];
-      if (memo.skipped?.includes(id) && part.state !== "done") part = { state: "skipped", reason: "Skipped", taskId: part.taskId };
+      const ownerSkipped = !!memo.skipped?.includes(id) && part.state !== "done";
+      if (ownerSkipped) part = { state: "skipped", reason: "Skipped", taskId: part.taskId };
       else if (memo.failed?.step === id && part.state === "todo") part = { ...part, state: "failed", reason: memo.failed.reason };
       const key = `${project.id}:${id}`;
       const t = this.#times.get(key) ?? { startedAt: null, finishedAt: null };
@@ -65,7 +67,7 @@ export class OnboardingService {
       if ((part.state === "done" || part.state === "failed") && t.startedAt && !t.finishedAt) t.finishedAt = now();
       if (part.state === "todo" || part.state === "running") t.finishedAt = null;
       this.#times.set(key, t);
-      return { id, ...part, startedAt: t.startedAt, finishedAt: t.finishedAt, estimateSec: ESTIMATE_SEC[id] };
+      return { id, ...part, skippedByOwner: ownerSkipped, startedAt: t.startedAt, finishedAt: t.finishedAt, estimateSec: ESTIMATE_SEC[id] };
     });
     const done = steps.every((s) => s.state === "done" || s.state === "skipped");
     const chain = this.#chains.get(project.id) ?? null;
@@ -116,7 +118,10 @@ export class OnboardingService {
     if (!localEnv) return { state: "skipped", reason: "No local environment on this daemon", taskId: null };
     try {
       const status = await localEnv.status(projectId);
-      if (status.source === "none" && !status.detected.compose.length && !status.plan.up) return { state: "skipped", reason: "No compose file or start command found", taskId: null };
+      if (!status.plan.up && !status.plan.compose.length && !status.detected.compose.length) {
+        const sqlite = Object.values(status.plan.env).some((v) => /^file:/i.test(v));
+        return { state: "skipped", reason: sqlite ? "No services to start (the database is a SQLite file)" : "No services to start", taskId: null };
+      }
       if (status.running?.action === "up") return { state: "running", reason: "Starting the stack", taskId: null };
       const stack = await localEnv.stack(projectId);
       if (stack.total > 0 && stack.up === stack.total) return { state: "done", reason: stack.line, taskId: null };
@@ -130,6 +135,8 @@ export class OnboardingService {
 
   async #signins(projectId: Id): Promise<Part> {
     const setup = this.#setup.get(projectId);
+    // The roles come from step 1's proposal: until it is confirmed there is nothing to sign in as yet.
+    if (setup.state !== "ready") return { state: "todo", reason: "Waits for step 1", taskId: null };
     const roles = setup.roles.filter((r) => !r.public && r.id !== "public");
     if (!roles.length) return { state: "skipped", reason: "No signed-in roles", taskId: null };
     let ready = 0;
@@ -138,19 +145,22 @@ export class OnboardingService {
       const accounts = listAccounts(config, accountsFile(this.#ctx.home, projectId));
       ready = roles.filter((r) => accounts.find((a) => a.id === r.id)?.ready).length;
     } catch {}
-    if (ready === roles.length) return { state: "done", reason: `${ready} sign-in${ready === 1 ? "" : "s"} ready`, taskId: null };
+    const localEnv = this.#ctx.services.localEnv;
+    const status = await localEnv?.status(projectId).catch(() => null);
+    // Saved credentials sign in only once the account exists: with a local stack that seeds, after a seed succeeded.
+    const awaitsSeed = ready > 0 && signInsAwaitSeed(status ?? null);
+    if (ready === roles.length && !awaitsSeed) return { state: "done", reason: `${ready} sign-in${ready === 1 ? "" : "s"} ready`, taskId: null };
     const seed = this.#seed.status(projectId);
     const task = seed.task;
     if (task && !FINAL.includes(task.state)) {
       const waiting = task.state === "review" || task.state === "needs-you";
       return { state: waiting ? "needs-you" : "running", reason: waiting ? "Apply the seed thread's try" : "Auto-seed is writing the accounts", taskId: task.id };
     }
-    const localEnv = this.#ctx.services.localEnv;
-    try {
-      const status = await localEnv?.status(projectId);
+    {
       if (status?.running?.action === "seed" || status?.running?.action === "migrate") return { state: "running", reason: status.running.action === "seed" ? "Seeding" : "Running migrations", taskId: null };
       if (status?.last && !status.last.ok && (status.last.action === "seed" || status.last.action === "migrate")) return { state: "failed", reason: lastLine(status.last.output) || `${status.last.action} failed`, taskId: null };
-    } catch {}
+    }
+    if (awaitsSeed) return { state: "todo", reason: `${ready} of ${roles.length} sign-ins saved: seed the local database to create the accounts`, taskId: null };
     return { state: "todo", reason: `${ready} of ${roles.length} sign-ins saved`, taskId: null };
   }
 
@@ -327,4 +337,16 @@ export function warmPart(status: WarmStatus | null): Part {
   const failed = devices.find((d) => (d.state === "failed" || d.state === "skipped") && d.screenId && warmable.some((s) => s.app === d.app) && !ready.some((r) => r.app === d.app));
   if (failed && slotDone) return { state: "failed", reason: failed.reason ?? `${warmLabel({ title: failed.screenTitle, roleTitle: failed.roleTitle })} did not open`, ...none };
   return { state: "todo", reason: null, ...none };
+}
+
+/**
+ * Whether saved sign-ins still wait for their accounts: there is a local stack (in use, or one Start would run) with a seed command and no
+ * seed has succeeded on this machine yet (a fresh local database has no users, whatever credentials are saved).
+ */
+export function signInsAwaitSeed(status: Pick<LocalEnvStatus, "plan" | "useForCaptures" | "seededAt"> | null): boolean {
+  if (!status?.plan?.seed) return false;
+  // A stack vibeboard can start counts even before captures use it (a fresh one is off until Start): its database
+  // is where the accounts will be. Without one, the seed may target a database that already has them.
+  if (!status.useForCaptures && !status.plan.up) return false;
+  return !status.seededAt;
 }

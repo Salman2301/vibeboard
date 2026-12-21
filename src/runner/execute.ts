@@ -29,10 +29,12 @@ import { flowFileAt } from "./flowstore.ts";
 import { accountEnv, accountsFile, blockedFlows, listAccounts, SIGN_IN_STEP, type SignInBlock } from "./accounts.ts";
 import { cleanupSignUps, signUpEnv } from "./signup.ts";
 import { runFlowsRoot, vibeboardCheckout } from "./pagecheckout.ts";
+import { parseConfigText } from "../board/config-file.ts";
 import { cutForStop, OPEN_MAX_MS, openTarget, runOpenSession, stopAtOf, type OpenHold, type OpenTarget } from "./open.ts";
 import { capturePlan, runDevices, type CapturePlan } from "./devices.ts";
 import { appDevices, PRIMARY, storedDevice } from "../shared/devices.ts";
 import { localEnvForCapture } from "../localenv/index.ts";
+import { autoEnv, rememberSecret, secretNamedIn, type AutoEnvInput } from "../localenv/autoenv.ts";
 import { asRole, AUTH_DIR_ENV, callsExpectAccess, envCanSignIn, passEnv, ROLE_ENV, rolePasses, settleVariant, targetShot, type RolePass } from "./roles.ts";
 
 export interface StopReason {
@@ -85,6 +87,30 @@ const DEFAULT_WARM_IDLE_MIN = 10;
 
 class StepError extends Error {}
 
+/**
+ * The config a run in `checkout` uses: a thread's checkout (a station, its own worktree, a verify of a merged try)
+ * reads its own valid vibeboard.config.json, so a try that fixes the start command, the install or localEnv is
+ * captured with that fix. The main checkout, the owner's worktrees and explore-page worktrees use the project's.
+ * The project's redact patterns always stay in force. Returns `fallback` when the checkout has no valid config of
+ * its own.
+ */
+export function checkoutConfig(home: string, project: Project, checkout: string, fallback: VibeBoardConfig | null): VibeBoardConfig | null {
+  if (checkout === project.root) return fallback;
+  const kind = vibeboardCheckout(home, project.id, checkout);
+  if (kind !== "warm" && kind !== "home" && kind !== "verify") return fallback;
+  let text: string;
+  try {
+    text = readFileSync(join(checkout, "vibeboard.config.json"), "utf8");
+  } catch {
+    return fallback;
+  }
+  const read = parseConfigText(text);
+  if (!read.config) return fallback;
+  if (fallback && JSON.stringify(read.config) === JSON.stringify(fallback)) return fallback;
+  const redact = [...new Set([...(fallback?.redact ?? []), ...(read.config.redact ?? [])])];
+  return redact.length ? { ...read.config, redact } : read.config;
+}
+
 export async function executeRun(deps: ExecDeps, state: ActiveRun): Promise<RunEnd> {
   const { ctx } = deps;
   const run = state.run;
@@ -99,6 +125,9 @@ export async function executeRun(deps: ExecDeps, state: ActiveRun): Promise<RunE
   } catch (err) {
     configError = (err as Error).message;
   }
+  const own = project ? checkoutConfig(ctx.home, project, run.checkout, config) : null;
+  const fromCheckout = !!own && own !== config;
+  if (own) config = own;
   const redactor = new Redactor(config?.redact ?? []);
   const log = new RunLog(join(runDir, "run.log"), redactor, () => deps.update(state));
   state.log = log;
@@ -124,6 +153,7 @@ export async function executeRun(deps: ExecDeps, state: ActiveRun): Promise<RunE
     const app = config.apps?.[run.app];
     if (!app) throw new StepError(`app "${run.app}" is no longer in vibeboard.config.json`);
     log.section(`run ${run.id}: ${app.title} (${app.runner}) on ${state.table.name}, ${run.flowIds.length} flow(s), trigger ${run.trigger}`);
+    if (fromCheckout) say(`vibeboard.config.json from ${run.checkout} (the thread's version)`);
     setStatus(deps, state, "preparing");
 
     // Sign-in accounts: checked before anything boots. A flow whose role has nothing saved is not run
@@ -206,9 +236,21 @@ export async function executeRun(deps: ExecDeps, state: ActiveRun): Promise<RunE
         });
         if (setup.installed || setup.copied.length) say(`worktree ready (${setup.installed ? "installed dependencies" : "dependencies current"}, ${setup.copied.length} file(s) copied)`);
       }
+    } else if (app.runner !== "custom") {
+      // The owner's own checkout: a fresh clone has no node_modules yet. Installs only into a gitignored one.
+      step("Checking dependencies");
+      const setup = await deps.worktree.ensure({ mainRoot: project.root, checkout: at, config, log: say, signal: state.abort.signal });
+      if (setup.installed) say("installed dependencies in the main checkout");
     }
     checkAbort(state);
 
+    // Captures use the local stack and it is down (a reboot, Docker restarted): start it first, or every page that
+    // reads the database answers 500. One the owner stopped stays stopped (ensureStack leaves it).
+    if (Object.keys(localEnvForCapture(ctx, project.id, config)).length && ctx.services.runner?.stations?.ensureStack) {
+      step("Checking the local services");
+      await ctx.services.runner.stations.ensureStack(project.id);
+      checkAbort(state);
+    }
     const servers = await startServers(deps, state, project, config, app, uses, step, say);
     checkAbort(state);
 
@@ -478,23 +520,38 @@ export async function startServersAt(
   const { project, config, app, appKey, at, uses, step, say } = input;
   const services: Record<string, { url: string; port: number }> = {};
   const vars: Record<string, unknown> = { checkout: at, runDir: input.runDir, appId: app.appId ?? "", services };
-  // While the local environment is in use its env goes over each dev server's own (a change restarts them).
+  // While the local environment is in use its env goes over each dev server's own (a change restarts them). Under
+  // both: what a fresh clone lacks to boot (the env example's values, local secrets: src/localenv/autoenv.ts).
   const localEnv = localEnvForCapture(deps.ctx, project.id, config);
-  const withLocal = (env: Record<string, string> | undefined): Record<string, string> | undefined => (Object.keys(localEnv).length ? { ...env, ...localEnv } : env);
+  const auto: AutoEnvInput = { root: project.root, dataDir: join(deps.ctx.home, "projects", project.id), seed: project.id };
+  let bootEnv = autoEnv(auto);
+  const withLocal = (env: Record<string, string> | undefined): Record<string, string> | undefined => (Object.keys(localEnv).length || Object.keys(bootEnv).length ? { ...bootEnv, ...env, ...localEnv } : env);
   for (const name of servicesFor(config, appKey)) {
     const svc = config.services![name];
     const checkout = svc.scope === "shared" ? project.root : at;
     step(`Starting ${name}`);
-    const use = await deps.devServers.ensure({
-      projectId: project.id,
-      checkout,
-      mainRoot: project.root,
-      name,
-      spec: { start: svc.start, cwd: svc.cwd, port: svc.port, ready: svc.ready, env: withLocal(svc.env), envFile: svc.envFile, kind: "service" },
-      vars,
-      log: say,
-      signal: input.signal,
-    });
+    const ensure = () =>
+      deps.devServers.ensure({
+        projectId: project.id,
+        checkout,
+        mainRoot: project.root,
+        name,
+        spec: { start: svc.start, cwd: svc.cwd, port: svc.port, ready: svc.ready, env: withLocal(svc.env), envFile: svc.envFile, kind: "service" },
+        vars,
+        log: say,
+        signal: input.signal,
+      });
+    let use: DevServerUse;
+    try {
+      use = await ensure();
+    } catch (err) {
+      // "APP_SECRET must be set": any long random value does for a local run. Remember one and start once more.
+      const key = secretNamedIn((err as Error).message);
+      if (!key || svc.env?.[key] || localEnv[key] || !rememberSecret(auto, key)) throw err;
+      say(`${name} needs ${key}: using a generated local value (kept for this project), starting again`);
+      bootEnv = autoEnv(auto);
+      use = await ensure();
+    }
     uses.push(use);
     services[name] = { url: use.url, port: use.port };
     input.checkAbort();
@@ -786,6 +843,7 @@ function runnerContext(
     signal: state.abort.signal,
     deadline: input.deadline,
     retries: input.config.run?.retries ?? DEFAULT_RETRIES,
+    flowRetries: input.config.run?.retries ?? null,
     onSpawn: (pid) => deps.trackGroup(state, pid),
     progress: (p) => {
       run.progress = { flowId: p.flowId, flowIndex: p.flowIndex, flowCount: run.progress.flowCount, step: p.step, stepIndex: p.stepIndex, stepCount: p.stepCount };

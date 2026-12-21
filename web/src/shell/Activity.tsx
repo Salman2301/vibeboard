@@ -5,7 +5,7 @@ import { useEffect, useMemo } from "react";
 import type { Page, ProjectSummary, Run, Task, TaskState } from "../../../src/shared/types";
 import { Link, paths } from "../router";
 import { loadTasks, useActiveRuns, useAppStore, useProjects } from "../state";
-import { EmptyState, LogoMark, Monogram, Popover, Tooltip, cx, TASK_STATE } from "../ui";
+import { EmptyState, LogoMark, Monogram, Popover, Tooltip, cx, taskStateMeta } from "../ui";
 import { setActivityOpen, useShell } from "./shellStore";
 
 /** The states that count as "the thread works": the same ones the daemon counts in a project's tasksWorking. */
@@ -20,7 +20,7 @@ export function useBusy(): boolean {
 
 /** The line a working thread shows: the station's text (E4), else the state's label. */
 export function threadLine(task: Task): string {
-  return task.station?.text || TASK_STATE[task.state].label;
+  return task.station?.text || taskStateMeta(task.state, task.kind).label;
 }
 
 function threadLink(project: ProjectSummary, task: Task, pages: Page[] | undefined): string {

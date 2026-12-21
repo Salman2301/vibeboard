@@ -7,7 +7,7 @@ import { api } from "../api";
 import { Link, paths, routeProject, useRoute, type Route } from "../router";
 import { useActiveRuns, useNotifications, useProjects, useTables, useViewer } from "../state";
 import { ActivityLogo } from "./Activity";
-import { setNavOverlay, useShell } from "./shellStore";
+import { navIsColumn, setNavOverlay, useShell } from "./shellStore";
 import { Icon, Monogram, Skeleton, Tooltip, cx, plural, type IconName } from "../ui";
 
 function projectTip(p: ProjectSummary): string {
@@ -20,9 +20,9 @@ function projectTip(p: ProjectSummary): string {
 }
 
 function RailProject({ p, active }: { p: ProjectSummary; active: boolean }) {
-  const navPinned = useShell((s) => s.navPinned);
+  const column = useShell(navIsColumn);
   // A floating nav opens when the pointer rests on the active project.
-  const onEnter = active && !navPinned ? () => setNavOverlay(true) : undefined;
+  const onEnter = active && !column ? () => setNavOverlay(true) : undefined;
   return (
     <Tooltip label={projectTip(p)} placement="right">
       <Link to={paths.board(p.slug)} className={cx("rail__project", active && "is-active")} aria-label={projectTip(p)} aria-current={active ? "page" : undefined} onMouseEnter={onEnter}>
