@@ -4,7 +4,7 @@
 // included); it is deleted after a confirmation from its toolbar, its right-click menu or Delete/Backspace while
 // selected. BoardItemsHost (once per board) holds that menu, the confirmation and the keys. Guests see items as they
 // are. Also the helpers the board menu and paste use to add one at a board point.
-import { memo, useContext, useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useContext, useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import type { NodeProps } from "@xyflow/react";
 import { useStoreApi } from "@xyflow/react";
 import { create } from "zustand";
@@ -14,6 +14,8 @@ import { useShortcut } from "../shell/shortcuts";
 import { action } from "../state";
 import { ConfirmDialog, IconButton, MenuList, PopoverPanel, Portal, cx, isMac, toast, type IconName, type MenuItem } from "../ui";
 import { BoardContext, useBoardCtx } from "./context";
+import { kept } from "./itemNodes";
+import { scoped } from "./scoped";
 import { deleteItemTitle, itemActions, itemNoun, type ItemAction } from "./itemActions";
 import { addItemLocally, boardItemOf, patchItemLocally, removeItemLocally, restoreItemLocally } from "./itemsStore";
 import type { BoardNode, ItemNode as ItemNodeT } from "./layout";
@@ -48,9 +50,11 @@ async function deleteItem(slug: string, item: BoardItem): Promise<void> {
   }
 }
 
+const itemNodeOf = new WeakMap<BoardItem, ItemNodeT>();
+
 /** The canvas nodes of the board items (above lanes, below the floating panels). */
 export function itemNodes(items: readonly BoardItem[]): BoardNode[] {
-  return items.map((item) => ({
+  return items.map((item) => kept(itemNodeOf, item, () => ({
     id: `item:${item.id}`,
     type: "item" as const,
     position: { x: item.x, y: item.y },
@@ -63,7 +67,7 @@ export function itemNodes(items: readonly BoardItem[]): BoardNode[] {
     // item's box comes from its text (textItemSize), and longer text simply overflows it.
     width: item.w,
     height: item.h,
-  }));
+  })));
 }
 
 // ---------------------------------------------------------------- adding
@@ -345,4 +349,4 @@ function ResizeHandle({ item, onDone }: { item: BoardItem; onDone: (size: { w: n
   return <span className="board-item__resize nodrag" onPointerDown={down} aria-hidden="true" />;
 }
 
-export const ItemNodeComponent = memo(ItemNodeView);
+export const ItemNodeComponent = scoped(ItemNodeView, () => []);

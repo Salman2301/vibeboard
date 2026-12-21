@@ -33,5 +33,5 @@ export { RelativeTime, Elapsed, useNow, formatRelative, formatDateTime, formatDu
 export { CopyButton, CodeBlock, UnifiedDiff, DiffStat, parseUnifiedDiff, groupHunks, matchHunks, rawLine, copyText, type DiffFile, type DiffHunkLines, type DiffLine } from "./code";
 export { DiffTable, type DiffTableProps } from "./DiffTable";
 export { ImageFrame, type ImageFrameProps } from "./ImageFrame";
-export { cx, isMac, useIsPhone, useMediaQuery, usePrefersReducedMotion, useEvent, useInterval, isEditableTarget, isPhoneNow, plural, shortSha } from "./util";
+export { cx, isMac, useIsPhone, useMediaQuery, usePrefersReducedMotion, useSameObject, useActions, useEvent, useGrowing, useInterval, isEditableTarget, isPhoneNow, plural, shortSha } from "./util";
 export { ResizeHandle, setNavCollapseHandler, usePanelWidth, setPanelWidth, resetPanelWidth, panelWidth, clampWidth, dragWidth, PANEL_SPECS, RESIZE_STEP, type PanelKey, type ResizeHandleProps } from "./useResizable";

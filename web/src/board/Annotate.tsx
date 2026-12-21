@@ -8,7 +8,7 @@
 // longer pans: the wheel and pinch still do); with Select or annotate off, the board works as before and marks let
 // every click through. In comment mode the composer's tool row draws here too: a mark tool used on the empty board (no
 // screen under the pointer) makes the same board item, without entering annotate mode.
-import { memo, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useReactFlow, useStore, useStoreApi, type Node as RFNode, type NodeProps } from "@xyflow/react";
 import { create } from "zustand";
 import { ANNOTATION_KINDS, BOARD_INK_COLORS, type BoardItem, type BoardItemColor, type BoardShape } from "../../../src/shared/types";
@@ -19,6 +19,8 @@ import { Button, ConfirmDialog, Icon, IconButton, cx, toast } from "../ui";
 import { STROKE_SIZES, arrowGeometry, boardToolOf, constrainEnd, denormalise, inkOfHex, isCommentMark, penPath, strokeAt, toAnnotation, type AnnotationInput, type AnnotationTool, type CommentTool, type Pt } from "./annotations";
 import { boardUi, setMode, useBoardUi } from "./boardStore";
 import { useBoardCtx } from "./context";
+import { kept } from "./itemNodes";
+import { scoped } from "./scoped";
 import { addItemLocally, patchItemLocally, removeItemLocally, restoreItemLocally, useBoardItems } from "./itemsStore";
 import { useNodeDrag } from "./useNodeDrag";
 import "./annotate.css";
@@ -74,12 +76,14 @@ export interface AnnotationData extends Record<string, unknown> {
 }
 export type AnnotationNode = RFNode<AnnotationData, "annotation">;
 
+const annotationNodeOf = new WeakMap<BoardItem, AnnotationNode>();
+
 /**
  * The canvas nodes of the annotations: above screens and notes (marks go over the screens they mark), and click-through
  * (the node itself takes no pointer; only a mark's stroke does, with Select on).
  */
 export function annotationNodes(items: readonly BoardItem[]): AnnotationNode[] {
-  return items.filter(isAnnotation).map((item) => ({
+  return items.filter(isAnnotation).map((item) => kept(annotationNodeOf, item, () => ({
     // "item:" ids: BoardPage.moveNode moves and saves board items by them.
     id: `item:${item.id}`,
     type: "annotation" as const,
@@ -93,7 +97,7 @@ export function annotationNodes(items: readonly BoardItem[]): AnnotationNode[] {
     zIndex: 4,
     width: item.w,
     height: item.h,
-  }));
+  })));
 }
 
 /** One mark in px (of its box, or of the board): what it draws, `width` the stroke (hit areas are wider). */
@@ -154,7 +158,7 @@ function AnnotationNodeView({ id, data }: NodeProps<AnnotationNode>) {
   );
 }
 
-export const AnnotationNodeComponent = memo(AnnotationNodeView);
+export const AnnotationNodeComponent = scoped(AnnotationNodeView, () => []);
 
 // ---------------------------------------------------------------- drawing, the toolbar and the keys
 

@@ -16,7 +16,7 @@ import { PLATFORM_ICON, clearNavSections, navPageKey, setNavSections, type Hidde
 import { TopBar } from "../shell/TopBar";
 import { useShortcut } from "../shell/shortcuts";
 import { action, useAppStore, useBoard, useComments, useGit, usePageBoard, usePages, useProject, useRuns, useTasks, useViewer } from "../state";
-import { Badge, Button, Count, EmptyState, ErrorState, Icon, IconButton, ResizeHandle, Sheet, Skeleton, Spinner, TASK_STATE, Tooltip, cx, hasOpenLayer, isEditableTarget, plural, toast, useEvent, useIsPhone, usePrefersReducedMotion, type IconName } from "../ui";
+import { Badge, Button, Count, EmptyState, ErrorState, Icon, IconButton, ResizeHandle, Sheet, Skeleton, Spinner, TASK_STATE, Tooltip, cx, hasOpenLayer, isEditableTarget, plural, toast, useActions, useEvent, useIsPhone, usePrefersReducedMotion, useSameObject, type IconName } from "../ui";
 import { WorkEmpty, WorkTopBar, openScope } from "../work";
 import {
   boardLocalKey,
@@ -41,7 +41,7 @@ import { Canvas, FloatingPanel, type Anchor } from "./Canvas";
 import { CompareRefs } from "./CompareRefs";
 import { Composer, dropDraft } from "./Composer";
 import { FilesSidePanel, GitTreePanel } from "./GitPanels";
-import { BoardContext, type BoardCtx } from "./context";
+import { BoardContext, type BoardActions, type BoardCtx } from "./context";
 import { LANES_X, PHONE_NODE_W, colOf, cropY, layoutBoard, sectionAt, type BoardNode } from "./layout";
 import { DeviceFilter } from "./DeviceFilter";
 import { boardDevices, formatDevices, isPrimaryOnly, parseDevices, screenOn, withDevice } from "./devices";
@@ -54,6 +54,7 @@ import { BoardMenuHost, openBoardMenu } from "./BoardMenu";
 import { BoardItemsHost, itemNodes, pasteData } from "./BoardItems";
 import { DesignPanel } from "./DesignPanel";
 import { AnnotateLayer, annotateEscape, annotationNodes, isAnnotation } from "./Annotate";
+import { share } from "../state/share";
 import { patchItemLocally, useBoardItems, useDesignSystem } from "./itemsStore";
 import { CommentsPanel } from "./Sidebar";
 import { ThreadsPanel } from "./ThreadsPanel";
@@ -403,23 +404,25 @@ function BoardInner({ slug, route }: { slug: string; route: { kind: PageKind; sl
         const p = prevById.get(n.id);
         let next = o ? ({ ...n, position: o } as BoardNode) : n;
         if (p?.measured) next = { ...next, measured: p.measured } as BoardNode;
-        return next;
+        // A node that says the same as before stays the same object, so its card is not drawn again.
+        return share(p, next);
       });
     });
   }, [layout]);
 
   // The note being written shows as a ghost sticky where the board was clicked.
   const draftNote = draft?.kind === "note" ? draft : null;
+  const noItems = !!work || !!compareRefs;
   const shownNodes = useMemo<BoardNode[]>(() => {
     // Annotations (drawings and shapes) are board items drawn as their own nodes (Annotate.tsx).
-    const base = work || compareRefs ? nodes : [...nodes, ...itemNodes(boardItems.filter((i) => !isAnnotation(i))), ...annotationNodes(boardItems)];
+    const base = noItems ? nodes : [...nodes, ...itemNodes(boardItems.filter((i) => !isAnnotation(i))), ...annotationNodes(boardItems)];
     if (!draftNote) return base;
     const ghost: Comment = {
       id: "draft", projectId: "", number: 0, screenId: null, shotId: null, device: null, x: draftNote.x, y: draftNote.y, target: null, text: draftNote.text, author: { kind: viewer?.role === "guest" ? "guest" : "owner", name: viewer?.name ?? "You" },
       approval: "approved", status: "open", annotations: [], attachments: [], replies: [], taskIds: [], createdAt: "", updatedAt: "", resolvedAt: null, resolvedBy: null,
     };
     return [...base, { id: "note:draft", type: "note", position: { x: draftNote.x, y: draftNote.y }, data: { comment: ghost, draft: true }, draggable: false, selectable: false, zIndex: 3, initialWidth: 220, initialHeight: 90 }];
-  }, [nodes, draftNote, viewer, boardItems, work, compareRefs]);
+  }, [nodes, draftNote, viewer, boardItems, noItems]);
 
   // ---------------------------------------------------------------- camera
 
@@ -833,7 +836,28 @@ function BoardInner({ slug, route }: { slug: string; route: { kind: PageKind; sl
   // Sign-ins are the setup's: "Add sign-in" anywhere opens that section.
   const openSignIns = () => navigate(paths.setup(slug, "sign-ins"));
 
-  const ctx: BoardCtx | null = board
+  // The actions never change, and the context only when something in it does: every card on the board reads it.
+  const actions = useActions<BoardActions>({
+    // A pin click: fly only when the side panel opens with it (the canvas narrows and the pin may move off view).
+    openThread: (c) => openThread(c, !sidebarOpen),
+    openViewer,
+    flyToScreen,
+    startPin,
+    moveNode,
+    openTask,
+    markIntended: (shot, i) => void markIntended(shot, i),
+    recapture,
+    fixFlow: (f) => void fixFlow(f),
+    splitFlow: (f) => void splitFlow(f),
+    quarantine,
+    openAccounts: openSignIns,
+    moveToWork: (a) => void moveToWork(a),
+    hideApp: (app, hide) => hideApps([app], hide),
+    compare,
+    startNote,
+    fit,
+  });
+  const ctx = useSameObject<BoardCtx | null>(board
     ? {
         slug,
         projectId: board.project.id as Id,
@@ -857,27 +881,10 @@ function BoardInner({ slug, route }: { slug: string; route: { kind: PageKind; sl
         runsByFlow,
         flows,
         openCounts,
-        // A pin click: fly only when the side panel opens with it (the canvas narrows and the pin may move off view).
-        openThread: (c) => openThread(c, !sidebarOpen),
-        openViewer,
-        flyToScreen,
-        startPin,
-        moveNode,
-        openTask,
-        markIntended: (shot, i) => void markIntended(shot, i),
-        recapture,
-        fixFlow: (f) => void fixFlow(f),
-        splitFlow: (f) => void splitFlow(f),
-        quarantine,
-        openAccounts: openSignIns,
-        moveToWork: (a) => void moveToWork(a),
-        hideApp: (app, hide) => hideApps([app], hide),
-        compare,
-        startNote,
-        fit,
         designChanged,
+        ...actions,
       }
-    : null;
+    : null);
 
   // Floating panel (desktop): the composer, or the open thread next to its pin.
   let anchor: Anchor | null = null;

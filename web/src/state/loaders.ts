@@ -6,6 +6,7 @@
 import { api, errorMessage, pageParam, type CommentDraft } from "../api";
 import type { Comment, Id, PageRef, Reply, Run, Task } from "../../../src/shared/types";
 import { toast } from "../ui/toast";
+import { share } from "./share";
 import { applyTheme } from "./theme";
 import { IDLE, boardKey, getLoad, getState, keys, pageBoardKey, projectIdOf, screenKey, setLoad, setState } from "./store";
 
@@ -61,13 +62,13 @@ export const loadSettings = () =>
     },
   );
 
-export const loadProjects = () => load(keys.projects, () => api.projects(), (projects) => setState({ projects }));
+export const loadProjects = () => load(keys.projects, () => api.projects(), (projects) => setState((s) => ({ projects: share(s.projects, projects) })));
 
 export const loadT3 = () => load(keys.t3, () => api.t3Status(), (t3) => setState({ t3 }));
 
 export const loadCatalog = () => load(keys.catalog, () => api.t3Catalog(), (catalog) => setState({ catalog }));
 
-export const loadTables = () => load(keys.tables, () => api.tables(), (tables) => setState({ tables }));
+export const loadTables = () => load(keys.tables, () => api.tables(), (tables) => setState((s) => ({ tables: share(s.tables, tables) })));
 
 export const loadNotifications = () => load(keys.notifications, () => api.notifications(), (notifications) => setState({ notifications }));
 
@@ -81,18 +82,20 @@ export const loadBoard = (slug: string, ref?: string | null) =>
     () => api.board(slug, ref ?? undefined),
     (board) =>
       setState((s) => ({
-        boards: { ...s.boards, [boardKey(slug, ref)]: board },
-        git: !ref && board.git ? { ...s.git, [board.project.id]: { state: board.git, branch: s.git[board.project.id]?.branch ?? null } } : s.git,
+        boards: { ...s.boards, [boardKey(slug, ref)]: share(s.boards[boardKey(slug, ref)], board) },
+        git: !ref && board.git ? { ...s.git, [board.project.id]: { state: share(s.git[board.project.id]?.state, board.git), branch: s.git[board.project.id]?.branch ?? null } } : s.git,
       })),
   );
 
 /** A page's board (explore: the page lens · work: the scope with before/after). */
 export const loadPageBoard = (slug: string, page: PageRef, ref?: string | null) => {
   const key = pageParam(page);
-  return load(keys.pageBoard(slug, key, ref), () => api.pageBoard(slug, page, ref ?? undefined), (board) => setState((s) => ({ pageBoards: { ...s.pageBoards, [pageBoardKey(slug, key, ref)]: board } })));
+  return load(keys.pageBoard(slug, key, ref), () => api.pageBoard(slug, page, ref ?? undefined), (board) =>
+    setState((s) => ({ pageBoards: { ...s.pageBoards, [pageBoardKey(slug, key, ref)]: share(s.pageBoards[pageBoardKey(slug, key, ref)], board) } })),
+  );
 };
 
-export const loadPages = (slug: string) => load(keys.pages(slug), () => api.pages(slug), (list) => setState((s) => ({ pages: { ...s.pages, [slug]: list } })));
+export const loadPages = (slug: string) => load(keys.pages(slug), () => api.pages(slug), (list) => setState((s) => ({ pages: { ...s.pages, [slug]: share(s.pages[slug], list) } })));
 
 /** The project's setup (owner only). */
 export const loadSetup = (slug: string) => load(keys.setup(slug), () => api.setup(slug), (setup) => setState((s) => ({ setups: { ...s.setups, [setup.projectId]: setup } })));
@@ -106,15 +109,19 @@ export const loadGit = (slug: string) =>
     () => api.git(slug),
     (g) => {
       const id = projectIdOf(slug);
-      if (id) setState((s) => ({ git: { ...s.git, [id]: g } }));
+      if (id) setState((s) => ({ git: { ...s.git, [id]: share(s.git[id], g) } }));
     },
   );
 
 function upsertMany<T extends { id: Id; projectId: Id }>(field: "comments" | "tasks" | "runs", items: T[], replaceProject?: Id | null): void {
   setState((s) => {
-    const next: Record<Id, T> = { ...(s[field] as unknown as Record<Id, T>) };
-    if (replaceProject) for (const [id, v] of Object.entries(next)) if (v.projectId === replaceProject && !id.startsWith("tmp_")) delete next[id];
-    for (const it of items) next[it.id] = it;
+    const before = s[field] as unknown as Record<Id, T>;
+    const next: Record<Id, T> = {};
+    // What the list says as before stays the same object, and an unchanged list changes nothing.
+    for (const [id, v] of Object.entries(before)) if (!replaceProject || v.projectId !== replaceProject || id.startsWith("tmp_")) next[id] = v;
+    for (const it of items) next[it.id] = share(before[it.id], it);
+    const ids = Object.keys(next);
+    if (ids.length === Object.keys(before).length && ids.every((id) => next[id] === before[id])) return s;
     return { [field]: next } as Partial<typeof s>;
   });
 }
@@ -288,7 +295,7 @@ export async function replyOptimistic(slug: string, commentId: Id, text: string)
 // ---------------------------------------------------------------- store writers (used by actions and live events)
 
 export function upsertComment(c: Comment): void {
-  setState((s) => ({ comments: { ...s.comments, [c.id]: c } }));
+  setState((s) => ({ comments: { ...s.comments, [c.id]: share(s.comments[c.id], c) } }));
 }
 export function removeComment(id: Id): void {
   setState((s) => {
@@ -299,7 +306,7 @@ export function removeComment(id: Id): void {
   });
 }
 export function upsertTask(t: Task): void {
-  setState((s) => ({ tasks: { ...s.tasks, [t.id]: t } }));
+  setState((s) => ({ tasks: { ...s.tasks, [t.id]: share(s.tasks[t.id], t) } }));
 }
 export function removeTask(id: Id): void {
   setState((s) => {
@@ -310,7 +317,7 @@ export function removeTask(id: Id): void {
   });
 }
 export function upsertRun(r: Run): void {
-  setState((s) => ({ runs: { ...s.runs, [r.id]: r } }));
+  setState((s) => ({ runs: { ...s.runs, [r.id]: share(s.runs[r.id], r) } }));
 }
 
 // ---------------------------------------------------------------- generic action helper

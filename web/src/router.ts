@@ -313,6 +313,11 @@ export function useQueryParam(key: string): string | null {
   return useSyncExternalStore(subscribe, () => currentParams.get(key));
 }
 
+/** What `pick` makes of one query param; re-renders only when that changes. `pick` returns a primitive. */
+export function useQueryPick<T extends string | number | boolean | null>(key: string, pick: (value: string | null) => T): T {
+  return useSyncExternalStore(subscribe, () => pick(currentParams.get(key)));
+}
+
 const toInt = (s: string | null): number | null => (s !== null && /^-?\d+$/.test(s) ? Number(s) : null);
 
 /** The board query, typed. Re-renders when any of its params change. */

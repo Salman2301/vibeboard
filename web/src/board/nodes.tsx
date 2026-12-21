@@ -4,7 +4,7 @@ import { memo, useRef, useState, type MouseEvent as ReactMouseEvent } from "reac
 import { Handle, Position, useInternalNode, type EdgeProps, type NodeProps } from "@xyflow/react";
 import type { Annotation, AppInfo, BoardScreen, ElementMap, Flow, ScreenBadge, Shot } from "../../../src/shared/types";
 import { splitCount, splitPlan } from "../../../src/shared/flowsteps.ts";
-import { navigate, paths, useQueryParam } from "../router";
+import { navigate, paths, useQueryPick } from "../router";
 import { Badge, Button, Icon, Menu, ScreenBadgeChip, Tooltip, cx, plural, type IconName, type MenuItem } from "../ui";
 import { patchDraft, setCardRole, setSide, setUnfolded, toggleSection, useBoardUi, type ScreenSide } from "./boardStore";
 import { isCommentMark, pinForMark } from "./annotations";
@@ -27,6 +27,7 @@ import type { LaneNode as LaneNodeT, NoteNode as NoteNodeT, ScreenNode as Screen
 import { BUSY_TASK_STATES, isUnread, latestTask, pinState, truncate } from "./model";
 import { AnnotateSurface, Annotations, Pin } from "./Pins";
 import { RichText } from "./RichText";
+import { commentParts, scoped, textParts } from "./scoped";
 import { useNodeDrag } from "./useNodeDrag";
 import { ItemNodeComponent } from "./BoardItems";
 import { AnnotationNodeComponent } from "./Annotate";
@@ -232,7 +233,7 @@ function ScreenNodeView({ id, data }: NodeProps<ScreenNodeT>) {
   const chosenSide = useBoardUi((s) => s.sides[id]);
   const mode = useBoardUi((s) => s.mode);
   const arriveAt = useBoardUi((s) => (s.arrive?.id === id ? s.arrive.at : 0));
-  const focused = useQueryParam("screen") === id;
+  const focused = useQueryPick("screen", (v) => v === id);
   // Role variants: the card shows one role (its switcher; the primary by default), each column its device's key in it.
   const pickedRole = useBoardUi((s) => s.roles[id]);
   const variants = screen.variants;
@@ -412,7 +413,6 @@ function ShotColumn({ screen, app, col, role, frame, open, side, toggle, multi }
   const ink = useBoardUi((s) => s.ink);
   const stroke = useBoardUi((s) => s.stroke);
   const crumbHover = useBoardUi((s) => (draft ? s.crumbHover : null));
-  const selected = Number(useQueryParam("comment") ?? 0);
   const [loaded, setLoaded] = useState(false);
   // The element map (scroll containers, hidden selectors) loads on the first hover, as the element overlay's does.
   const [armed, setArmed] = useState(false);
@@ -423,6 +423,7 @@ function ShotColumn({ screen, app, col, role, frame, open, side, toggle, multi }
   const { map } = useShotMap(ctx.slug, shot?.capture ? shot.mapHash : null, armed);
   const flow = ctx.flows.get(screen.flowId);
   const pins = (ctx.pins.get(screen.id) ?? []).filter((c) => (c.device ?? "") === key);
+  const selected = useQueryPick("comment", (v) => pins.find((c) => String(c.number) === v)?.number ?? 0);
   const commenting = mode === "comment" && ctx.canComment && !ctx.readOnly;
   const selectedPin = pins.find((c) => c.number === selected) ?? null;
   const label = deviceLabel(col.device);
@@ -646,7 +647,13 @@ function ScrollMarks({ map }: { map: ElementMap }) {
   );
 }
 
-export const ScreenNodeComponent = memo(ScreenNodeView);
+export const ScreenNodeComponent = scoped(ScreenNodeView, (ctx, { id, data }) => [
+  ctx.flows.get(data.screen.flowId),
+  ctx.openCounts.get(id),
+  ctx.strays.get(id)?.join("\n"),
+  ctx.designChanged.has(id),
+  ...(ctx.pins.get(id) ?? []).flatMap((c) => commentParts(ctx, c)),
+]);
 
 // ---------------------------------------------------------------- lane
 
@@ -787,7 +794,7 @@ function LaneNodeView({ data }: NodeProps<LaneNodeT>) {
   );
 }
 
-export const LaneNodeComponent = memo(LaneNodeView);
+export const LaneNodeComponent = scoped(LaneNodeView, (ctx, { data }) => [ctx.flows, ctx.runsByFlow.get(data.lane.flow.id), data.lane.flow.proposedBy ? ctx.tasks[data.lane.flow.proposedBy] : null]);
 
 // ---------------------------------------------------------------- section band
 
@@ -846,7 +853,7 @@ function SectionNodeView({ data }: NodeProps<SectionNodeT>) {
   );
 }
 
-export const SectionNodeComponent = memo(SectionNodeView);
+export const SectionNodeComponent = scoped(SectionNodeView, () => []);
 
 // ---------------------------------------------------------------- sticky note
 
@@ -869,7 +876,7 @@ function SavedNote({ id, data }: { id: string; data: NoteNodeT["data"] }) {
   const c = data.comment;
   const task = latestTask(c, ctx.tasks);
   const state = pinState(c, task);
-  const selected = Number(useQueryParam("comment") ?? 0) === c.number;
+  const selected = useQueryPick("comment", (v) => Number(v ?? 0) === c.number);
   const drag = useNodeDrag(id, ctx.owner && !ctx.readOnly, () => ctx.openThread(c));
   return (
     <div
@@ -899,7 +906,7 @@ function SavedNote({ id, data }: { id: string; data: NoteNodeT["data"] }) {
   );
 }
 
-export const NoteNodeComponent = memo(NoteNodeView);
+export const NoteNodeComponent = scoped(NoteNodeView, (ctx, { data }) => (data.draft ? [] : [...commentParts(ctx, data.comment), ...textParts(ctx, data.comment.text)]));
 
 // ---------------------------------------------------------------- edge
 

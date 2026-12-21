@@ -1,5 +1,5 @@
 // Small helpers shared by the UI kit and the pages.
-import { useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 /** Join class names, skipping falsy ones: cx("btn", primary && "btn--primary"). */
 export function cx(...parts: (string | false | null | undefined | 0)[]): string {
@@ -55,6 +55,46 @@ export function useEvent<A extends unknown[], R>(fn: (...args: A) => R): (...arg
     ref.current = fn;
   });
   return useCallback((...args: A) => ref.current(...args), []);
+}
+
+/** A set of actions whose identities never change; each always calls the latest function of its name. */
+export function useActions<T extends object>(fns: T): T {
+  const ref = useRef(fns);
+  useLayoutEffect(() => {
+    ref.current = fns;
+  });
+  return useState(() => Object.fromEntries(Object.keys(fns).map((k) => [k, (...args: unknown[]) => (ref.current as Record<string, (...a: unknown[]) => unknown>)[k](...args)])) as T)[0];
+}
+
+/** `value`, but the same object as last time while every field is the same. */
+export function useSameObject<T extends object | null>(value: T): T {
+  const ref = useRef(value);
+  const prev = ref.current as Record<string, unknown> | null;
+  const next = value as Record<string, unknown> | null;
+  const keys = next ? Object.keys(next) : [];
+  if (!prev || !next || keys.length !== Object.keys(prev).length || keys.some((k) => !Object.is(prev[k], next[k]))) ref.current = value;
+  return ref.current;
+}
+
+/**
+ * How many rows of a long list to draw: a first screenful or two, then more each time the element given `more` comes
+ * near the view. Starts over when `key` changes (another filter, another search).
+ */
+export function useGrowing(total: number, key: string, step = 60): { shown: number; more: ((el: Element | null) => void) | null } {
+  const [state, setState] = useState({ key, shown: step });
+  const shown = state.key === key ? state.shown : step;
+  const watcher = useRef<IntersectionObserver | null>(null);
+  const more = useCallback(
+    (el: Element | null) => {
+      watcher.current?.disconnect();
+      watcher.current = null;
+      if (!el) return;
+      watcher.current = new IntersectionObserver((seen) => seen.some((e) => e.isIntersecting) && setState({ key, shown: shown + step * 2 }), { rootMargin: "1200px 0px" });
+      watcher.current.observe(el);
+    },
+    [key, shown, step],
+  );
+  return { shown: Math.min(shown, total), more: shown < total ? more : null };
 }
 
 /** Run `fn` on an interval while mounted (null pauses). */
