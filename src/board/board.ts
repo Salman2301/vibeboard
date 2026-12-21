@@ -5,7 +5,7 @@
 // screen (desktop, mobile...) has its own versions; "" is the app's primary device. A screen is
 // recorded by the flow that owns it (screens.flow_id): another flow's shot of it on the way to
 // its own screen is a pass-through, kept only for its element map's route and links.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import type { VibeBoardConfig } from "../shared/config.ts";
@@ -13,6 +13,7 @@ import type { Board, BoardScreen, DesignSystem, ElementMap, Flow, FlowHealth, Fl
 import { deviceOf, isRoleVariant, variantKey } from "../shared/variants.ts";
 import { HttpError } from "../core/context.ts";
 import type { BoardService, Ctx, DiscoveredFlow, IngestInput, IngestResult } from "../core/context.ts";
+import { DbMemo } from "../core/memo.ts";
 import { newId, now, parseJson, titleFromId, toJson } from "../core/util.ts";
 import { accountEnv, accountsFile, listAccounts } from "../runner/accounts.ts";
 import { sameCaptureKey } from "../runner/capture-key.ts";
@@ -108,10 +109,13 @@ export interface BoardDeps {
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 /** Guests reuse a worktree page's git state this long (their reads never force a status each); owners read it fresh. */
 const GUEST_PAGE_STATE_MS = 5_000;
+/** An unchanged board is worked out again after this: "new" wears off with time. */
+const BOARD_KEPT_MS = 30_000;
 
 export class BoardServiceImpl implements BoardService {
   private deps: BoardDeps;
   private assembler: BoardAssembler;
+  private memo: DbMemo;
   private ingests = new Map<Id, Promise<unknown>>();
   private mapSourceCache = new Map<string, string[]>();
   /** The newest git state of each worktree page's checkout (real path), for guests' reads. */
@@ -121,6 +125,7 @@ export class BoardServiceImpl implements BoardService {
 
   constructor(deps: BoardDeps) {
     this.deps = deps;
+    this.memo = new DbMemo(deps.ctx.db);
     this.assembler = new BoardAssembler({
       db: deps.ctx.db,
       git: deps.git,
@@ -146,6 +151,20 @@ export class BoardServiceImpl implements BoardService {
   }
 
   // ------------------------------------------------------------ board and screens
+
+  /**
+   * The working board as the web app reads it: the last one until the database, the checkout's git state, the config or
+   * the saved accounts change. Shared, so read only.
+   */
+  async sharedBoard(projectId: Id, viewer: Viewer): Promise<Board> {
+    const project = this.deps.projects.get(projectId);
+    const state = await this.deps.states.get(project.id).catch(() => null);
+    let accounts = 0;
+    try {
+      accounts = statSync(accountsFile(this.deps.ctx.home, project.id)).mtimeMs;
+    } catch {}
+    return this.memo.get(`${project.id} ${viewer.role === "owner" ? "" : JSON.stringify(viewer)}`, [state, this.deps.projects.lastGoodConfig(project.id), accounts], BOARD_KEPT_MS, () => this.boardFor(project.id, {}, viewer));
+  }
 
   board(projectId: Id, lens: { ref?: string; pageId?: Id; guest?: boolean } = {}): Promise<Board> {
     return this.boardFor(projectId, lens, null);

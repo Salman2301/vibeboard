@@ -18,6 +18,7 @@ import { mkdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import type { Logger } from "../core/context.ts";
+import { readHead } from "../core/git-head.ts";
 import { now, parseJson, toJson } from "../core/util.ts";
 import type { ClaimResult, ResumeResult, StationRecord } from "../shared/stations.ts";
 import type { Id } from "../shared/types.ts";
@@ -413,8 +414,10 @@ export class Stations {
   /** What a station's folder has checked out: its branch (null when detached) and commit; null when it is not made. */
   async head(path: string): Promise<{ branch: string | null; sha: string } | null> {
     if (!existsSync(join(path, ".git"))) return null;
-    const sha = await this.#resolve(path, "HEAD");
-    return sha ? { branch: await this.#branch(path), sha } : null;
+    const read = readHead(path);
+    if (read) return read.sha ? { branch: read.branch, sha: read.sha } : null;
+    const [sha, branch] = await Promise.all([this.#resolve(path, "HEAD"), this.#branch(path)]);
+    return sha ? { branch, sha } : null;
   }
 
   async #git(cwd: string, args: string[]): Promise<string> {

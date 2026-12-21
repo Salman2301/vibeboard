@@ -252,7 +252,7 @@ export class StationService implements StationsApi {
     if (!api) return off("No local stack");
     let status: LocalEnvStatus;
     try {
-      status = await api.status(projectId);
+      status = await api.status(projectId, { recent: true });
     } catch {
       return off("No local stack");
     }
@@ -292,13 +292,12 @@ export class StationService implements StationsApi {
     // Every station the project may have, and any beyond that a thread is still in (the limit was lowered since).
     const count = Math.max(max, ...records.map((r) => r.slot + 1), 0);
     const slots = count > 0 ? warm.slots(projectId, count) : [];
-    const list: StationView[] = [];
-    for (const slot of slots) list.push(await this.#station(projectId, config, slot, records));
+    const [list, stack] = await Promise.all([Promise.all(slots.map((slot) => this.#station(projectId, config, slot, records))), this.stack(projectId)]);
     const waiting = this.#tasks(projectId)
       .filter((t) => t.station?.desk?.state === "waiting")
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
       .map((t) => threadOf(t, t.createdAt));
-    return { projectId, slug: project.slug, name: project.name, enabled: max > 0, max, stations: list, waiting, stack: await this.stack(projectId) };
+    return { projectId, slug: project.slug, name: project.name, enabled: max > 0, max, stations: list, waiting, stack };
   }
 
   async #station(projectId: Id, config: VibeBoardConfig | null, slot: { slot: number; path: string; busy: boolean; sha: string | null; ref: string | null }, records: StationRecord[]): Promise<StationView> {

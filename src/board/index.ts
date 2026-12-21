@@ -108,7 +108,7 @@ export const module: Module = {
     registerBoardMcp(mcp, { ctx, projects, board, images });
     registerMapRoutes(ctx, router, maps);
     registerMapsMcp(ctx, mcp, maps);
-    const designSystem = new DesignService({ ctx, projects, git, board, maps });
+    const designSystem = new DesignService({ ctx, projects, git, board, maps, states });
     registerDesignRoutes(router, designSystem);
     board.designSystem = (projectId) => designSystem.designSystem(projectId);
     registerBoardItemRoutes(router, new BoardItems(ctx));

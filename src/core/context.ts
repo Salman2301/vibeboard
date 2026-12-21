@@ -488,7 +488,7 @@ export interface CommentInput {
 }
 
 export interface CommentsService {
-  list(projectId: Id, filter?: { status?: "open" | "resolved" | "all"; approval?: Approval | "all"; screenId?: string }): Comment[];
+  list(projectId: Id, filter?: { status?: "open" | "resolved" | "all"; approval?: Approval | "all"; screenId?: string | null }): Comment[];
   get(id: Id): Comment;
   create(projectId: Id, input: CommentInput, author: Author): Comment;
   update(id: Id, patch: { text?: string; annotations?: Annotation[]; x?: number; y?: number }): Comment;

@@ -9,13 +9,9 @@ import type { RunnerServiceImpl } from "./service.ts";
 export function registerStationRoutes(router: Router, runner: RunnerServiceImpl, ctx: Ctx): void {
   router.get("/api/p/:project/stations", (rc) => runner.stations.view(rc.project().id));
   router.get("/api/stations", async () => {
-    const views: StationsView[] = [];
-    for (const project of ctx.services.projects.list()) {
-      // A project whose config cannot be read has no stations to show; the others still do.
-      const view = await runner.stations.view(project.id).catch(() => null);
-      if (view) views.push(view);
-    }
-    return views;
+    // A project whose config cannot be read has no stations to show; the others still do.
+    const views = await Promise.all(ctx.services.projects.list().map((project) => runner.stations.view(project.id).catch(() => null)));
+    return views.filter((view): view is StationsView => view !== null);
   });
   router.post("/api/p/:project/stations/warm", (rc) => {
     const project = rc.project();

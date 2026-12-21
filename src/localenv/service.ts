@@ -103,7 +103,10 @@ export class LocalEnvServiceImpl implements LocalEnvApi {
   readonly #platform: NodeJS.Platform;
   readonly #running = new Map<Id, { action: LocalEnvAction; command: string; startedAt: string; done: Promise<void> }>();
   #docker: { at: number; status: DockerStatus } | null = null;
+  #dockerAsked: Promise<DockerStatus> | null = null;
   readonly #stacks = new Map<Id, { at: number; status: StackStatus }>();
+  /** The newest `compose ps` of each project; forgotten when its stack is acted on. */
+  readonly #listed = new Map<Id, { key: string; at: number; result: ReturnType<LocalEnvRunner> }>();
   readonly #lastStack = new Map<Id, StackStatus>();
   readonly #watched = new Map<Id, number>();
   readonly #signature = new Map<Id, string>();
@@ -118,9 +121,18 @@ export class LocalEnvServiceImpl implements LocalEnvApi {
 
   async docker(fresh = false): Promise<DockerStatus> {
     if (!fresh && this.#docker && Date.now() - this.#docker.at < DOCKER_CACHE_MS) return this.#docker.status;
-    const status = await dockerStatus(this.#run, { platform: this.#platform, ...(this.#platform === "darwin" ? {} : { apps: [] }) });
-    this.#docker = { at: Date.now(), status };
-    return status;
+    // Every project's view asks at once: one question answers them all.
+    if (!fresh && this.#dockerAsked) return this.#dockerAsked;
+    const asked = dockerStatus(this.#run, { platform: this.#platform, ...(this.#platform === "darwin" ? {} : { apps: [] }) }).then((status) => {
+      this.#docker = { at: Date.now(), status };
+      return status;
+    });
+    this.#dockerAsked = asked;
+    try {
+      return await asked;
+    } finally {
+      if (this.#dockerAsked === asked) this.#dockerAsked = null;
+    }
   }
 
   /** The project, its config's localEnv (null when the config is missing or broken) and what detection found. */
@@ -165,7 +177,7 @@ export class LocalEnvServiceImpl implements LocalEnvApi {
     return problem ? { code: production ? "production_data" : "local_env_required", message: problem } : null;
   }
 
-  async status(projectId: Id, opts: { fresh?: boolean } = {}): Promise<LocalEnvStatus> {
+  async status(projectId: Id, opts: { fresh?: boolean; recent?: boolean } = {}): Promise<LocalEnvStatus> {
     const { project, configured, detected } = this.#context(projectId);
     const { plan, source } = planOf(configured, detected, project.root);
     const prefs = this.#prefs(project.id);
@@ -174,7 +186,7 @@ export class LocalEnvServiceImpl implements LocalEnvApi {
     let servicesUnknown: string | null = null;
     if (docker.running && docker.compose.available && (plan.compose.length || detected.compose.length)) {
       const files = plan.compose.length ? plan.compose : detected.compose.slice(0, 1);
-      const ps = await this.#run("docker", ["compose", ...this.#target(prefs, files), "ps", "--all", "--format", "json"], { cwd: project.root, timeoutMs: PS_TIMEOUT_MS });
+      const ps = await this.#ps(project, this.#target(prefs, files), opts.recent === true);
       if (ps.code === 0) services = parseComposePs(ps.stdout);
       // A hung engine is not a stopped stack: say so instead of "down" (and a Start that would hang the same way).
       else servicesUnknown = composePsProblem(ps);
@@ -200,6 +212,17 @@ export class LocalEnvServiceImpl implements LocalEnvApi {
       adopted: prefs.adopted,
       signups: signupStats(signupsFile(this.#ctx.home, project.id)),
     };
+  }
+
+  /** `docker compose ps` of the project's stack; with `recent`, one asked up to STACK_CACHE_MS ago (or being asked now) will do. */
+  #ps(project: Project, target: string[], recent: boolean): ReturnType<LocalEnvRunner> {
+    const key = target.join("\0");
+    const last = this.#listed.get(project.id);
+    if (recent && last && last.key === key && Date.now() - last.at < STACK_CACHE_MS) return last.result;
+    const result = this.#run("docker", ["compose", ...target, "ps", "--all", "--format", "json"], { cwd: project.root, timeoutMs: PS_TIMEOUT_MS });
+    this.#listed.set(project.id, { key, at: Date.now(), result });
+    result.catch(() => this.#listed.delete(project.id));
+    return result;
   }
 
   /** `-p <adopted project>` while a stack is adopted, else the compose files. */
@@ -542,6 +565,7 @@ export class LocalEnvServiceImpl implements LocalEnvApi {
   /** Tell the web app the stack may have changed (after up, down, adopt). */
   #changed(projectId: Id): void {
     this.#stacks.delete(projectId);
+    this.#listed.delete(projectId);
     this.#ctx.bus.emit({ type: "localenv.changed", projectId });
   }
 

@@ -166,7 +166,8 @@ export interface LocalEnvSummary {
 
 /** ctx.services.localEnv: what other modules use (the runner's captures, the seed task). */
 export interface LocalEnvApi {
-  status(projectId: Id, opts?: { fresh?: boolean }): Promise<LocalEnvStatus>;
+  /** `recent`: what the services were up to 5 seconds ago will do (a view that is asked for often). */
+  status(projectId: Id, opts?: { fresh?: boolean; recent?: boolean }): Promise<LocalEnvStatus>;
   /** Synchronous: reads files only. */
   summary(projectId: Id): LocalEnvSummary;
   /** The env captures merge into their dev servers and flows ({} while the local env is not in use). */

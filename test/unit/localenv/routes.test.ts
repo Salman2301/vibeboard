@@ -129,6 +129,29 @@ test("status: a docker compose ps that times out says Docker is not answering, n
   }
 });
 
+test("callers that a recent answer will do for share one docker compose ps; an action or a plain status asks again", async () => {
+  const fx = setup();
+  const asked = () => fx.run.calls.filter((c) => c.file === "docker" && c.args.includes("ps")).length;
+  try {
+    const [a, b] = await Promise.all([fx.service.status("p1", { recent: true }), fx.service.status("p1", { recent: true })]);
+    assert.deepEqual(a.services, b.services);
+    assert.equal(a.services[0].state, "running");
+    assert.equal(asked(), 1);
+    await fx.service.status("p1");
+    assert.equal(asked(), 2);
+    await fx.service.status("p1", { recent: true });
+    assert.equal(asked(), 2);
+    await fx.call("POST", "/up");
+    for (let i = 0; i < 200 && (await fx.service.status("p1", { recent: true })).running; i++) await new Promise((r) => setTimeout(r, 5));
+    const before = asked();
+    await fx.service.status("p1", { recent: true });
+    assert.equal(asked(), before);
+    assert.ok(before > 2, "asked again once the stack was started");
+  } finally {
+    fx.cleanup();
+  }
+});
+
 test("up runs in the project root, in the background, one action at a time", async () => {
   let release: () => void = () => {};
   const gate = new Promise<void>((r) => (release = r));

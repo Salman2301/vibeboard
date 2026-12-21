@@ -88,9 +88,8 @@ export function registerBoardRoutes(router: Router, deps: RouteDeps): void {
   const { ctx, projects, git, board, images } = deps;
 
   const summaries = async (list: Project[], viewer: Viewer): Promise<ProjectSummary[]> => {
-    const out: ProjectSummary[] = [];
-    for (const p of list) out.push(forViewer(await projects.summary(p.id), viewer));
-    return out;
+    const all = await Promise.all(list.map((p) => projects.summary(p.id)));
+    return all.map((p) => forViewer(p, viewer));
   };
 
   // ---------------------------------------------------------------- projects
@@ -221,7 +220,10 @@ export function registerBoardRoutes(router: Router, deps: RouteDeps): void {
 
   // ---------------------------------------------------------------- board, screens, images
 
-  router.get("/api/p/:project/board", (rc) => board.boardFor(rc.project().id, { ref: rc.query.get("ref") ?? undefined }, rc.viewer), { access: "viewer" });
+  router.get("/api/p/:project/board", (rc) => {
+    const ref = rc.query.get("ref");
+    return ref ? board.boardFor(rc.project().id, { ref }, rc.viewer) : board.sharedBoard(rc.project().id, rc.viewer);
+  }, { access: "viewer" });
 
   router.get(
     "/api/p/:project/screens/:screen",

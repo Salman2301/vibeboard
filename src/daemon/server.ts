@@ -1,13 +1,15 @@
 // The daemon's HTTP front: viewer resolution, CSRF guard, API routes, /mcp, the live event stream,
 // guest link landing and the web app.
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { gzip } from "node:zlib";
 import type { ReplayBus } from "../core/bus.ts";
 import { HttpError, type Ctx } from "../core/context.ts";
+import { jsonOf } from "../core/memo.ts";
 import type { Viewer } from "../shared/types.ts";
 import { appendSetCookie, clearCookie, serializeCookie, isHttpsRequest } from "./cookies.ts";
 import { HttpRouter, RequestContext, checkAccess } from "./router.ts";
 import { serveEvents } from "./sse.ts";
-import { sendText, serveStatic } from "./static.ts";
+import { MIN_COMPRESSED, sendText, serveStatic, wantsCompressed } from "./static.ts";
 import { ANONYMOUS_VIEWER, GUEST_COOKIE, isLocalHostHeader, isLoopbackAddress, resolveViewer, type ViewerDeps } from "./viewer.ts";
 
 /** What the daemon needs from the MCP server (src/mcp/server.ts). */
@@ -275,12 +277,22 @@ export function errorStatus(err: unknown): number {
 }
 
 export function sendJson(res: ServerResponse, status: number, body: unknown): void {
-  const text = JSON.stringify(body) ?? "null";
-  res.writeHead(status, {
-    "content-type": "application/json; charset=utf-8",
-    "content-length": Buffer.byteLength(text),
-    "cache-control": "no-store",
-  });
+  const text = jsonOf(body);
+  const headers = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
+  if (text.length >= MIN_COMPRESSED && res.req && wantsCompressed(res.req, "gzip")) {
+    gzip(text, { level: 5 }, (err, bytes) => {
+      if (res.headersSent || res.destroyed) return;
+      if (err) {
+        res.writeHead(status, headers);
+        res.end(text);
+        return;
+      }
+      res.writeHead(status, { ...headers, "content-encoding": "gzip", vary: "accept-encoding", "content-length": bytes.length });
+      res.end(bytes);
+    });
+    return;
+  }
+  res.writeHead(status, { ...headers, "content-length": Buffer.byteLength(text) });
   res.end(text);
 }
 
