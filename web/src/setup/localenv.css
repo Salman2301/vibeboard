@@ -34,6 +34,7 @@
 .envchip.is-amber .envchip__dot { background: var(--status-needs-solid); }
 .envchip.is-red .envchip__dot { background: var(--status-error-solid); }
 .envchip--compact { flex: 0 1 auto; max-width: min(150px, 45%); }
+.pnav__head .envchip--compact { max-width: none; min-width: 24px; overflow: hidden; }
 .envpop { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); font-size: var(--text-sm); }
 .envpop p { margin: 0; }
 .envpop__lead { color: var(--text); }

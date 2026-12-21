@@ -77,6 +77,8 @@ html.is-resizing, html.is-resizing * { cursor: col-resize !important; user-selec
 .rail__projects::-webkit-scrollbar { display: none; }
 .rail__skeleton { flex: none; }
 .rail__project { position: relative; display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 11px; }
+/* A dark project icon keeps an edge on the ink. */
+.rail__project .monogram { box-shadow: 0 0 0 1px var(--border); }
 .rail__project .monogram { transition: transform var(--duration-fast) var(--ease-spring), box-shadow var(--duration-fast) var(--ease-standard), border-radius var(--duration-fast) var(--ease-standard); }
 .rail__project:hover .monogram { transform: translateY(-1px); }
 .rail__project.is-active .monogram { box-shadow: 0 0 0 2px var(--frame), 0 0 0 4px var(--accent); }
@@ -114,7 +116,7 @@ html.is-resizing, html.is-resizing * { cursor: col-resize !important; user-selec
 @keyframes pnav-in { from { opacity: 0; transform: translateX(-12px); } }
 .pnav__head { flex: none; display: flex; align-items: center; gap: var(--space-2); height: calc(var(--topbar-h) + 12px); padding: 6px var(--space-2) 0 var(--space-3); }
 /* The project name is the project switcher. */
-.pnav__project { flex: 1 1 auto; min-width: 72px; display: flex; flex-direction: column; padding: 4px 6px; margin-left: -6px; border-radius: var(--radius-md); line-height: 1.2; text-align: left; transition: background-color var(--duration-fast); }
+.pnav__project { flex: 1 0 auto; max-width: calc(100% - 76px); min-width: 72px; display: flex; flex-direction: column; padding: 4px 6px; margin-left: -6px; border-radius: var(--radius-md); line-height: 1.2; text-align: left; transition: background-color var(--duration-fast); }
 .pnav__project:hover, .pnav__project.is-pressed { background: var(--surface-3); }
 .pnav__name-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .pnav__chev { color: var(--text-faint); }

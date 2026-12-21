@@ -189,7 +189,7 @@ a.stat:hover { background: var(--surface-3); color: var(--text); border-color: v
   position: relative; display: flex; justify-content: center; height: 300px; margin: 0; padding: 44px 32px 0; list-style: none; overflow: hidden;
   border-radius: 26px; background: color-mix(in oklab, var(--project) 20%, var(--bg));
 }
-.home-strip--empty { align-items: center; justify-content: center; gap: 8px; padding: 0; color: var(--text); font-size: var(--text-md); }
+.home-strip--empty { height: 140px; align-items: center; justify-content: center; gap: 8px; padding: 0; color: var(--text); font-size: var(--text-md); }
 /* The newest in front; the others lean out from behind it. */
 .home-strip__item { position: relative; flex: none; height: 300px; transition: transform var(--duration-slow) var(--ease-spring); }
 .home-strip__item + .home-strip__item { margin-left: -84px; }
@@ -224,6 +224,7 @@ a.stat:hover { background: var(--surface-3); color: var(--text); border-color: v
   .t3connect__desc { display: none; }
   .home-card__root { display: none; }
   .home-strip, .home-strip__item { height: 240px; }
+  .home-strip--empty { height: 120px; }
   .home-strip { padding: 32px 20px 0; }
   .home-add { min-height: 140px; }
   .needs__list { grid-auto-columns: minmax(250px, 82vw); margin: 0 calc(-1 * var(--space-4)); padding: 4px var(--space-4) var(--space-4); scroll-padding: 0 var(--space-4); }
