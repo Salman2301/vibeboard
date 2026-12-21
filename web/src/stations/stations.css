@@ -5,7 +5,7 @@
 
 .stn-strip {
   flex: none; display: flex; align-items: center; gap: 2px; height: 30px; min-width: 0; padding: 0 var(--space-2);
-  border-top: 1px solid var(--border); background: var(--surface); color: var(--text-muted); font-size: var(--text-sm);
+  background: var(--bg); color: var(--text-muted); font-size: var(--text-sm);
 }
 .stn-strip__space { flex: 1; min-width: var(--space-2); }
 .stn-strip__note { padding: 0 var(--space-2); color: var(--text-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

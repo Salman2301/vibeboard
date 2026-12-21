@@ -69,7 +69,7 @@ export function ProjectRail({ footer }: { footer?: ReactNode }) {
   const { data: tables } = useTables();
   const down = owner ? (tables?.tables.filter((t) => t.health === "unhealthy" || t.health === "missing").length ?? 0) : 0;
   return (
-    <nav className="rail" aria-label="Projects and pages">
+    <nav className="rail on-ink" aria-label="Projects and pages">
       <ActivityLogo homeActive={route.name === "home"} />
       <div className="rail__sep" />
       <div className="rail__projects">

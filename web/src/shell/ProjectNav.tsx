@@ -29,7 +29,7 @@ export function ProjectNav({ slug, overlay, headerExtra }: { slug: string; overl
   const items = useProjectMenuItems(slug);
   const floats = useShell((s) => s.navFloats);
   return (
-    <nav className={cx("pnav", overlay && "pnav--overlay")} aria-label="Pages">
+    <nav className={cx("pnav on-ink", overlay && "pnav--overlay")} aria-label="Pages">
       <header className="pnav__head">
         <Menu
           label="Switch project"
