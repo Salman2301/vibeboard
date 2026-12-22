@@ -18,9 +18,9 @@ of user flows, and ties each one to the commit it came from. A comment pinned on
 checkout and the result appears as a *try* next to the screen. You compare the tries, apply the one you like, and
 Vibeboard lands it on the branch the screenshot came from.
 
-[![Vibeboard on ProShop, a real e-commerce app: the board zooms in on its screens, then one screen opens with the steps that led to it](docs/images/showcase/vibeboard-walkthrough.gif)](docs/images/showcase/vibeboard-walkthrough.mp4)
+**A one-minute walkthrough**, on real open-source apps:
 
-*Vibeboard on real open-source apps. Click for the full one-minute walkthrough.*
+https://github.com/user-attachments/assets/bfef3a1b-12c5-4966-8dfe-939e76d8b52e
 
 | | |
 | --- | --- |
