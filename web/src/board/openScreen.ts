@@ -55,12 +55,17 @@ export function urlOn(server: Pick<DevServer, "url" | "state">, path: string): {
   }
 }
 
-/** What an open session's card says about its run. `device`: the simulator's name (null for web). */
+/** What a platform's table is called in copy: a test browser, an iOS simulator or an Android emulator. */
+export function tableWord(platform: Platform): "test browser" | "simulator" | "emulator" {
+  return platform === "web" ? "test browser" : platform === "android" ? "emulator" : "simulator";
+}
+
+/** What an open session's card says about its run. `device`: the simulator's or emulator's name (null for web). */
 export function sessionStatus(
   run: Pick<Run, "status" | "interactive" | "progress"> | null,
   o: { title: string; platform: Platform; device: string | null; busy?: "done" | "restart" | null; heldBy?: string[] },
 ): { headline: string; ready: boolean; progress: number | null; stoppedAt: string | null } {
-  const table = o.platform === "web" ? "test browser" : "simulator";
+  const table = tableWord(o.platform);
   const ready = !!run && run.status === "running" && run.interactive;
   const p = run?.progress;
   const steps = p?.stepCount ? `step ${Math.min(p.stepIndex, p.stepCount)}/${p.stepCount}` : p?.stepIndex ? `step ${p.stepIndex}` : null;
@@ -70,7 +75,7 @@ export function sessionStatus(
   else if (!run || run.status === "queued") headline = `Waiting for a ${table} for ${o.title}${o.heldBy?.length ? `: in use by ${o.heldBy.join(" and ")}` : ""}`;
   else if (run.status === "leasing") headline = `Getting a ${table} for ${o.title}`;
   else if (run.status === "preparing") headline = `Starting the dev servers for ${o.title}`;
-  else if (ready) headline = `Ready: test it in the ${o.platform === "web" ? "browser" : "simulator"}`;
+  else if (ready) headline = `Ready: test it in the ${o.platform === "web" ? "browser" : table}`;
   else headline = `Opening ${o.title} ${o.device ? `on ${o.device}` : `in the ${table}`}${steps ? ` · ${steps}` : ""}`;
   return {
     headline,

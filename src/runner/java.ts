@@ -21,6 +21,9 @@ export function javaCandidates(env: NodeJS.ProcessEnv = process.env, platform: N
     if (res.status === 0 && res.stdout.trim()) out.push({ home: res.stdout.trim(), via: "java_home" });
   }
   for (const home of ["/opt/homebrew/opt/openjdk@17", "/usr/local/opt/openjdk@17", "/opt/homebrew/opt/openjdk", "/usr/local/opt/openjdk"]) out.push({ home, via: "Homebrew" });
+  // Android Studio ships a JDK (its JBR): enough for Maestro and avdmanager on a machine set up for Android.
+  const studio = platform === "darwin" ? ["/Applications/Android Studio.app/Contents/jbr/Contents/Home"] : platform === "linux" ? ["/opt/android-studio/jbr", ...(env.HOME ? [join(env.HOME, "android-studio", "jbr")] : [])] : [];
+  for (const home of studio) out.push({ home, via: "Android Studio" });
   return out;
 }
 

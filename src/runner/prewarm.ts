@@ -347,7 +347,7 @@ export class Prewarmer {
 
   /**
    * Open a device at each warm screen of the apps a warm-up is for: warm on send, the commented app (else the first web
-   * app); otherwise every app. Apps that cannot (custom runner, Android, no screen yet) get a skipped entry with the reason.
+   * app); otherwise every app. Apps that cannot (custom runner, no screen yet) get a skipped entry with the reason.
    */
   async #warmDevices(project: Project, config: VibeBoardConfig, checkout: string, input: { sha?: string; app?: string }, others: string[] = []): Promise<void> {
     const host = this.#deps.sessions;
@@ -503,7 +503,6 @@ function firstWebApp(config: VibeBoardConfig): string | undefined {
 /** Why an app warms no device, or null when it can. */
 function cannotWarm(app: AppConfig): string | null {
   if (app.runner === "custom") return `${app.title} runs a custom command: no device to warm`;
-  if (app.platform === "android") return "Android devices are not supported yet";
   return null;
 }
 

@@ -25,7 +25,7 @@ import { setMode, setViewerIntent } from "./boardStore";
 import { screenActions, screenPath, shareUrl, type ScreenAction } from "./menus";
 import { BoardContext, type BoardCtx } from "./context";
 import { OpenSessions, startOpenSession, type OpenRequest } from "./OpenSession";
-import { devServerFor, flowsReaching, screenPaths, signedInAs, urlOn } from "./openScreen";
+import { devServerFor, flowsReaching, screenPaths, signedInAs, tableWord, urlOn } from "./openScreen";
 import { RolesDialog, openRolesDialog } from "./RolesDialog";
 import { defaultKey, roleName, roleOfKey, variantLabel } from "./variants";
 import { elementLabel, hideTarget, hitTest } from "./elementPick";
@@ -366,7 +366,7 @@ export async function hideInCaptures(slug: string, selector: string, what: strin
 }
 
 interface ScreenMenuModel {
-  where: "test browser" | "simulator";
+  where: ReturnType<typeof tableWord>;
   icon: "monitor" | "phone";
   /** Flows that reach the screen, its home flow first. */
   flows: Flow[];
@@ -407,7 +407,7 @@ function useScreenMenuModel(target: ScreenMenuTarget): ScreenMenuModel {
     const r = roleOf(f);
     return r ? `signed in as ${roleName(r, roles ?? ctx?.board.roles)}` : signedInAs(f, roles);
   };
-  const where = web ? "test browser" : "simulator";
+  const where = tableWord(app?.platform ?? "web");
 
   let blocked: string | null = null;
   if (!app) blocked = "Unknown app";
@@ -471,7 +471,7 @@ function OpenConfirm() {
     close();
   };
   if (!req) return null;
-  const where = req.platform === "web" ? "test browser" : "simulator";
+  const where = tableWord(req.platform);
   return (
     <Dialog
       open={!!confirm}

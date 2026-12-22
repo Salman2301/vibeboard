@@ -91,7 +91,7 @@ export interface RunnerContext {
   /** Track a started process group so cancel and Free can kill it. */
   onSpawn: (pid: number) => void;
   progress: (p: RunnerProgress) => void;
-  /** Reboot only this table's simulator after a device error. */
+  /** Reboot only this table's simulator or emulator after a device error. */
   recoverDevice: (reason: string) => Promise<void>;
   retryReason: (reason: string) => void;
   /** Between flows: stop early so a waiting higher-priority run gets the table. */
@@ -111,6 +111,13 @@ const DEVICE_ERRORS: RegExp[] = [
   /AutoFill/i,
   /Unable to boot/i,
   /Simulator (?:is not|was not) booted/i,
+  // Android: the emulator dropped off adb, or Maestro's on-device driver died.
+  /(?:adb|error): device (?:'[^']*' )?(?:offline|not found)/i,
+  /adb: no devices\/emulators found/i,
+  /Device \S+ was requested, but it is not connected/i,
+  /StatusRuntimeException: UNAVAILABLE/,
+  /dadb[^\n]*(?:closed|refused|failed)/i,
+  /Android driver[^\n]*(?:unreachable|did not start|not responding|failed to start)/i,
 ];
 
 /** The first output line that looks like a device/driver failure (worth a reboot and retry). */

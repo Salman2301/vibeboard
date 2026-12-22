@@ -277,23 +277,47 @@ export function apiScript(scripts: Record<string, string>, webDirs: string[]): s
 
 const scriptsText = (pkg: PackageJson | undefined): string => Object.values(pkg?.scripts ?? {}).join(" ");
 
-function expoInfo(scan: Scan, dir: string): { scheme: string | null; appId: string | null } {
+interface MobileInfo {
+  scheme: string | null;
+  /** The iOS bundle identifier. */
+  iosId: string | null;
+  /** The Android package name. */
+  androidId: string | null;
+}
+
+function expoInfo(scan: Scan, dir: string): MobileInfo {
   const json = scan.appJsons.get(dir);
   const expo = (json && typeof json.expo === "object" && json.expo ? json.expo : json) as Record<string, unknown> | undefined;
   if (expo) {
     const scheme = Array.isArray(expo.scheme) ? (expo.scheme[0] as string) : typeof expo.scheme === "string" ? expo.scheme : null;
     const ios = expo.ios as { bundleIdentifier?: string } | undefined;
     const android = expo.android as { package?: string } | undefined;
-    return { scheme, appId: ios?.bundleIdentifier ?? android?.package ?? null };
+    return { scheme, iosId: ios?.bundleIdentifier ?? null, androidId: android?.package ?? null };
   }
-  return { scheme: null, appId: null };
+  return { scheme: null, iosId: null, androidId: null };
 }
 
-async function expoInfoFromCode(root: string, path: string): Promise<{ scheme: string | null; appId: string | null }> {
+async function expoInfoFromCode(root: string, path: string): Promise<MobileInfo> {
   const text = await readFile(join(root, path), "utf8").catch(() => "");
   const scheme = /scheme\s*:\s*["'`]([^"'`$]+)["'`]/.exec(text)?.[1] ?? null;
-  const appId = /bundleIdentifier\s*:\s*["'`]([^"'`$]+)["'`]/.exec(text)?.[1] ?? null;
-  return { scheme, appId };
+  const iosId = /bundleIdentifier\s*:\s*["'`]([^"'`$]+)["'`]/.exec(text)?.[1] ?? null;
+  const androidId = /\bpackage\s*:\s*["'`]([^"'`$]+)["'`]/.exec(text)?.[1] ?? null;
+  return { scheme, iosId, androidId };
+}
+
+/** A native Android project's applicationId (android/app/build.gradle or .kts), for a bare React Native app. */
+async function gradleApplicationId(root: string, dir: string): Promise<string | null> {
+  for (const file of ["build.gradle", "build.gradle.kts"]) {
+    const text = await readFile(join(root, dir, "android", "app", file), "utf8").catch(() => "");
+    const id = /applicationId\s*=?\s*["']([\w.]+)["']/.exec(text)?.[1];
+    if (id) return id;
+  }
+  return null;
+}
+
+/** The platform a detected mobile app captures on: iOS where Xcode can run (macOS), Android elsewhere. */
+export function mobilePlatform(host: NodeJS.Platform = process.platform): "ios" | "android" {
+  return host === "darwin" ? "ios" : "android";
 }
 
 async function gitignored(root: string, paths: string[]): Promise<Set<string>> {
@@ -363,8 +387,9 @@ async function playwrightTestDir(root: string, configPath: string): Promise<stri
   return posix.normalize(posix.join(posix.dirname(configPath), m[1])).replace(/^\.\/?/, "").replace(/\/$/, "") || ".";
 }
 
-export async function detectConfig(root: string, opts: { baseBranch: string }): Promise<{ config: VibeBoardConfig; notes: string[] }> {
+export async function detectConfig(root: string, opts: { baseBranch: string; host?: NodeJS.Platform }): Promise<{ config: VibeBoardConfig; notes: string[] }> {
   const notes: string[] = [];
+  const platform = mobilePlatform(opts.host);
   const scan = await scanRepo(root);
   const pm = packageManager(scan);
   const pnpm = await pnpmCommand(root, scan);
@@ -419,7 +444,7 @@ export async function detectConfig(root: string, opts: { baseBranch: string }): 
     appDirs.set(id, dir);
     const app: AppConfig = {
       title: mobileDirs.length === 1 ? "Mobile app" : `${basename(dir) || "Mobile"} app`,
-      platform: "ios",
+      platform,
       runner: "maestro",
       flowsDir: rel(dir, ".maestro"),
       exclude: ["subflows/**", "setup/**", "vibeboard/**", "config.yaml"],
@@ -428,7 +453,9 @@ export async function detectConfig(root: string, opts: { baseBranch: string }): 
     };
     if (info.scheme) app.scheme = info.scheme;
     else if (appKind === "expo-dev-client") notes.push(`${id}: no "scheme" found in app.json; set apps.${id}.scheme so the dev client can be opened by deep link.`);
-    if (info.appId) app.appId = info.appId;
+    if (platform === "android" && !info.androidId) info.androidId = await gradleApplicationId(root, dir);
+    const appId = platform === "android" ? (info.androidId ?? info.iosId) : (info.iosId ?? info.androidId);
+    if (appId) app.appId = appId;
     if (isExpo) {
       app.bundler = {
         kind: "metro",
@@ -443,7 +470,11 @@ export async function detectConfig(root: string, opts: { baseBranch: string }): 
     } else {
       notes.push(`${id}: bare React Native app in ${where}; bare builds load one Metro on 8081, so its runs are serialized. Configure "build" and "bundler" by hand.`);
     }
-    notes.push(`${id}: platform ios (Android is not supported yet: vibeboard drives iOS simulators and browsers).`);
+    notes.push(
+      platform === "ios"
+        ? `${id}: platform ios (iOS simulators). For Android emulators set "platform": "android"${info.androidId ? ` and "appId": "${info.androidId}"` : ""}; the same Maestro flows run on both.`
+        : `${id}: platform android (Android emulators: iOS simulators need macOS with Xcode).${appId ? "" : ` Set apps.${id}.appId to the Android package name.`}`,
+    );
     const env = envFor(dir);
     if (env.length > 0) app.envFiles = env;
     apps[id] = app;
@@ -542,7 +573,7 @@ export async function detectConfig(root: string, opts: { baseBranch: string }): 
     } else {
       const parent = dirname(mdir) === "." ? "" : dirname(mdir);
       const id = uniqueId(basename(parent) || "mobile", ids);
-      apps[id] = { title: titleCase(id), platform: "ios", runner: "maestro", flowsDir: mdir, exclude: ["subflows/**", "setup/**", "vibeboard/**", "config.yaml"], inputs: appInputs(parent, scan, byName, lockfile) };
+      apps[id] = { title: titleCase(id), platform, runner: "maestro", flowsDir: mdir, exclude: ["subflows/**", "setup/**", "vibeboard/**", "config.yaml"], inputs: appInputs(parent, scan, byName, lockfile) };
       notes.push(`${id}: Maestro flows in ${mdir} with no app detected next to them; set appId, build and bundler by hand.`);
     }
   }

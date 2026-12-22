@@ -4,6 +4,7 @@
 //   ${services.<n>.url} ${services.<n>.port}
 //   ${bundler.port} ${bundler.url}
 //   ${udid} ${deviceName} ${checkout} ${shotsDir} ${runDir} ${flows} ${appId}
+//   (Android: ${udid} is the emulator's adb serial, ${deviceName} its AVD name)
 import type { LocalEnvConfig } from "./localenv.ts";
 import type { Platform } from "./types.ts";
 
@@ -78,20 +79,26 @@ export interface AppConfig {
   appKind?: "expo-dev-client" | "expo-go" | "bare" | "web";
   /** URL scheme of the dev client (from app.json). */
   scheme?: string;
-  /** Mobile: the app id / bundle id. */
+  /** Mobile: the app id (iOS bundle id, Android package name). */
   appId?: string;
   /** Mobile tables. */
   tables?: {
     count: number;
-    /** e.g. com.apple.CoreSimulator.SimDeviceType.iPhone-17 */
+    /** iOS: e.g. com.apple.CoreSimulator.SimDeviceType.iPhone-17 · Android: an avdmanager device profile, e.g. pixel_9 (default: the newest Pixel). */
     deviceType?: string;
-    /** e.g. com.apple.CoreSimulator.SimRuntime.iOS-26-5 (default: newest installed) */
+    /**
+     * iOS: e.g. com.apple.CoreSimulator.SimRuntime.iOS-26-5 · Android: a system image, e.g.
+     * system-images;android-35;google_apis;arm64-v8a (default: the newest installed one this machine runs natively).
+     */
     runtime?: string;
     namePrefix?: string;
   };
-  /** How to get the dev build onto a simulator. */
+  /** How to get the dev build onto a simulator or emulator. */
   build?: {
-    /** A built .app path relative to the repo, or copy it from a simulator that has the app. */
+    /**
+     * A built app relative to the repo (iOS: a .app; Android: an .apk, or a folder of a base APK and its splits), or
+     * copy it from a device that has the app installed (a simulator's name or udid; a running emulator's AVD name or adb serial).
+     */
     app?: { path?: string; fromSimulator?: string };
     command?: string;
     /** Command whose stdout changes when a rebuild/reinstall is needed. */

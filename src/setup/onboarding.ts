@@ -166,7 +166,7 @@ export class OnboardingService {
 
   /**
    * Done when a warm slot is ready at the base branch (projects with warm checkouts) and every app that can warm a
-   * device has one held at a warm screen; apps that cannot (custom runner, Android, no screen yet) do not block.
+   * device has one held at a warm screen; apps that cannot (custom runner, no screen yet) do not block.
    * Once done it stays done (kept in setup.json): warm sessions end on their own, and setup is not undone by that.
    */
   #warm(projectId: Id, warmedAt: string | null): Part {
@@ -313,7 +313,7 @@ export function warmPart(status: WarmStatus | null): Part {
   const devices = status.devices ?? [];
   const screens = status.screens ?? [];
   const branch = status.base?.branch ?? null;
-  // Apps that can hold a device: a Playwright or Maestro app (not Android) with a warm screen.
+  // Apps that can hold a device: a Playwright or Maestro app with a warm screen.
   const warmable = screens.filter((s) => s.chosen.length > 0 && !devices.some((d) => d.app === s.app && d.state === "skipped" && !d.screenId));
   const cannot = devices.filter((d) => d.state === "skipped" && !d.screenId);
   if (!slots.length && !warmable.length) return { state: "skipped", reason: cannot[0]?.reason ?? status.note ?? "This project does not use a warm table", ...none };

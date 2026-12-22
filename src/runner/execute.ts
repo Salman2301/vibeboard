@@ -383,7 +383,8 @@ export async function executeRun(deps: ExecDeps, state: ActiveRun): Promise<RunE
     run.status = reason?.status ?? "failed";
     run.error = reason?.message ?? firstLine((err as Error).message);
     say(`${run.status}: ${reason?.message ?? (err as Error).message}`);
-    if (state.table.platform === "ios" && !reason && /simulator|xcrun|boot|device/i.test((err as Error).message)) deps.tables.setHealth(state.table.id, "unhealthy", firstLine((err as Error).message));
+    const deviceTable = state.table.platform === "ios" || state.table.platform === "android";
+    if (deviceTable && !reason && /simulator|emulator|xcrun|adb|avd|boot|device/i.test((err as Error).message)) deps.tables.setHealth(state.table.id, "unhealthy", firstLine((err as Error).message));
   } finally {
     clearTimeout(timer);
     warm?.release();
