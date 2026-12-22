@@ -119,10 +119,10 @@ export class ProjectsServiceImpl implements ProjectsService {
     let root: string | null = null;
     try {
       const cwd = statSync(path).isDirectory() ? path : dirname(path);
-      const common = execFileSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 5000 }).trim();
+      const common = execFileSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 5000, windowsHide: true }).trim();
       if (basename(common) === ".git") root = realpathOr(dirname(common));
       else {
-        const list = execFileSync("git", ["worktree", "list", "--porcelain"], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 5000 });
+        const list = execFileSync("git", ["worktree", "list", "--porcelain"], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 5000, windowsHide: true });
         const first = /^worktree (.+)$/m.exec(list)?.[1];
         root = first ? realpathOr(first) : null;
       }

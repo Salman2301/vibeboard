@@ -50,6 +50,7 @@ export function spawnDaemon(home: string): void {
   try {
     const child = spawn(process.execPath, [BIN_PATH, "serve", "--no-open"], {
       detached: true,
+      windowsHide: true,
       stdio: ["ignore", log, log],
       cwd: home,
       env: { ...process.env, VIBEBOARD_HOME: home },

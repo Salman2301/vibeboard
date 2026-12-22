@@ -11,7 +11,7 @@ import { fillTemplate, newId, now, sha256 } from "../core/util.ts";
 import type { PortSpec, ReadyCheck } from "../shared/config.ts";
 import type { DevServer, Id } from "../shared/types.ts";
 import type { PortAllocator } from "./ports.ts";
-import { stopGroup, tailLines, type ProcessAdapter } from "./procs.ts";
+import { shellFor, stopGroup, tailLines, type ProcessAdapter } from "./procs.ts";
 import { stripAnsi } from "./runlog.ts";
 
 export interface DevServerSpec {
@@ -347,7 +347,8 @@ export class DevServerManager {
     say(`${input.name}: starting on port ${port} in ${cwd}`);
     // The log is appended to across starts: the cause of a failed start is looked for in this start's part only.
     const logStart = fileSize(logFile);
-    const handle = this.deps.procs.spawn("/bin/sh", ["-c", command], { cwd, env: { ...process.env, ...env, PORT: String(port) }, logFile });
+    const shell = shellFor(command);
+    const handle = this.deps.procs.spawn(shell.file, shell.args, { cwd, env: { ...process.env, ...env, PORT: String(port) }, logFile });
     this.db.prepare("UPDATE dev_servers SET pid = ? WHERE id = ?").run(handle.pid, id);
     let exited: { code: number | null } | null = null;
     void handle.done.then((r) => {

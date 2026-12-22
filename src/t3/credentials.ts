@@ -65,7 +65,7 @@ export type ExecFn = (file: string, args: string[], opts: { timeoutMs: number })
 
 const execAsync: ExecFn = (file, args, opts) =>
   new Promise((resolve, reject) => {
-    execFile(file, args, { timeout: opts.timeoutMs, maxBuffer: 1 << 20 }, (error, stdout, stderr) => {
+    execFile(file, args, { timeout: opts.timeoutMs, maxBuffer: 1 << 20, windowsHide: true }, (error, stdout, stderr) => {
       if (error) reject(Object.assign(error, { stdout: String(stdout), stderr: String(stderr) }));
       else resolve({ stdout: String(stdout), stderr: String(stderr) });
     });

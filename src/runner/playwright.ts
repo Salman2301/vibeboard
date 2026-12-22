@@ -182,19 +182,34 @@ export const SHOT_RUNTIME = fileURLToPath(new URL("./shot-runtime.mjs", import.m
  * The checkout's own Playwright when it has one (its version, its browsers). Else vibeboard's, with
  * the bridge so the specs' `import ... from "@playwright/test"` resolves to that same copy.
  */
-export function playwrightBin(checkout: string, own = OWN_BIN): { file: string; prefix: string[]; env: Record<string, string> } {
+export function playwrightBin(checkout: string, own = OWN_BIN, platform: NodeJS.Platform = process.platform): { file: string; prefix: string[]; env: Record<string, string>; vibeboards: boolean } {
   let dir = resolve(checkout);
   for (let i = 0; i < 6; i++) {
     const bin = join(dir, "node_modules", ".bin", "playwright");
-    if (existsSync(bin)) return { file: bin, prefix: [], env: {} };
+    if (existsSync(bin)) return { ...runnable(bin, platform), env: {}, vibeboards: false };
     const parent = dirname(dir);
     if (parent === dir) break;
     dir = parent;
   }
-  if (!existsSync(own)) return { file: "npx", prefix: ["--no", "playwright"], env: {} };
+  if (!existsSync(own)) {
+    // npx is npx.cmd on Windows, which Node only starts through cmd.exe.
+    if (platform === "win32") return { file: process.env.ComSpec || "cmd.exe", prefix: ["/d", "/s", "/c", "npx", "--no", "playwright"], env: {}, vibeboards: false };
+    return { file: "npx", prefix: ["--no", "playwright"], env: {}, vibeboards: false };
+  }
   const nodePath = [dirname(dirname(own)), process.env.NODE_PATH].filter(Boolean).join(delimiter);
   const nodeOptions = [process.env.NODE_OPTIONS, `--import=${BRIDGE}`].filter(Boolean).join(" ");
-  return { file: own, prefix: [], env: { NODE_PATH: nodePath, NODE_OPTIONS: nodeOptions } };
+  return { ...runnable(own, platform), env: { NODE_PATH: nodePath, NODE_OPTIONS: nodeOptions }, vibeboards: true };
+}
+
+/**
+ * How to start a node_modules/.bin/playwright. On Windows that file is a shell script Windows cannot start: Node runs
+ * the package's cli.js instead (the one the script points at).
+ */
+export function runnable(bin: string, platform: NodeJS.Platform = process.platform): { file: string; prefix: string[] } {
+  if (platform !== "win32") return { file: bin, prefix: [] };
+  const modules = dirname(dirname(bin));
+  const cli = [join(modules, "@playwright", "test", "cli.js"), join(modules, "playwright", "cli.js")].find((p) => existsSync(p));
+  return cli ? { file: process.execPath, prefix: [cli] } : { file: bin, prefix: [] };
 }
 
 // ------------------------------------------------------------------ report
@@ -541,7 +556,7 @@ function runPlaywrightOnce(baseURL: string | null, open: OpenAt | null, stopAfte
     const storeEnv = store ? { NODE_PATH: [join(rc.checkout, "node_modules"), bin.env.NODE_PATH ?? process.env.NODE_PATH].filter(Boolean).join(delimiter) } : {};
     const run = playwrightInvocation({ wrapper, projects, files: present.map((j) => j.file), open, capture, stopAfter });
     const args = [...bin.prefix, ...run.args];
-    rc.log(`playwright test ${present.length} spec(s)${devices ? ` on ${devices.map((d) => d.id).join(", ")}` : ""}${baseURL ? ` against ${baseURL}` : ""}${open ? `, ${open.headed === false ? "headless" : "headed"}, stopping at ${open.shot}` : ""}${bin.file === OWN_BIN ? " (vibeboard's Playwright: the checkout has none)" : ""}`);
+    rc.log(`playwright test ${present.length} spec(s)${devices ? ` on ${devices.map((d) => d.id).join(", ")}` : ""}${baseURL ? ` against ${baseURL}` : ""}${open ? `, ${open.headed === false ? "headless" : "headed"}, stopping at ${open.shot}` : ""}${bin.vibeboards ? " (vibeboard's Playwright: the checkout has none)" : ""}`);
     let done = 0;
     rc.progress({ flowIndex: 0, flowId: present[0].flowId, step: null, stepIndex: 0, stepCount: null });
     const res = await rc.procs.exec(bin.file, args, {

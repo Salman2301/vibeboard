@@ -17,7 +17,7 @@ export function javaCandidates(env: NodeJS.ProcessEnv = process.env, platform: N
   const out: JavaCandidate[] = [];
   if (env.JAVA_HOME) out.push({ home: env.JAVA_HOME, via: "JAVA_HOME" });
   if (platform === "darwin") {
-    const res = spawnSync("/usr/libexec/java_home", ["-v", String(MIN_JAVA)], { encoding: "utf8", timeout: 15_000 });
+    const res = spawnSync("/usr/libexec/java_home", ["-v", String(MIN_JAVA)], { encoding: "utf8", timeout: 15_000, windowsHide: true });
     if (res.status === 0 && res.stdout.trim()) out.push({ home: res.stdout.trim(), via: "java_home" });
   }
   for (const home of ["/opt/homebrew/opt/openjdk@17", "/usr/local/opt/openjdk@17", "/opt/homebrew/opt/openjdk", "/usr/local/opt/openjdk"]) out.push({ home, via: "Homebrew" });
@@ -28,7 +28,7 @@ export function javaCandidates(env: NodeJS.ProcessEnv = process.env, platform: N
 export function probeJava(home: string): { major: number } | { error: string } {
   const java = join(home, "bin", "java");
   if (!existsSync(java)) return { error: "no bin/java" };
-  const res = spawnSync(java, ["-version"], { encoding: "utf8", timeout: 15_000 });
+  const res = spawnSync(java, ["-version"], { encoding: "utf8", timeout: 15_000, windowsHide: true });
   // EBADARCH (86): built for another CPU, e.g. an x86_64 JDK on Apple silicon without Rosetta.
   if (res.error) return { error: (res.error as NodeJS.ErrnoException).errno === -86 ? "Bad CPU type in executable (built for another architecture)" : res.error.message };
   const out = `${res.stderr ?? ""}${res.stdout ?? ""}`;

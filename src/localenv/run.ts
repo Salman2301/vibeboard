@@ -6,6 +6,13 @@ import { spawn } from "node:child_process";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { pnpmAllowBuilds } from "../core/util.ts";
+import { shellFor } from "../platform/shell.ts";
+
+/**
+ * Commands run in a process group of their own, so a timeout ends their children too. Not on Windows: there a
+ * detached command has no console, so each console program it starts (docker's plugins) opens a window of its own.
+ */
+const OWN_GROUP = process.platform !== "win32";
 
 export interface RunOptions {
   cwd: string;
@@ -65,20 +72,21 @@ export const runCommand: LocalEnvRunner = (file, args, opts) =>
     };
     let child: ReturnType<typeof spawn>;
     try {
-      child = spawn(file, args, { cwd: opts.cwd, env: { ...process.env, PATH: dockerPath(), ...opts.env }, stdio: ["ignore", "pipe", "pipe"], detached: true });
+      child = spawn(file, args, { cwd: opts.cwd, env: { ...process.env, PATH: dockerPath(), ...opts.env }, stdio: ["ignore", "pipe", "pipe"], detached: OWN_GROUP, windowsHide: true });
     } catch (err) {
       resolve({ code: 126, output: `${file}: ${(err as Error).message}`, stdout: "", timedOut: false, truncated: false });
       return;
     }
-    const kill = () => {
+    const signal = (sig: NodeJS.Signals) => {
       try {
-        if (child.pid) process.kill(-child.pid, "SIGTERM");
+        if (!child.pid) return;
+        if (OWN_GROUP) process.kill(-child.pid, sig);
+        else child.kill(sig);
       } catch {}
-      setTimeout(() => {
-        try {
-          if (child.pid) process.kill(-child.pid, "SIGKILL");
-        } catch {}
-      }, 3_000).unref();
+    };
+    const kill = () => {
+      signal("SIGTERM");
+      setTimeout(() => signal("SIGKILL"), 3_000).unref();
     };
     const timer = setTimeout(() => {
       timedOut = true;
@@ -97,8 +105,9 @@ export const runCommand: LocalEnvRunner = (file, args, opts) =>
     });
   });
 
-/** A shell command line (the project's up/down/seed), run by /bin/sh. */
+/** A shell command line (the project's up/down/seed), run by this machine's shell (/bin/sh; Git's sh on Windows). */
 export function shell(run: LocalEnvRunner, command: string, opts: RunOptions): Promise<RunResult> {
   // A project script run with pnpm 11 installs missing dependencies first, and fails on their build scripts.
-  return run("/bin/sh", ["-c", command], { ...opts, env: { ...pnpmAllowBuilds(opts.cwd), ...opts.env } });
+  const sh = shellFor(command);
+  return run(sh.file, sh.args, { ...opts, env: { ...pnpmAllowBuilds(opts.cwd), ...opts.env } });
 }

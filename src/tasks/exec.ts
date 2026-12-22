@@ -22,6 +22,7 @@ export const exec: Exec = (cmd, args, cwd, opts = {}) =>
       cwd,
       env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_MERGE_AUTOEDIT: "no", GIT_EDITOR: "true", LC_ALL: "C", ...opts.env },
       stdio: ["pipe", "pipe", "pipe"],
+      windowsHide: true,
     });
     const out: Buffer[] = [];
     const err: Buffer[] = [];

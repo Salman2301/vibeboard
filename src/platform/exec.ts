@@ -14,7 +14,7 @@ export type Exec = (cmd: string, args: string[], opts?: { timeoutMs?: number; en
 /** Never rejects: a missing binary or a timeout comes back as a non-zero result. */
 export const execCommand: Exec = (cmd, args, opts = {}) =>
   new Promise((resolve) => {
-    execFile(cmd, args, { timeout: opts.timeoutMs ?? 10_000, env: opts.env ?? process.env, maxBuffer: 4 * 1024 * 1024, encoding: "utf8" }, (err, stdout, stderr) => {
+    execFile(cmd, args, { timeout: opts.timeoutMs ?? 10_000, env: opts.env ?? process.env, maxBuffer: 4 * 1024 * 1024, encoding: "utf8", windowsHide: true }, (err, stdout, stderr) => {
       const code = err ? (typeof (err as { code?: unknown }).code === "number" ? ((err as { code: number }).code) : null) : 0;
       resolve({ code, stdout: String(stdout ?? ""), stderr: String(stderr ?? "") || (err && code === null ? err.message : "") });
     });

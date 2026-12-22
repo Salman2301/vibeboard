@@ -27,7 +27,7 @@ export type Exec = (command: string, args: string[], opts?: { cwd?: string; time
 export const exec: Exec = (command, args, opts = {}) =>
   new Promise((resolve) => {
     try {
-      execFile(command, args, { cwd: opts.cwd, timeout: opts.timeoutMs ?? 30_000, maxBuffer: 16 * 1024 * 1024, encoding: "utf8" }, (err, stdout, stderr) => {
+      execFile(command, args, { cwd: opts.cwd, timeout: opts.timeoutMs ?? 30_000, maxBuffer: 16 * 1024 * 1024, encoding: "utf8", windowsHide: true }, (err, stdout, stderr) => {
         const failure = err as (NodeJS.ErrnoException & { code?: string | number }) | null;
         if (failure?.code === "ENOENT") return resolve({ code: 127, stdout: "", stderr: `${command}: command not found` });
         const code = failure ? (typeof failure.code === "number" ? failure.code : 1) : 0;

@@ -9,7 +9,7 @@ const DEFAULT_VITE_URL = "http://localhost:5173";
 export function openBrowser(url: string): void {
   const opener = process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open";
   try {
-    const child = spawn(opener, [url], { detached: true, stdio: "ignore" });
+    const child = spawn(opener, [url], { detached: true, windowsHide: true, stdio: "ignore" });
     child.on("error", () => {});
     child.unref();
   } catch {}

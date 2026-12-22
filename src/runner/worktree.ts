@@ -225,7 +225,7 @@ export async function nodeBinDir(major: string, nvmRoot: string): Promise<string
   for (const dir of matching) {
     const bin = join(nvmRoot, dir, "bin");
     try {
-      const { stdout } = await execFileAsync(join(bin, "node"), ["-p", "process.arch"], { timeout: 10_000 });
+      const { stdout } = await execFileAsync(join(bin, "node"), ["-p", "process.arch"], { timeout: 10_000, windowsHide: true });
       if (stdout.trim() === machineArch()) return bin;
     } catch {}
   }
