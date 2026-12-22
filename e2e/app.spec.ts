@@ -409,10 +409,51 @@ test("Inbox, tables and add project", async ({ page }, testInfo) => {
   await rail(page).getByRole("link", { name: "Add project", exact: true }).click();
   await expect(page).toHaveURL(/\/new$/);
   await expect(page.getByRole("heading", { name: "Where is the repository?" })).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "Path of the main checkout" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Repository URL or folder" })).toBeFocused();
   await expect(page.getByText("Connect T3 to see its projects here.")).toBeVisible();
   await settle(page);
   await shot(page, testInfo, "add-project");
+});
+
+test("Add project: a repository's URL is cloned, with its progress and a way out", async ({ page }, testInfo) => {
+  // The daemon's cloning is unit-tested against real git. Here its answer is held back, so nothing is downloaded, and
+  // inside the page: a shot waits for the network to be idle.
+  await page.addInitScript(() => {
+    const fetched = window.fetch;
+    let answer = (_: Response): void => {};
+    window.fetch = (input, init) => {
+      if (input === "/api/projects/clone") return new Promise((resolve) => (answer = resolve));
+      if (input !== "/api/projects/clone/cancel") return fetched(input, init);
+      answer(Response.json({ error: "Cloning was cancelled.", code: "clone_cancelled" }, { status: 409 }));
+      return Promise.resolve(Response.json({ cancelled: true }));
+    };
+  });
+  await page.goto("/new");
+  const source = page.getByRole("textbox", { name: "Repository URL or folder" });
+  await source.fill("my shop");
+  await source.press("Enter");
+  await expect(page.getByText("That is not a repository URL. A folder starts with / or ~.")).toBeVisible();
+
+  await source.fill("https://github.com/acme/shop");
+  await expect(page.getByText(/^Clones into .+\/shop/)).toBeVisible();
+  await page.getByRole("button", { name: "Change" }).click();
+  await page.getByRole("textbox", { name: "Clone into" }).fill("~/code");
+  await expect(page.getByText("Clones into ~/code/shop")).toBeVisible();
+  await page.getByRole("textbox", { name: "Clone into" }).press("Enter");
+
+  const progress = page.getByRole("progressbar", { name: "Cloning github.com/acme/shop" });
+  await expect(progress).toBeVisible();
+  // As the live stream tells it (web/src/state/live.ts).
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("vb-clone", { detail: { root: "/code/shop", repo: "github.com/acme/shop", stage: "downloading", progress: 0.36, received: 13_000_000 } })));
+  await expect(progress).toHaveAttribute("aria-valuenow", "36");
+  await expect(page.getByText("13 MB")).toBeVisible();
+  await settle(page);
+  await shot(page, testInfo, "add-project-clone");
+
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(progress).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Clone" })).toBeEnabled();
+  await expect(source).toHaveValue("https://github.com/acme/shop");
 });
 
 // ------------------------------------------------------------------ guest links

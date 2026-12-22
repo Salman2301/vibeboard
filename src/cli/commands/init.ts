@@ -1,16 +1,19 @@
-// `vibeboard init [path]`: add the repo at path as a vibeboard project. Detects its apps and e2e flows,
-// shows the proposed vibeboard.config.json, adds the project, starts capturing the existing flows,
-// offers the MCP registration and prints the board URL.
+// `vibeboard init [path or repo URL]`: add the repo at path as a vibeboard project, cloning it first when it is given
+// as a URL. Detects its apps and e2e flows, shows the proposed vibeboard.config.json, adds the project, starts capturing
+// the existing flows, offers the MCP registration and prints the board URL.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { CONFIG_FILE } from "../../shared/config.ts";
 import type { VibeBoardConfig } from "../../shared/config.ts";
+import { parseRepoRef, repoLabel, sameRepo } from "../../shared/templates.ts";
+import type { CloneResult, CloneState } from "../../shared/templates.ts";
 import type { Project, ProjectSummary, Run } from "../../shared/types.ts";
 import { CliError, UsageError, confirm, flagBool, flagString, renderTable } from "../args.ts";
 import type { Io } from "../args.ts";
 import { OK, WARN } from "../command.ts";
 import type { Command } from "../command.ts";
-import { isMissingRoute } from "../daemon.ts";
+import { DaemonError, isMissingRoute } from "../daemon.ts";
 import type { DaemonClient } from "../daemon.ts";
 import { connect, enc, gitMainRoot, samePath } from "../project.ts";
 import { collectShots, followRuns, printRunResults } from "../runs.ts";
@@ -125,18 +128,61 @@ async function explore(io: Io, client: DaemonClient, project: Project, wait: boo
   return done.every((r) => r.status === "passed") ? 0 : 1;
 }
 
+/** One request waits this long for a clone. Node gives up on any answer after five minutes, and a big repository can take longer. */
+const CLONE_WAIT_MS = 4 * 60_000;
+const CLONE_POLL_MS = 1_000;
+
+/**
+ * Clones the repository `given` names, through the daemon, into `into` (default: the current directory, like git
+ * clone), and returns the clone's folder. Says how far it is on stderr; Ctrl-C cancels it.
+ */
+async function clone(io: Io, client: DaemonClient, given: string, url: string, into: string | undefined): Promise<string> {
+  const parent = resolve(io.cwd, into?.replace(/^~(?=\/|$)/, homedir()) ?? ".");
+  io.out(`Cloning ${repoLabel(url)} into ${parent}…`);
+  let done: CloneResult | null = null;
+  let said = "";
+  const tell = async () => {
+    const at = (await client.get<{ cloning?: CloneState[] }>("/api/templates").catch(() => null))?.cloning?.find((c) => sameRepo(c.repo, url));
+    const line = at && at.progress !== null ? `${at.stage} ${Math.floor(at.progress * 10) * 10}%` : said;
+    if (!done && line !== said) io.err(`  ${line}`);
+    said = line;
+  };
+  const cancel = () => void client.post("/api/projects/clone/cancel", { repo: given, parent }).catch(() => process.exit(130));
+  const telling = setInterval(() => void tell(), CLONE_POLL_MS);
+  process.once("SIGINT", cancel);
+  try {
+    while (!done) {
+      try {
+        done = await client.post<CloneResult>("/api/projects/clone", { repo: given, parent }, { timeoutMs: CLONE_WAIT_MS });
+      } catch (err) {
+        // Asking again waits for the same clone, as long as the daemon is there.
+        const waited = err instanceof DaemonError && err.status === 0 && (await client.get("/api/health").then(() => true, () => false));
+        if (!waited) throw err;
+      }
+    }
+  } finally {
+    clearInterval(telling);
+    process.off("SIGINT", cancel);
+  }
+  if (done.existed) io.out(`${OK} ${done.root} is already a clone of it.`);
+  else io.out(`${OK} Cloned. ${done.remote === "origin" ? "You can push to it, so its remote is origin." : "Its remote is upstream: vibeboard never pushes to it."}`);
+  return done.root;
+}
+
 export const init: Command = {
   name: "init",
-  summary: "Add a repo as a vibeboard project and start capturing its flows",
-  usage: `Usage: vibeboard init [path] [--yes] [--name <name>] [--write-helpers] [--no-explore] [--wait] [--no-mcp] [--show-config]
+  summary: "Add a repo (a folder, or a URL to clone) as a vibeboard project and start capturing its flows",
+  usage: `Usage: vibeboard init [path or repo URL] [--into <folder>] [--yes] [--name <name>] [--write-helpers] [--no-explore] [--wait] [--no-mcp] [--show-config]
 
-Adds the git repo containing path (default: the current directory) to vibeboard:
+Adds the git repo containing path (default: the current directory) to vibeboard, or clones
+the repo at a URL (GitHub's owner/repo works too) and adds that. Then it
 detects its apps and e2e flows (Maestro .maestro dirs, Playwright specs), shows the
 proposed vibeboard.config.json for confirmation, adds the project (writing the config if the
 repo has none), runs the existing flows so the board fills, offers to register the MCP
 server with your agent clients, and prints the board URL. Starts the daemon if needed.
 
 Options:
+  --into <folder>  Where a URL's clone goes (default: the current directory)
   --yes            Do not ask: accept the proposed config and register MCP
   --name <name>    Project name (default: from the repo)
   --write-helpers  Also write vibeboard's helper files (Maestro launch subflow, Playwright shot helper)
@@ -144,16 +190,22 @@ Options:
   --wait           Wait for the first captures and print their screenshots
   --no-mcp         Do not offer the MCP registration
   --show-config    Print the full proposed config as JSON`,
-  flags: { yes: "boolean", name: "string", "write-helpers": "boolean", "no-explore": "boolean", wait: "boolean", "no-mcp": "boolean", "show-config": "boolean" },
+  flags: { into: "string", yes: "boolean", name: "string", "write-helpers": "boolean", "no-explore": "boolean", wait: "boolean", "no-mcp": "boolean", "show-config": "boolean" },
   async run(args, io) {
     if (args.positionals.length > 1) throw new UsageError(`Unexpected argument "${args.positionals[1]}"`);
     const yes = flagBool(args, "yes");
-    const path = resolve(io.cwd, args.positionals[0] ?? ".");
-    if (!existsSync(path)) throw new CliError(`${path} does not exist.`);
-    const root = await gitMainRoot(path);
-    if (!root) throw new CliError(`${path} is not inside a git repository. vibeboard ties every screenshot to a git state: run \`git init\` first.`);
+    const given = args.positionals[0] ?? ".";
+    const into = flagString(args, "into");
+    const path = resolve(io.cwd, given);
+    // A folder that is there wins: `apps/shop` is one before it is GitHub's apps/shop.
+    const url = existsSync(path) ? null : parseRepoRef(given)?.url;
+    if (into !== undefined && !url) throw new UsageError("--into goes with a repo URL to clone.");
+    if (!url && !existsSync(path)) throw new CliError(`${path} does not exist, and "${given}" is not a repo URL.`);
+    const local = url ? null : await gitMainRoot(path);
+    if (!url && !local) throw new CliError(`${path} is not inside a git repository. vibeboard ties every screenshot to a git state: run \`git init\` first.`);
 
     const client = await connect(io);
+    const root = local ?? (await clone(io, client, given, url as string, into));
     const existing = (await client.get<ProjectSummary[]>("/api/projects")).find((p) => samePath(p.root, root));
     let project: Project;
     if (existing) {
@@ -173,12 +225,22 @@ Options:
         io.out("Nothing changed.");
         return 1;
       }
-      project = await client.post<Project>(
-        "/api/projects",
-        { root, name: flagString(args, "name"), config: hasConfig ? undefined : detected.config },
-        { timeoutMs: 120_000 },
-      );
-      io.out(`${OK} Added "${project.name}"${hasConfig ? "" : ` and wrote ${CONFIG_FILE} (commit it so tasks and teammates share it)`}.`);
+      const add = (commitConfig: boolean) =>
+        client.post<Project>(
+          "/api/projects",
+          { root, name: flagString(args, "name"), config: hasConfig ? undefined : detected.config, commitConfig },
+          { timeoutMs: 120_000 },
+        );
+      // In a fresh clone the config is committed too (as Add project does): thread checkouts start from a commit. When git
+      // refuses (a locked signing key, a hook), the project is added all the same.
+      let committed = !!url && !hasConfig;
+      project = await add(committed).catch((err: unknown) => {
+        if (!(err instanceof DaemonError) || err.code !== "commit_failed") throw err;
+        committed = false;
+        return add(false);
+      });
+      const wrote = committed ? ` and committed its ${CONFIG_FILE}` : ` and wrote ${CONFIG_FILE} (commit it so tasks and teammates share it)`;
+      io.out(`${OK} Added "${project.name}"${hasConfig ? "" : wrote}.`);
     }
 
     if (flagBool(args, "write-helpers")) await writeHelpers(io, client, project);

@@ -1,61 +1,77 @@
-// Add project: (1) choose a repo, a T3 project, a tested template or a pasted repository (cloned first), (2) review the detected vibeboard.config.json as a
-// form (or JSON), (3) add it. Its existing flows start capturing and the board opens; a repo without flows
-// opens its setup page instead (Get started), where T3 can explore the app and write the first ones.
-import { useEffect, useState } from "react";
+// Add project: (1) give a repository: its URL (cloned first), a folder on this machine, a template or a T3 project,
+// (2) review the detected vibeboard.config.json as a form (or JSON), (3) add it. Its existing flows start capturing and
+// the board opens; a repo without flows opens its setup page instead (Get started), where T3 can explore the app and
+// write the first ones.
+import { useEffect, useRef, useState } from "react";
 import type { VibeBoardConfig, AppConfig, ServiceConfig } from "../../../src/shared/config";
 import type { Project } from "../../../src/shared/types";
-import type { AppTemplate } from "../../../src/shared/templates";
-import { parseRepoRef } from "../../../src/shared/templates";
+import type { AppTemplate, CloneResult, CloneState } from "../../../src/shared/templates";
+import { readAddSource, repoLabel, sameRepo } from "../../../src/shared/templates";
 import { api, errorMessage } from "../api";
+import { navigate, paths, setQuery } from "../router";
 import { Page } from "../shell/Page";
-import { useT3, useViewer } from "../state";
-import { Button, Callout, Icon, Monogram, Select, Skeleton, Spinner, Switch, TextArea, TextField, cx, plural } from "../ui";
+import { getState, loadProjects, useT3, useViewer } from "../state";
+import { Button, Callout, Icon, Monogram, ProgressBar, Select, Skeleton, Spinner, Switch, TextArea, TextField, cx, plural, toast, usePrefersReducedMotion } from "../ui";
 import { PLATFORM_ICON, shortPath } from "./common";
 import { openNewProject } from "./openNewProject";
+import { useClone } from "./useClone";
 import "./pages.css";
 
 type Step = "choose" | "review";
 
 const STEP_LABEL: Record<Step, string> = { choose: "Choose a repository", review: "Review the config" };
 
+interface Detected {
+  root: string;
+  config: VibeBoardConfig;
+  notes: string[];
+}
+
 export function AddProjectPage() {
   const viewer = useViewer();
   const [step, setStep] = useState<Step>("choose");
-  const [root, setRoot] = useState("");
-  const [detected, setDetected] = useState<{ config: VibeBoardConfig; notes: string[] } | null>(null);
-  const [detecting, setDetecting] = useState(false);
-  const [detectError, setDetectError] = useState<string | null>(null);
+  // The field's text: a URL or a folder. ?repo= fills it in, and never starts a clone by itself: that is a click.
+  const [text, setText] = useState(() => new URLSearchParams(window.location.search).get("repo") ?? "");
+  const [detected, setDetected] = useState<Detected | null>(null);
+  /** The folder being read. */
+  const [reading, setReading] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  /** The folder clones go into; empty until the daemon says which. */
+  const [parent, setParent] = useState("");
+  const open = useRef(true);
 
-  const detect = async (path: string) => {
-    const p = path.trim();
-    if (!p) {
-      setDetectError("Enter the path of a git repository.");
-      return;
-    }
-    if (!p.startsWith("/") && !p.startsWith("~")) {
-      setDetectError("Use an absolute path (starting with / or ~).");
-      return;
-    }
-    setRoot(p);
-    setDetecting(true);
-    setDetectError(null);
+  const read = async (folder: string, opts: { clone?: CloneResult; restored?: boolean } = {}) => {
+    if (!opts.clone) setText(folder);
+    setReading(folder);
+    setError(null);
     try {
-      setDetected(await api.detectProject(p));
+      const found = await api.detectProject(folder);
+      if (!getState().projects) await loadProjects();
+      if (!open.current) return;
+      const known = opts.restored ? undefined : getState().projects?.find((p) => p.root === found.root);
+      if (known) {
+        toast({ title: `${known.name} is already in vibeboard` });
+        navigate(paths.board(known.slug));
+        return;
+      }
+      setDetected({ ...found, notes: [...(opts.clone ? [cloneNote(opts.clone)] : []), ...found.notes] });
       setStep("review");
-      // The path rides in the URL, so a reload (or Back from the board) comes back to this review, not an empty form.
-      const url = new URL(window.location.href);
-      url.searchParams.set("root", p);
-      window.history.replaceState(window.history.state, "", url);
+      // The folder rides in the URL, so a reload (or Back from the board) comes back to this review, not an empty form.
+      setQuery({ root: found.root, repo: null });
     } catch (err) {
-      setDetectError(errorMessage(err));
+      setError(errorMessage(err));
     } finally {
-      setDetecting(false);
+      setReading(null);
     }
   };
 
   useEffect(() => {
-    const fromUrl = new URL(window.location.href).searchParams.get("root");
-    if (fromUrl) void detect(fromUrl);
+    open.current = true;
+    const root = new URLSearchParams(window.location.search).get("root");
+    if (root) void read(root, { restored: true });
+    return () => {
+      open.current = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -84,15 +100,13 @@ export function AddProjectPage() {
         </li>
       </ol>
 
-      {step === "choose" && <ChooseStep root={root} setRoot={setRoot} onDetect={detect} detecting={detecting} error={detectError} />}
+      {step === "choose" && <ChooseStep text={text} setText={setText} parent={parent} setParent={setParent} onRead={read} reading={reading} error={error} setError={setError} />}
       {step === "review" && detected && (
         <ReviewStep
-          root={root}
+          root={detected.root}
           detected={detected}
           onBack={() => {
-            const url = new URL(window.location.href);
-            url.searchParams.delete("root");
-            window.history.replaceState(window.history.state, "", url);
+            setQuery({ root: null });
             setStep("choose");
           }}
           onAdded={openNewProject}
@@ -102,12 +116,245 @@ export function AddProjectPage() {
   );
 }
 
+/** What the review says about a clone that was just made, or found. */
+function cloneNote({ existed, remote }: CloneResult): string {
+  if (existed) return "It was already cloned here, so nothing was downloaded.";
+  return remote === "origin" ? "Cloned. You can push to it, so its remote is origin." : "Cloned. Its remote is upstream: vibeboard never pushes to it.";
+}
+
+/** The daemon's words, with the `commands` in them set as code. */
+const withCode = (text: string) => text.split("`").map((part, i) => (i % 2 ? <code key={i}>{part}</code> : part));
+
 // ---------------------------------------------------------------- 1. choose
 
-function ChooseStep({ root, setRoot, onDetect, detecting, error }: { root: string; setRoot: (s: string) => void; onDetect: (p: string) => void; detecting: boolean; error: string | null }) {
+interface ChooseStepProps {
+  /** The field's text. */
+  text: string;
+  setText: (text: string) => void;
+  /** The folder clones go into. */
+  parent: string;
+  setParent: (folder: string) => void;
+  /** Reads a folder; a clone's folder comes with what the clone was. */
+  onRead: (folder: string, opts?: { clone?: CloneResult }) => void;
+  reading: string | null;
+  error: string | null;
+  setError: (error: string | null) => void;
+}
+
+function ChooseStep({ text, setText, parent, setParent, onRead, reading, error, setError }: ChooseStepProps) {
   const t3 = useT3().data;
+  const field = useRef<HTMLInputElement>(null);
+  const card = useRef<HTMLElement>(null);
+  const reducedMotion = usePrefersReducedMotion();
+  const [templates, setTemplates] = useState<AppTemplate[] | null>(null);
+  const [choosingParent, setChoosingParent] = useState(false);
+  const { cloning, failure, start, cancel, forget } = useClone((clone) => onRead(clone.root, { clone }));
+
+  const source = readAddSource(text);
+  const busy = cloning !== null || reading !== null;
+  const parentError = failure?.code === "clone_exists" || failure?.code === "bad_parent" ? failure.message : null;
+
+  const clone = (repo: string, into: string, at?: CloneState) => {
+    // In the URL while it runs, so a reload comes back to it.
+    setQuery({ repo });
+    void start(repo, into, at);
+  };
+
+  useEffect(() => {
+    let live = true;
+    api
+      .templates()
+      .then((d) => {
+        if (!live) return;
+        setTemplates(d.templates);
+        if (!parent) setParent(shortPath(d.cloneParent, 99));
+        // The clone this page was following before a reload, or one that was left running.
+        const under = text ? d.cloning.find((c) => source?.kind === "repo" && sameRepo(c.repo, source.url)) : d.cloning[0];
+        if (!under) return;
+        setText(text || under.repo);
+        clone(text || under.repo, under.root.slice(0, under.root.lastIndexOf("/")), under);
+      })
+      .catch(() => live && setTemplates([]));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const submit = () => {
+    if (source?.kind === "folder") onRead(source.path);
+    else if (source) clone(text, parent);
+    else setError(text.trim() ? "That is not a repository URL. A folder starts with / or ~." : "Paste a repository's URL, or give its folder.");
+  };
+
+  const pickTemplate = (t: AppTemplate) => {
+    setError(null);
+    setText(t.repo);
+    clone(t.repo, parent);
+    field.current?.focus({ preventScroll: true });
+    card.current?.scrollIntoView({ block: "center", behavior: reducedMotion ? "auto" : "smooth" });
+  };
+
+  const goesTo = source?.kind === "repo" && parent ? `${parent.replace(/\/+$/, "")}/${source.name}` : null;
+  return (
+    <div className="wiz">
+      <section className="pcard pcard--pad wiz__card" ref={card}>
+        <h2 className="wiz__h">Where is the repository?</h2>
+        <p className="wiz__p">Paste its URL to clone it, or give a folder on this computer. vibeboard finds its apps and e2e flows, and changes nothing until you confirm.</p>
+        <form
+          className="wiz__add"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!busy) submit();
+          }}
+        >
+          <div className="wiz__path">
+            <TextField
+              ref={field}
+              label="Repository URL or folder"
+              hideLabel
+              icon={source?.kind === "folder" ? "folder" : "link"}
+              mono
+              size="lg"
+              placeholder="github.com/owner/repo or ~/folder"
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value);
+                setError(null);
+                forget();
+              }}
+              readOnly={busy}
+              error={error}
+              hint={
+                cloning ? null : reading ? (
+                  "Looking for apps and flows…"
+                ) : goesTo ? (
+                  <>
+                    Clones into <span className="mono">{shortPath(goesTo, 99)}</span>
+                    {!choosingParent && !parentError && (
+                      <button type="button" className="wiz__change" onClick={() => setChoosingParent(true)}>
+                        Change
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    From a terminal: <code>vibeboard init</code> with the same URL, or inside the folder.
+                  </>
+                )
+              }
+              autoFocus
+              spellCheck={false}
+              autoCapitalize="off"
+              autoCorrect="off"
+              autoComplete="off"
+            />
+            <Button type="submit" variant="primary" size="lg" iconRight="arrow-right" loading={busy} className="wiz__go">
+              {source?.kind === "repo" ? "Clone" : "Continue"}
+            </Button>
+          </div>
+          {cloning && <CloneProgress repo={source?.kind === "repo" ? repoLabel(source.url) : cloning.repo} at={cloning.at} cancelling={cloning.cancelling} onCancel={cancel} />}
+          {!cloning && source?.kind === "repo" && (choosingParent || parentError) && (
+            <TextField
+              label="Clone into"
+              className="wiz__clone-to"
+              icon="folder"
+              mono
+              value={parent}
+              onChange={(e) => {
+                setChoosingParent(true);
+                setParent(e.target.value);
+                forget();
+              }}
+              readOnly={busy}
+              error={parentError}
+              hint="The clone gets a folder of its own in here."
+              autoFocus
+              spellCheck={false}
+              autoCapitalize="off"
+              autoCorrect="off"
+              autoComplete="off"
+            />
+          )}
+        </form>
+        {failure && !parentError && (
+          <Callout tone="error" title="Couldn't clone it">
+            {withCode(failure.message)}
+          </Callout>
+        )}
+      </section>
+
+      <TemplatesSection templates={templates} cloning={cloning?.repo ?? null} onPick={pickTemplate} busy={busy} />
+      <T3ProjectsSection connected={t3?.connected ?? null} reading={reading} onPick={onRead} busy={busy} />
+    </div>
+  );
+}
+
+const STAGE: Record<CloneState["stage"], string> = { starting: "Connecting", downloading: "Downloading", unpacking: "Unpacking", writing: "Writing the files" };
+
+const size = (bytes: number) => (bytes < 1e6 ? `${Math.ceil(bytes / 1e3)} KB` : bytes < 1e9 ? `${Math.round(bytes / 1e6)} MB` : `${(bytes / 1e9).toFixed(1)} GB`);
+
+/** How far a clone is: a bar, in words what git is doing, and the way out. */
+function CloneProgress({ repo, at, cancelling, onCancel }: { repo: string; at: CloneState | null; cancelling: boolean; onCancel: () => void }) {
+  const progress = at?.progress ?? null;
+  return (
+    <div className="wiz__clone">
+      <ProgressBar value={progress} label={`Cloning ${repo}`} />
+      <div className="wiz__clone-at">
+        <span role="status">{STAGE[at?.stage ?? "starting"]}</span>
+        {progress !== null && <span>{Math.round(progress * 100)}%</span>}
+        {at?.received != null && <span>{size(at.received)}</span>}
+        <Button size="sm" variant="ghost" onClick={onCancel} loading={cancelling} className="wiz__clone-stop">
+          Cancel
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** The tested templates: a click clones one, like a pasted URL. */
+function TemplatesSection({ templates, cloning, onPick, busy }: { templates: AppTemplate[] | null; cloning: string | null; onPick: (t: AppTemplate) => void; busy: boolean }) {
+  if (templates?.length === 0) return null;
+  return (
+    <section className="wiz__cands" aria-labelledby="tpl-title">
+      <h3 className="wiz__sub" id="tpl-title">
+        Or start from a template
+      </h3>
+      <p className="wiz__p muted">Full-stack apps vibeboard was tested on. vibeboard clones it, then Get started sets up its database, test accounts and first flows.</p>
+      {!templates ? (
+        <div className="cands">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} height={76} radius={12} />
+          ))}
+        </div>
+      ) : (
+        <ul className="cands" aria-label="Templates">
+          {templates.map((t) => {
+            const mine = cloning !== null && sameRepo(cloning, t.repo);
+            return (
+              <li key={t.id}>
+                <button type="button" className={cx("cand", mine && "is-busy")} onClick={() => onPick(t)} disabled={busy} title={t.repo}>
+                  <Monogram name={t.title} color="#2f855a" size={36} />
+                  <span className="cand__text">
+                    <span className="cand__title">{t.title}</span>
+                    <span className="cand__root">{t.stack}</span>
+                    <span className="cand__blurb muted">{t.blurb}</span>
+                    {t.note && <span className="cand__blurb cand__note">{t.note}</span>}
+                  </span>
+                  {mine ? <Spinner size={16} className="cand__go" /> : <Icon name="arrow-right" size={16} className="cand__go" />}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** T3 Code's projects that vibeboard doesn't have yet: a click reads that folder. */
+function T3ProjectsSection({ connected, reading, onPick, busy }: { connected: boolean | null; reading: string | null; onPick: (folder: string) => void; busy: boolean }) {
   const [cands, setCands] = useState<{ data: { t3ProjectId: string; title: string; root: string; icon: string | null }[] | null; error: string | null }>({ data: null, error: null });
-  const [picked, setPicked] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
     api
@@ -119,185 +366,39 @@ function ChooseStep({ root, setRoot, onDetect, detecting, error }: { root: strin
     };
   }, []);
   return (
-    <div className="wiz">
-      <section className="pcard pcard--pad wiz__card">
-        <h2 className="wiz__h">Where is the repository?</h2>
-        <p className="wiz__p">vibeboard looks for apps (Expo / React Native, Vite, Next…), existing Maestro and Playwright flows and the package manager. Nothing is written until you confirm.</p>
-        <form
-          className="wiz__path"
-          onSubmit={(e) => {
-            e.preventDefault();
-            onDetect(root);
-          }}
-        >
-          <TextField
-            label="Path of the main checkout"
-            hideLabel
-            icon="folder"
-            mono
-            size="lg"
-            placeholder="Absolute path of a git repository"
-            value={root}
-            onChange={(e) => setRoot(e.target.value)}
-            error={error}
-            autoFocus
-            spellCheck={false}
-            autoComplete="off"
-          />
-          <Button type="submit" variant="primary" size="lg" icon="search" loading={detecting && !picked}>
-            Detect
-          </Button>
-        </form>
-        <p className="wiz__tip muted">
-          From a terminal, <code>vibeboard init</code> inside the repository does the same.
-        </p>
-      </section>
-
-      <TemplatesSection onCloned={(path) => { setRoot(path); onDetect(path); }} busy={detecting} />
-
-      <section className="wiz__cands" aria-labelledby="cands-title">
-        <h3 className="wiz__sub" id="cands-title">
-          Or pick a T3 project that isn't in vibeboard yet
-        </h3>
-        {!cands.data ? (
-          <div className="cands">
-            {[0, 1, 2].map((i) => (
-              <Skeleton key={i} height={76} radius={12} />
-            ))}
-          </div>
-        ) : cands.data.length === 0 ? (
-          <div className="runs__idle">
-            <Icon name="info" size={18} />
-            <span>{cands.error ? cands.error : t3 && !t3.connected ? "Connect T3 to see its projects here." : "Every T3 project is already in vibeboard."}</span>
-          </div>
-        ) : (
-          <ul className="cands">
-            {cands.data.map((c) => (
-              <li key={c.t3ProjectId}>
-                <button
-                  type="button"
-                  className={cx("cand", picked === c.t3ProjectId && detecting && "is-busy")}
-                  onClick={() => {
-                    setPicked(c.t3ProjectId);
-                    setRoot(c.root);
-                    onDetect(c.root);
-                  }}
-                  disabled={detecting}
-                >
-                  <Monogram name={c.title} color="#5b5bd6" size={36} src={c.icon} />
-                  <span className="cand__text">
-                    <span className="cand__title">{c.title}</span>
-                    <span className="cand__root mono" title={c.root}>
-                      {shortPath(c.root, 3)}
-                    </span>
-                  </span>
-                  {picked === c.t3ProjectId && detecting ? <Spinner size={16} className="cand__go" /> : <Icon name="arrow-right" size={16} className="cand__go" />}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </div>
-  );
-}
-
-// A tested template, or any repository the owner pastes: cloned into a folder (its remote named `upstream`, so
-// nothing is pushed back to it), then detected like a local repo.
-function TemplatesSection({ onCloned, busy }: { onCloned: (root: string) => void; busy: boolean }) {
-  const [data, setData] = useState<{ templates: AppTemplate[]; cloneParent: string } | null>(null);
-  const [parent, setParent] = useState("");
-  const [pasted, setPasted] = useState("");
-  const [cloning, setCloning] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    api
-      .templates()
-      .then((d) => {
-        if (!live) return;
-        setData(d);
-        setParent(d.cloneParent);
-      })
-      .catch(() => live && setData({ templates: [], cloneParent: "" }));
-    return () => {
-      live = false;
-    };
-  }, []);
-  const clone = async (key: string, repo: string) => {
-    setCloning(key);
-    setError(null);
-    try {
-      const r = await api.cloneRepo(repo, parent.trim() || undefined);
-      onCloned(r.root);
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setCloning(null);
-    }
-  };
-  const ref = pasted.trim() ? parseRepoRef(pasted) : null;
-  const disabled = busy || cloning !== null;
-  return (
-    <section className="wiz__cands" aria-labelledby="tpl-title">
-      <h3 className="wiz__sub" id="tpl-title">
-        Or start from a template
+    <section className="wiz__cands" aria-labelledby="cands-title">
+      <h3 className="wiz__sub" id="cands-title">
+        Or pick a T3 project that isn't in vibeboard yet
       </h3>
-      <p className="wiz__p muted">Full-stack apps vibeboard was tested on. vibeboard clones it, then Get started sets up its database, test accounts and first flows.</p>
-      <form
-        className="wiz__path"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (ref) void clone("pasted", pasted);
-        }}
-      >
-        <TextField
-          label="Repository to clone"
-          hideLabel
-          icon="git-branch"
-          mono
-          placeholder="Paste a GitHub URL or owner/repo"
-          value={pasted}
-          onChange={(e) => setPasted(e.target.value)}
-          error={pasted.trim() && !ref ? "Paste a GitHub URL, owner/repo, or a git URL." : null}
-          spellCheck={false}
-          autoComplete="off"
-        />
-        <Button type="submit" variant="secondary" icon="plus" loading={cloning === "pasted"} disabled={!ref || disabled}>
-          Clone
-        </Button>
-      </form>
-      {!data ? (
+      {!cands.data ? (
         <div className="cands">
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} height={76} radius={12} />
           ))}
         </div>
+      ) : cands.data.length === 0 ? (
+        <div className="runs__idle">
+          <Icon name="info" size={18} />
+          <span>{cands.error ? cands.error : connected === false ? "Connect T3 to see its projects here." : "Every T3 project is already in vibeboard."}</span>
+        </div>
       ) : (
-        <ul className="cands" aria-label="Templates">
-          {data.templates.map((t) => (
-            <li key={t.id}>
-              <button type="button" className={cx("cand", cloning === t.id && "is-busy")} onClick={() => void clone(t.id, t.repo)} disabled={disabled} title={t.repo}>
-                <Monogram name={t.title} color="#2f855a" size={36} />
+        <ul className="cands">
+          {cands.data.map((c) => (
+            <li key={c.t3ProjectId}>
+              <button type="button" className={cx("cand", reading === c.root && "is-busy")} onClick={() => onPick(c.root)} disabled={busy}>
+                <Monogram name={c.title} color="#5b5bd6" size={36} src={c.icon} />
                 <span className="cand__text">
-                  <span className="cand__title">{t.title}</span>
-                  <span className="cand__root">{t.stack}</span>
-                  <span className="cand__blurb muted">{t.blurb}</span>
-                  {t.note && <span className="cand__blurb cand__note">{t.note}</span>}
+                  <span className="cand__title">{c.title}</span>
+                  <span className="cand__root mono" title={c.root}>
+                    {shortPath(c.root, 3)}
+                  </span>
                 </span>
-                {cloning === t.id ? <Spinner size={16} className="cand__go" /> : <Icon name="arrow-right" size={16} className="cand__go" />}
+                {reading === c.root ? <Spinner size={16} className="cand__go" /> : <Icon name="arrow-right" size={16} className="cand__go" />}
               </button>
             </li>
           ))}
         </ul>
       )}
-      {data && (
-        <div className="wiz__clone-to">
-          <TextField label="Clone into" mono size="sm" value={parent} onChange={(e) => setParent(e.target.value)} hint="Each clone gets its own folder here. Its GitHub repo is kept as the upstream remote, so vibeboard never pushes to it." spellCheck={false} autoComplete="off" />
-        </div>
-      )}
-      {cloning && <p className="muted">Cloning… a big repository can take a minute.</p>}
-      {error && <Callout tone="error" title="Couldn't clone it">{error}</Callout>}
     </section>
   );
 }
@@ -408,7 +509,7 @@ function ReviewStep({ root, detected, onBack, onAdded }: { root: string; detecte
           <ul className="wiz__notes" aria-label="What vibeboard found">
             {detected.notes.map((n, i) => (
               <li key={i}>
-                <Icon name={n.startsWith("No app detected") ? "warning" : "check"} size={14} stroke={2.4} /> {n}
+                <Icon name={n.startsWith("No app detected") ? "warning" : "check"} size={14} stroke={2.4} /> <span>{withCode(n)}</span>
               </li>
             ))}
           </ul>

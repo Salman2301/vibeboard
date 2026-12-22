@@ -6,6 +6,7 @@ import type { TaskStation } from "./station.ts";
 import type { ConflictSides, FixThread, OperationProgress, PullFailure } from "./gitfix.ts";
 import type { OnboardingMemo } from "./onboarding.ts";
 import type { DesignChangedEvent } from "./design.ts";
+import type { CloneState } from "./templates.ts";
 
 export type Id = string;
 /** ISO-8601 timestamp. */
@@ -2201,6 +2202,8 @@ export type VibeBoardEvent =
   | { type: "localenv.changed"; projectId: Id }
   /** Owner only: a station of the project changed (a thread moved in or out, it is being made ready); refetch the stations. */
   | { type: "stations.changed"; projectId: Id }
+  /** Owner only: a repository being cloned for Add project got further. */
+  | { type: "clone.progress"; clone: CloneState }
   /** Design canvas frames were written or deleted (src/shared/design.ts): refetch the frames whose version moved. */
   | DesignChangedEvent;
 

@@ -296,7 +296,7 @@ export interface ProjectsService {
   /** The parsed, validated config (cached; reloaded when the file changes). Throws when invalid. */
   config(id: Id): VibeBoardConfig;
   /** Inspect a repo and propose a config (Expo/RN, web frameworks, .maestro, playwright). */
-  detect(root: string): Promise<{ config: VibeBoardConfig; notes: string[] }>;
+  detect(root: string): Promise<{ root: string; config: VibeBoardConfig; notes: string[] }>;
   writeConfig(id: Id, config: VibeBoardConfig): Promise<void>;
 }
 

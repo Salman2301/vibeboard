@@ -4,7 +4,7 @@
 import type { VibeBoardConfig } from "../../../src/shared/config";
 import type { SeedStatus } from "../../../src/shared/seed";
 import type { LocalEnvStatus } from "../../../src/shared/localenv";
-import type { AppTemplate } from "../../../src/shared/templates";
+import type { AppTemplate, CloneResult, CloneState } from "../../../src/shared/templates";
 import type { DesignBatchBody, DesignBatchResult, DesignBuildBody, DesignDoc, DesignFrame, DesignFrameInput, DesignGenerateBody, DesignImportBody, DesignPutBody } from "../../../src/shared/design";
 import type {
   Account,
@@ -227,9 +227,12 @@ export const api = {
   // ---------------------------------------------------------------- projects, board, git
   projects: () => request<ProjectSummary[]>("GET", "/api/projects"),
   addProject: (input: { root: string; name?: string; config?: VibeBoardConfig; commitConfig?: boolean }) => request<Project>("POST", "/api/projects", input),
-  templates: () => request<{ templates: AppTemplate[]; cloneParent: string }>("GET", "/api/templates"),
-  cloneRepo: (repo: string, parent?: string) => request<{ root: string; url: string; existed: boolean }>("POST", "/api/projects/clone", { repo, parent }),
-  detectProject: (root: string) => request<{ config: VibeBoardConfig; notes: string[] }>("POST", "/api/projects/detect", { root }),
+  /** What Add project starts with: the templates, the folder clones go into by default, the clones under way. */
+  templates: () => request<{ templates: AppTemplate[]; cloneParent: string; cloning: CloneState[] }>("GET", "/api/templates"),
+  /** Answers when the clone is whole; asking for one that is under way waits for it. */
+  cloneRepo: (repo: string, parent?: string) => request<CloneResult>("POST", "/api/projects/clone", { repo, parent }),
+  cancelClone: (repo: string, parent?: string) => request<{ cancelled: boolean }>("POST", "/api/projects/clone/cancel", { repo, parent }),
+  detectProject: (root: string) => request<{ root: string; config: VibeBoardConfig; notes: string[] }>("POST", "/api/projects/detect", { root }),
   /** The bundled demo app as a project (made on first use; the same project after). */
   createDemo: () => request<Project>("POST", "/api/demo"),
   projectCandidates: () => request<{ t3ProjectId: string; title: string; root: string; icon: string | null }[]>("GET", "/api/projects/candidates"),

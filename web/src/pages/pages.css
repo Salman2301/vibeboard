@@ -668,10 +668,18 @@ a.holder__title:hover { color: var(--link); }
 .wiz__sub { display: flex; align-items: center; gap: 8px; font-size: var(--text-lg); font-weight: var(--weight-semibold); }
 .wiz__p { color: var(--text-muted); font-size: var(--text-md); line-height: var(--leading-normal); max-width: 70ch; }
 .wiz__p.mono { font-size: var(--text-sm); overflow-wrap: anywhere; }
-.wiz__tip { margin: 0; font-size: var(--text-sm); }
-.wiz__tip code { font-family: var(--font-mono); font-size: 0.95em; }
-.wiz__path { display: flex; gap: var(--space-2); align-items: flex-start; margin-top: var(--space-2); }
+.wiz__add { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-2); }
+.wiz__path { display: flex; gap: var(--space-2); align-items: flex-start; }
 .wiz__path .field { flex: 1; }
+.wiz__path .field__hint { overflow-wrap: anywhere; }
+.wiz__path .field__hint code { font-family: var(--font-mono); font-size: 0.95em; }
+.wiz__path .field__hint .mono { color: var(--text); }
+/* As wide as its longest label: Clone and Continue swap while the owner types. */
+.wiz__go { min-width: 132px; }
+.wiz__change { margin-left: var(--space-2); color: var(--text); font-weight: var(--weight-medium); text-decoration: underline; text-underline-offset: 3px; }
+.wiz__clone { display: flex; flex-direction: column; gap: var(--space-1-5); }
+.wiz__clone-at { display: flex; align-items: center; gap: var(--space-3); color: var(--text-muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.wiz__clone-stop { margin: 0 calc(-1 * var(--space-2-5, 10px)) 0 auto; }
 .wiz__cands { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-2); }
 .cands { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .cand { display: flex; align-items: center; gap: var(--space-3); width: 100%; padding: var(--space-3); border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--border); text-align: left; transition: border-color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard), transform var(--duration-fast) var(--ease-standard); }
@@ -704,7 +712,11 @@ a.holder__title:hover { color: var(--link); }
   .wiz-steps__label { display: none; }
   .wiz-steps__step.is-current .wiz-steps__label { display: inline; }
   .wiz-steps__step:not(.is-current) { flex: none; }
-  .wiz__path { flex-direction: column; align-items: stretch; }
+  /* One column: the field, the folder a clone goes into, then the button. */
+  .wiz__add { gap: var(--space-3); }
+  .wiz__path { display: contents; }
+  .wiz__go { order: 1; }
+  .wiz__clone { order: 2; }
   .wiz__grid, .wiz__service, .wiz__choices { grid-template-columns: 1fr; }
   .wiz__service .wiz__span2 { grid-column: auto; }
   .wiz__review-head { flex-direction: column; }

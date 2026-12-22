@@ -82,12 +82,19 @@ const KILL_GRACE_MS = 5_000;
 /** git runs in a process group of its own, so a timeout reaches its hooks, signing and fetches too (not on Windows). */
 const OWN_GROUP = process.platform !== "win32";
 
+/** Following a git run while it lasts: what it writes to stderr (its progress), and a signal that stops it. */
+export interface GitWatch {
+  onStderr?: (text: string) => void;
+  signal?: AbortSignal;
+}
+
 /**
  * Spawn git and collect its output; resolves whatever the exit code, rejects only when git cannot be started.
- * Past the timeout git's process group gets SIGTERM, then SIGKILL (code -1, a note on stderr). The run settles when
- * git exits (within PIPE_GRACE_MS): a background job a hook started keeps running, and what it writes later is dropped.
+ * Past the timeout, or when `watch.signal` aborts, git's process group gets SIGTERM, then SIGKILL (code -1, a note on
+ * stderr). The run settles when git exits (within PIPE_GRACE_MS): a background job a hook started keeps running, and
+ * what it writes later is dropped.
  */
-function spawnGit(cwd: string, args: string[], env: NodeJS.ProcessEnv, input: string | Buffer | undefined, timeoutMs: number): Promise<GitResult> {
+function spawnGit(cwd: string, args: string[], env: NodeJS.ProcessEnv, input: string | Buffer | undefined, timeoutMs: number, watch: GitWatch = {}): Promise<GitResult> {
   return new Promise((resolvePromise, reject) => {
     const child = spawn("git", args, { cwd, env, stdio: ["pipe", "pipe", "pipe"], detached: OWN_GROUP });
     const out: Buffer[] = [];
@@ -95,37 +102,46 @@ function spawnGit(cwd: string, args: string[], env: NodeJS.ProcessEnv, input: st
     let settled = false;
     let stopped = false;
     let drain: NodeJS.Timeout | undefined;
-    const timer = setTimeout(() => {
+    const stop = () => {
       stopped = true;
       signalGit(child, "SIGTERM");
       setTimeout(() => signalGit(child, "SIGKILL"), KILL_GRACE_MS).unref();
-    }, timeoutMs);
+    };
+    const timer = setTimeout(stop, timeoutMs);
+    if (watch.signal?.aborted) stop();
+    else watch.signal?.addEventListener("abort", stop, { once: true });
     const finish = (code: number | null) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       clearTimeout(drain);
+      watch.signal?.removeEventListener("abort", stop);
       // Pipes a background job still holds must not keep the process alive.
       for (const pipe of [child.stdout, child.stderr]) (pipe as Partial<Socket>).unref?.();
       const stderr = Buffer.concat(err).toString("utf8");
-      const note = stopped ? `${stderr && !stderr.endsWith("\n") ? "\n" : ""}git ${args[0] ?? ""} was stopped after ${duration(timeoutMs)}.\n` : "";
+      const why = watch.signal?.aborted ? "was cancelled" : `was stopped after ${duration(timeoutMs)}`;
+      const note = stopped ? `${stderr && !stderr.endsWith("\n") ? "\n" : ""}git ${args[0] ?? ""} ${why}.\n` : "";
       resolvePromise({ code: stopped ? -1 : (code ?? -1), stdout: Buffer.concat(out).toString("utf8"), stderr: stderr + note });
     };
     child.stdout.on("data", (c: Buffer) => {
       if (!settled) out.push(c);
     });
     child.stderr.on("data", (c: Buffer) => {
-      if (!settled) err.push(c);
+      if (settled) return;
+      err.push(c);
+      watch.onStderr?.(c.toString("utf8"));
     });
     child.on("error", (e) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      watch.signal?.removeEventListener("abort", stop);
       reject(new GitError(cwd, args, null, e.message));
     });
     child.on("exit", (code) => {
-      // git is done: no timeout from here on. What it wrote is read within the grace (setImmediate: after a poll).
+      // git is done: no timeout or cancel from here on. What it wrote is read within the grace (setImmediate: after a poll).
       clearTimeout(timer);
+      watch.signal?.removeEventListener("abort", stop);
       drain = setTimeout(() => setImmediate(() => finish(code)), PIPE_GRACE_MS);
     });
     child.on("close", (code) => finish(code));
@@ -157,8 +173,8 @@ export function runGit(cwd: string, args: string[], opts: { env?: Record<string,
  * override, so hooks, signing and every config apply as in a terminal. Never rejects on a non-zero exit (runGit's
  * contract): git's refusal is a result to show (gitOutput). Default timeout 10 minutes.
  */
-export function userGit(cwd: string, args: string[], opts: { input?: string | Buffer; timeoutMs?: number; env?: Record<string, string> } = {}): Promise<GitResult> {
-  return spawnGit(cwd, args, userEnv(opts.env), opts.input, opts.timeoutMs ?? USER_GIT_TIMEOUT_MS);
+export function userGit(cwd: string, args: string[], opts: { input?: string | Buffer; timeoutMs?: number; env?: Record<string, string> } & GitWatch = {}): Promise<GitResult> {
+  return spawnGit(cwd, args, userEnv(opts.env), opts.input, opts.timeoutMs ?? USER_GIT_TIMEOUT_MS, opts);
 }
 
 /**

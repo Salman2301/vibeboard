@@ -37,6 +37,12 @@ test("setup changes are for the owner only", () => {
   assert.deepEqual(eventForViewer(OWNER, event), event);
 });
 
+test("a clone under way is for the owner only: it names a folder and maybe a private repository", () => {
+  const event: VibeBoardEvent = { type: "clone.progress", clone: { root: "/Users/me/code/shop", repo: "github.com/me/shop", stage: "downloading", progress: 0.4, received: 1_000 } };
+  assert.equal(eventForViewer(GUEST, event), null);
+  assert.deepEqual(eventForViewer(OWNER, event), event);
+});
+
 test("a run's git state reaches guests field by field: no checkout, anchor or submodule paths (SSE and REST)", async () => {
   const { runForViewer } = await import("../../../src/runner/routes.ts");
   const git = { checkout: "/Users/me/repo", head: "a".repeat(40), branch: "main", tree: "b".repeat(40), dirty: true, quality: "ok" as const, inputs: { web: "k" }, dirtySubmodules: ["libs/ui"], anchor: "refs/vibeboard/runs/r1", at: "2026-11-01T00:00:00.000Z" };

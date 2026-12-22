@@ -230,6 +230,10 @@ export function applyEvent(e: VibeBoardEvent): void {
       window.dispatchEvent(new CustomEvent("vb-localenv", { detail: e.projectId }));
       nudgeOnboarding(e.projectId);
       return;
+    case "clone.progress":
+      // Add project follows its own clone (web/src/pages/useClone.ts).
+      window.dispatchEvent(new CustomEvent("vb-clone", { detail: e.clone }));
+      return;
     case "setup.changed":
       setState((s) => ({ setups: { ...s.setups, [e.projectId]: e.setup } }));
       nudgeOnboarding(e.projectId);

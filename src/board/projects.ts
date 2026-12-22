@@ -12,6 +12,7 @@ import type { Ctx, ProjectsService } from "../core/context.ts";
 import { newId, now, slugify, titleFromId } from "../core/util.ts";
 import { parseConfigText, validateConfig, writeConfigFile } from "./config-file.ts";
 import type { ConfigRead } from "./config-file.ts";
+import { expandHome } from "./clone.ts";
 import { detectConfig } from "./detect.ts";
 import { detectProjectIcon } from "./icon.ts";
 import { flowStoreDir, mergeStoreApps, readStoreApps } from "../runner/flowstore.ts";
@@ -133,14 +134,19 @@ export class ProjectsServiceImpl implements ProjectsService {
     return root;
   }
 
-  async add(input: { root: string; name?: string; config?: VibeBoardConfig; commitConfig?: boolean }): Promise<Project> {
-    const root = realpathOr(input.root);
-    if (!existsSync(root) || !statSync(root).isDirectory()) throw new HttpError(400, `${input.root} is not a directory`, "not_a_directory");
+  /** The main checkout at `path` (`~` allowed), as its real path. 400 when it is no folder, no repository, or a part or a worktree of one. */
+  private async mainCheckout(path: string): Promise<string> {
+    const root = realpathOr(expandHome(path.trim()));
+    if (!existsSync(root) || !statSync(root).isDirectory()) throw new HttpError(400, `${path} is not a directory`, "not_a_directory");
     const loc = await this.git.locate(root);
     if (!loc) throw new HttpError(400, `${root} is not a git repository`, "not_a_repo");
     if (loc.checkout !== root) throw new HttpError(400, `${root} is inside the repository ${loc.checkout}; add the repository root`, "not_repo_root");
     if (loc.mainRoot !== root) throw new HttpError(400, `${root} is a linked worktree of ${loc.mainRoot}; add the main checkout instead`, "is_worktree");
+    return root;
+  }
 
+  async add(input: { root: string; name?: string; config?: VibeBoardConfig; commitConfig?: boolean }): Promise<Project> {
+    const root = await this.mainCheckout(input.root);
     const existing = get<ProjectRow>(this.ctx.db, "SELECT * FROM projects WHERE root = ?", root);
     if (existing) {
       if (existing.archived_at) return this.update(existing.id, { archivedAt: null });
@@ -356,9 +362,8 @@ export class ProjectsServiceImpl implements ProjectsService {
     return read;
   }
 
-  async detect(root: string): Promise<{ config: VibeBoardConfig; notes: string[] }> {
-    const real = realpathOr(root);
-    if (!existsSync(real) || !statSync(real).isDirectory()) throw new HttpError(400, `${root} is not a directory`, "not_a_directory");
+  async detect(root: string): Promise<{ root: string; config: VibeBoardConfig; notes: string[] }> {
+    const real = await this.mainCheckout(root);
     // The repo already carries a valid vibeboard.config.json: propose it as is (adding the project then
     // leaves the file untouched). An invalid one is reported and a fresh proposal is made.
     const path = join(real, CONFIG_FILE);
@@ -366,7 +371,7 @@ export class ProjectsServiceImpl implements ProjectsService {
     if (existsSync(path)) {
       try {
         const read = parseConfigText(readFileSync(path, "utf8"));
-        if (read.config && !read.error) return { config: read.config, notes: [`Found ${CONFIG_FILE} in the repository: using it as is.`] };
+        if (read.config && !read.error) return { root: real, config: read.config, notes: [`Found ${CONFIG_FILE} in the repository: using it as is.`] };
         invalid = read.error;
       } catch (err) {
         invalid = (err as Error).message;
@@ -374,7 +379,7 @@ export class ProjectsServiceImpl implements ProjectsService {
     }
     const detected = await detectConfig(real, { baseBranch: await detectBaseBranch(real) });
     if (invalid) detected.notes.unshift(`${CONFIG_FILE} in the repository is invalid (${invalid}); this is a fresh proposal that replaces it.`);
-    return detected;
+    return { root: real, ...detected };
   }
 
   async writeConfig(id: Id, config: VibeBoardConfig): Promise<void> {

@@ -36,7 +36,7 @@ export function eventForViewer(viewer: Viewer, event: VibeBoardEvent): VibeBoard
       return viewerMaySee(viewer, event.projectId) ? { ...event, task: taskForGuest(event.task) } : null;
     case "run.updated":
       return viewerMaySee(viewer, event.projectId) ? { ...event, run: runForGuest(event.run) } : null;
-    // Thread transcripts, devices, git internals, T3, the owner's inbox, sharing, settings and project setup.
+    // Thread transcripts, devices, git internals, T3, the owner's inbox, sharing, settings, project setup and clones.
     case "task.message":
     case "git.changed":
     case "tables.updated":
@@ -46,6 +46,7 @@ export function eventForViewer(viewer: Viewer, event: VibeBoardEvent): VibeBoard
     case "share.status":
     case "settings.changed":
     case "setup.changed":
+    case "clone.progress":
       return null;
     default:
       return null;
