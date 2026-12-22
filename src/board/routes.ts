@@ -17,7 +17,7 @@ import type { ImageStore } from "./images.ts";
 import { iconDataUrl, iconFile, iconMime } from "./icon.ts";
 import { isHash, MAX_VARIANT_FOLD, MAX_VARIANT_WIDTH } from "./images.ts";
 import { ensureDemoRepo } from "./demo.ts";
-import { cloneRepo, defaultCloneParent } from "./clone.ts";
+import { cancelClone, cloneRepo, defaultCloneParent, runningClones } from "./clone.ts";
 import { APP_TEMPLATES } from "../shared/templates.ts";
 import { importFlowBoard } from "./import-flowboard.ts";
 import { guestProject, guestShot } from "./lens.ts";
@@ -116,15 +116,22 @@ export function registerBoardRoutes(router: Router, deps: RouteDeps): void {
     return projects.detect(root);
   });
 
-  // Add project's "Start from a template": the tested templates and the folder clones go into by default.
-  router.get("/api/templates", async () => ({ templates: APP_TEMPLATES, cloneParent: defaultCloneParent(projects.list().map((p) => p.root), ctx.home) }));
+  const cloneParent = () => defaultCloneParent(projects.list().map((p) => p.root), ctx.home);
 
-  // Clone a template or a pasted repository (remote named `upstream`, see clone.ts); the web then detects it.
+  // What Add project starts with: the tested templates, the folder clones go into by default, and the clones under
+  // way (the page was reloaded during one).
+  router.get("/api/templates", async () => ({ templates: APP_TEMPLATES, cloneParent: cloneParent(), cloning: runningClones() }));
+
+  // Clone a pasted repository or a template (see clone.ts); the web then detects it. Answers when the clone is whole;
+  // clone.progress events tell how far it is.
   router.post("/api/projects/clone", async (rc) => {
     const body = await rc.body();
-    const repo = stringField(body, "repo", true) as string;
-    const parent = stringField(body, "parent", false) ?? defaultCloneParent(projects.list().map((p) => p.root), ctx.home);
-    return cloneRepo(repo, parent);
+    return cloneRepo(stringField(body, "repo", true) as string, stringField(body, "parent", false) ?? cloneParent(), { onProgress: (clone) => ctx.bus.emit({ type: "clone.progress", clone }) });
+  });
+
+  router.post("/api/projects/clone/cancel", async (rc) => {
+    const body = await rc.body();
+    return { cancelled: cancelClone(stringField(body, "repo", true) as string, stringField(body, "parent", false) ?? cloneParent()) };
   });
 
   // Home's "Try the demo project": the bundled demo app as a git repo under <home>/demo/pulse, added (or the

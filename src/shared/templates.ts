@@ -1,6 +1,7 @@
-// App templates for Add project: real open-source full-stack apps that vibeboard was tested on end to end (added,
-// read, explored, local services, seed, sign-ins), and the parsing of a repository the owner pastes instead. Shared
-// by the daemon (clone) and the web app (the gallery and the paste field): no Node imports.
+// Where a new project comes from: the repository URL or folder the owner gives Add project (or `vibeboard init`),
+// what a clone under way looks like, and the app templates: real open-source full-stack apps that vibeboard was tested
+// on end to end (added, read, explored, local services, seed, sign-ins). Shared by the daemon (clone) and the web app
+// (the field and the gallery): no Node imports.
 
 export type TemplateDatabase = "postgres" | "sqlite" | "mongodb" | "none";
 
@@ -121,19 +122,22 @@ export interface RepoRef {
   name: string;
 }
 
-const NAME = /^[A-Za-z0-9._-]+$/;
+/** A folder name a clone can have (so never "." or ".."). */
+const NAME = /^(?!\.{1,2}$)[A-Za-z0-9._-]+$/;
 
 /**
- * The repository behind what the owner pasted: `owner/repo` (GitHub), a GitHub page URL (also one of its
- * /tree/... pages), an https git URL or an scp-style `git@host:owner/repo.git`. null when it is none of these.
+ * The repository behind what the owner pasted: `owner/repo` (GitHub), the URL of its page or of one inside it
+ * (GitHub, GitLab, Bitbucket, Codeberg), a git URL or an scp-style `git@host:owner/repo.git`, alone or in the command
+ * a page offers (`git clone --depth 1 <url>`, `gh repo clone owner/repo`). null when it is none of these.
  */
 export function parseRepoRef(input: string): RepoRef | null {
-  const text = input.trim().replace(/^git clone\s+/, "").split(/\s+/)[0] ?? "";
+  const words = input.trim().replace(/^(?:git|gh repo) clone\s+/, "").split(/\s+/);
+  const text = words.find((word) => /^(?:\w+:\/\/|[\w.-]+@)/.test(word)) ?? words[0] ?? "";
   if (!text || text.startsWith("-")) return null;
   const clean = (name: string) => name.replace(/\.git$/, "");
   // owner/repo
   const short = /^([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+)$/.exec(text);
-  if (short) return { url: `https://github.com/${short[1]}/${clean(short[2])}.git`, name: clean(short[2]) };
+  if (short) return NAME.test(clean(short[2])) ? { url: `https://github.com/${short[1]}/${clean(short[2])}.git`, name: clean(short[2]) } : null;
   // git@host:owner/repo(.git)
   const scp = /^[\w.-]+@[\w.-]+:([\w./-]+)$/.exec(text);
   if (scp) {
@@ -147,16 +151,69 @@ export function parseRepoRef(input: string): RepoRef | null {
     return null;
   }
   if (url.protocol !== "https:" && url.protocol !== "http:" && url.protocol !== "ssh:") return null;
-  const parts = url.pathname.split("/").filter(Boolean);
-  if (url.hostname === "github.com" || url.hostname === "www.github.com") {
+  // A page inside the repository, copied from the address bar: GitLab puts those after /-/, the others after owner/repo.
+  const host = url.hostname.replace(/^www\./, "");
+  const parts = url.pathname.split("/-/")[0].split("/").filter(Boolean);
+  if (url.protocol !== "ssh:" && ["github.com", "bitbucket.org", "codeberg.org"].includes(host)) {
     if (parts.length < 2) return null;
     const name = clean(parts[1]);
     if (!NAME.test(parts[0]) || !NAME.test(name)) return null;
-    return { url: `https://github.com/${parts[0]}/${name}.git`, name };
+    return { url: `https://${host}/${parts[0]}/${name}.git`, name };
   }
   const name = clean(parts[parts.length - 1] ?? "");
   if (!name || !NAME.test(name)) return null;
   url.hash = "";
   url.search = "";
+  url.pathname = parts.join("/");
   return { url: url.toString(), name };
+}
+
+/** What Add project's one field holds: a folder on this machine, or a repository to clone. */
+export type AddSource = { kind: "folder"; path: string } | ({ kind: "repo" } & RepoRef);
+
+/** Reads that field: a path that starts with / or ~ (quotes around it are dropped), else parseRepoRef. null when it is neither. */
+export function readAddSource(input: string): AddSource | null {
+  const text = input.trim().replace(/^(["'])(.+)\1$/, "$2");
+  if (text.startsWith("/") || text === "~" || text.startsWith("~/")) return { kind: "folder", path: text };
+  const ref = parseRepoRef(text);
+  return ref ? { kind: "repo", ...ref } : null;
+}
+
+/**
+ * A repository as people write it, "github.com/acme/shop", whichever form its URL has (https, ssh or git@host:path):
+ * without the login, port and .git. Anything that is not a URL (a local path) comes back as it is.
+ */
+export function repoLabel(url: string): string {
+  const m = /^(?:[a-z][a-z+.-]*:\/\/)?(?:[^@/]+@)?([^/:@]+)(?::\d+(?=\/))?[:/](.+?)(?:\.git)?\/?$/i.exec(url.trim());
+  return m ? `${m[1].toLowerCase()}/${m[2].replace(/^\/+/, "")}` : url.trim();
+}
+
+/** Whether two URLs name the same repository, in any of their forms and whatever the case. */
+export function sameRepo(a: string, b: string): boolean {
+  const norm = (s: string) => repoLabel(s).replace(/\/+$/, "").replace(/\.git$/, "").toLowerCase();
+  return norm(a) !== "" && norm(a) === norm(b);
+}
+
+/** A clone under way, as the page shows it. */
+export interface CloneState {
+  /** The folder it becomes once it is whole. */
+  root: string;
+  /** What is cloned (repoLabel). */
+  repo: string;
+  stage: "starting" | "downloading" | "unpacking" | "writing";
+  /** 0 to 1 over the whole clone; null while git has not said how much there is. */
+  progress: number | null;
+  /** Bytes downloaded so far; null outside the download. */
+  received: number | null;
+}
+
+/** What a finished clone is. */
+export interface CloneResult {
+  /** The clone's folder. */
+  root: string;
+  url: string;
+  /** It was there already: this folder is a clone of the same repository. */
+  existed: boolean;
+  /** The clone's remote: "origin" when the owner can push to it, "upstream" for someone else's (vibeboard pushes to origin only). */
+  remote: string;
 }

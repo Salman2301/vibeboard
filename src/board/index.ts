@@ -2,6 +2,7 @@
 // routes and MCP surface, the per-project git watchers and the T3 project link.
 import type { Ctx, Module } from "../core/context.ts";
 import { BoardServiceImpl, StateCache } from "./board.ts";
+import { cancelClones } from "./clone.ts";
 import { DesignService, registerDesignRoutes } from "./design-routes.ts";
 import { BoardItems, registerBoardItemRoutes } from "./items.ts";
 import { GitServiceImpl } from "./git.ts";
@@ -143,11 +144,12 @@ export const module: Module = {
     }
   },
 
-  stop() {
+  async stop() {
     if (!running) return;
     running.watchers.stopAll();
     for (const off of running.unsubscribe) off();
     running = null;
+    await cancelClones();
   },
 };
 

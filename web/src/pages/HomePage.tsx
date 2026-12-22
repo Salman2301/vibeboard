@@ -64,7 +64,7 @@ export function HomePage() {
             <h2 id="home-empty-title" className="home-empty__title">
               Add your first project
             </h2>
-            <p className="home-empty__lead">Point vibeboard at a git repository. It finds your apps and e2e flows, runs them, and lays every screen out on a board you can comment on.</p>
+            <p className="home-empty__lead">Paste a repository's URL, or point vibeboard at a folder. It finds your apps and e2e flows, runs them, and lays every screen out on a board you can comment on.</p>
             <div className="home-empty__actions">
               <Button variant="primary" size="lg" icon="plus" onClick={() => navigate(paths.newProject())} data-autofocus>
                 Add your first project
@@ -73,7 +73,7 @@ export function HomePage() {
             </div>
             <ol className="home-empty__steps">
               {[
-                { icon: "folder" as const, title: "Pick a repo", text: "A path, or one of your T3 projects. Nothing is written until you confirm the config." },
+                { icon: "folder" as const, title: "Pick a repo", text: "A GitHub URL, a folder, or one of your T3 projects. Nothing is written until you confirm the config." },
                 { icon: "play" as const, title: "Flows fill the board", text: "Maestro and Playwright flows run on local tables; every screenshot is a git state." },
                 { icon: "comment" as const, title: "Comment, T3 changes it", text: "A pin becomes a T3 Code thread. Compare its tries, then Apply the one you like.", link: { href: "https://t3.codes", label: "What is T3 Code?" } },
               ].map((s, i) => (
@@ -114,7 +114,7 @@ export function HomePage() {
                   <Icon name="plus" size={20} />
                 </span>
                 <span className="home-add__title">Add a project</span>
-                <span className="home-add__sub">A repo path, or a T3 project not in vibeboard yet</span>
+                <span className="home-add__sub">A repo URL, a folder, or a T3 project</span>
               </Link>
             )}
           </div>

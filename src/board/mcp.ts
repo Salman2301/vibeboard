@@ -15,6 +15,7 @@ import type { ProjectsServiceImpl } from "./projects.ts";
 import { resolveVariant, variantLabel } from "./roles.ts";
 import { cloneRepo, defaultCloneParent } from "./clone.ts";
 import { APP_TEMPLATES } from "../shared/templates.ts";
+import type { CloneState } from "../shared/templates.ts";
 
 /** Longest side of images handed to agents (full-page web shots can be very tall). */
 const MAX_IMAGE_SIDE = 2000;
@@ -319,25 +320,29 @@ export function registerBoardMcp(mcp: McpRegistry, deps: McpDeps): void {
     name: "add_project",
     title: "Add a project",
     description:
-      "Register a git repository: a local root, or a repo to clone first (a template id from list_templates, a GitHub URL, owner/repo or a git URL; cloned with its remote named upstream so nothing is pushed to it). Detects apps and e2e flows (Maestro .maestro dirs, Playwright) and writes vibeboard.config.json when the repo has none. Adding an already registered repo returns it.",
+      "Register a git repository: a local root, or a repo to clone first (a GitHub URL, owner/repo, a git URL, or a template id from list_templates). The clone's remote is origin when the user can push to it, else upstream (someone else's repo and templates), which vibeboard never pushes to. Detects apps and e2e flows (Maestro .maestro dirs, Playwright) and writes vibeboard.config.json when the repo has none. Adding an already registered repo returns it.",
     inputSchema: {
       type: "object",
       properties: {
         root: { type: "string", description: "Absolute path of the repository root." },
-        repo: { type: "string", description: "Instead of root: a template id, GitHub URL, owner/repo or git URL to clone." },
+        repo: { type: "string", description: "Instead of root: a GitHub URL, owner/repo, git URL or template id to clone." },
         folder: { type: "string", description: "With repo: the absolute folder the clone goes into (default: where most projects live, else ~/vibeboard-apps)." },
         name: { type: "string", description: "Display name (default: from package.json or the folder)." },
         commitConfig: { type: "boolean", description: "Commit the vibeboard.config.json vibeboard writes, on the checked-out branch (default: true for a clone, false for a local root)." },
       },
     },
     annotations: { destructiveHint: false, idempotentHint: true },
-    handler: guarded(async (args) => {
+    handler: guarded(async (args, mc) => {
       let root = str(args.root);
       const repo = str(args.repo);
       if (!root && repo) {
         const template = APP_TEMPLATES.find((t) => t.id === repo);
         const folder = str(args.folder) ?? defaultCloneParent(projects.list().map((p) => p.root), ctx.home);
-        root = (await cloneRepo(template?.repo ?? repo, folder)).root;
+        const onProgress = (clone: CloneState) => {
+          mc.progress(clone.progress ?? 0, 1, `clone: ${clone.stage}`);
+          ctx.bus.emit({ type: "clone.progress", clone });
+        };
+        root = (await cloneRepo(template?.repo ?? repo, folder, { onProgress })).root;
       }
       if (!root) throw new Error("root or repo is required");
       const project = await projects.add({ root, name: str(args.name), commitConfig: typeof args.commitConfig === "boolean" ? args.commitConfig : !str(args.root) && !!repo });

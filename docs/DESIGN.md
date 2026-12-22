@@ -411,7 +411,18 @@ its tools.
 
 ## Exploration and new flows ⚑
 
-`vibeboard init` (or *Add project* in the app):
+`vibeboard init` (or *Add project* in the app) takes a folder or a repository's URL. A URL is cloned first:
+
+- **Whole or not at all:** git writes into a hidden folder beside the target, which gets its real name when the
+  clone is complete. The stage and percent show as it runs; *Cancel*, or stopping the daemon, ends git and leaves
+  nothing behind. Asking for a clone that is under way joins it.
+- **`origin` or `upstream`:** the repository stays `origin` when this computer may push to it (`git push --dry-run`
+  asks, and sends nothing). Someone else's repository, and every template, is named `upstream`. vibeboard only
+  pushes to `origin`, so it can't push to those.
+- **Private repositories:** when git isn't signed in over https on GitHub, GitLab or Bitbucket, the same clone is
+  tried with the computer's SSH key. git never asks for a password.
+
+Then, for a clone or a folder:
 
 1. Detects apps: Expo / React Native (scheme from app.json, dev-client vs Expo Go vs
    bare), web frameworks (Next, Vite, Astro…), existing `.maestro` dirs and
@@ -485,8 +496,8 @@ its tools.
 ## Multiple projects
 
 - **Home:** every project with a strip of recent screens, open comments, tasks working
-  / waiting for review, failing flows, branch, T3 project. *Add project* takes a path
-  or lists T3 projects not yet in vibeboard.
+  / waiting for review, failing flows, branch, T3 project. *Add project* takes a
+  repository's URL (cloned for you) or a folder, and lists T3 projects not yet in vibeboard.
 - **Project rail** on the left of every page; `⌘K` jumps anywhere.
 - Per project: config, board, comments, tasks, runs, prompt overrides, guest links.
   Machine-wide: tables, ports, T3, MCP, notifications, tunnel.
