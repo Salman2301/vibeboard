@@ -341,7 +341,7 @@ export function registerRunnerMcp(mcp: McpRegistry, runner: RunnerServiceImpl, c
     name: "open_screen",
     title: "Open a screen to test it",
     description:
-      "For the owner to test by hand: replay a screen's flow up to that screen on a vibeboard table and leave the headed browser window or simulator there, signed in as the screen's primary role (or `role`). It stays open (holding the table) until Done testing on the board, the browser window closing, or the idle limit; cancel_run ends it early. Nothing is stored on the board. To check a change yourself use capture instead, never this.",
+      "For the owner to test by hand: replay a screen's flow up to that screen on a vibeboard table and leave the headed browser window, simulator or emulator there, signed in as the screen's primary role (or `role`). It stays open (holding the table) until Done testing on the board, the browser window closing, or the idle limit; cancel_run ends it early. Nothing is stored on the board. To check a change yourself use capture instead, never this.",
     inputSchema: {
       type: "object",
       properties: {
@@ -438,7 +438,7 @@ export function registerRunnerMcp(mcp: McpRegistry, runner: RunnerServiceImpl, c
   mcp.tool({
     name: "list_tables",
     title: "List tables",
-    description: "Device tables (simulators, browser slots) with who holds them, the run queue and the dev servers.",
+    description: "Device tables (iOS simulators, Android emulators, browser slots) with who holds them, the run queue and the dev servers.",
     inputSchema: { type: "object", properties: {} },
     annotations: { readOnlyHint: true, idempotentHint: true },
     async handler() {

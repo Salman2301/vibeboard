@@ -53,8 +53,10 @@ const DEVICE_TYPES: Record<Platform, { value: string; label: string }[]> = {
     { value: "iPad Air 13-inch (M3)", label: "iPad Air 13-inch" },
   ],
   android: [
-    { value: "pixel_9", label: "Pixel 9" },
+    { value: "pixel_9", label: "Pixel 9 (412 × 924)" },
+    { value: "pixel_7", label: "Pixel 7 (412 × 915)" },
     { value: "pixel_9_pro_fold", label: "Pixel 9 Pro Fold" },
+    { value: "pixel_tablet", label: "Pixel Tablet" },
   ],
   web: [
     { value: "chromium-1440x900", label: "Chromium · desktop 1440 × 900" },
@@ -146,7 +148,7 @@ export function TablesPage() {
                 </Button>
               }
             >
-              A table is a simulator, an emulator or a browser slot that runs one flow at a time. vibeboard creates <code>vibeboard-ios-1</code>… and installs your dev build on it.
+              A table is a simulator, an emulator or a browser slot that runs one flow at a time. vibeboard creates <code>vibeboard-ios-1</code> or <code>vibeboard-android-1</code>… and installs your dev build on it.
             </EmptyState>
           ) : (
             <ul className="tables__grid">
@@ -404,7 +406,7 @@ function TableCard({ t, bust }: { t: Table; bust: number }) {
         vibeboard kills the run's process group and any leftover xcodebuild or driver processes on this device.
       </ConfirmDialog>
       <ConfirmDialog open={confirm === "remove"} onClose={() => setConfirm(null)} onConfirm={() => void doRemove()} busy={busy} danger title={`Remove ${t.name}?`} confirmLabel="Remove">
-        The simulator is deleted. Runs that need this platform wait for another table.
+        {t.platform === "web" ? "The browser slot goes." : t.platform === "android" ? "The emulator (its AVD) is deleted." : "The simulator is deleted."} Runs that need this platform wait for another table.
       </ConfirmDialog>
     </li>
   );

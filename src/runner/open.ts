@@ -450,8 +450,9 @@ async function openMaestro(input: OpenSessionInput, hold: OpenHold, ready: () =>
   }
   const [outcome] = await runMaestro([{ ...job, file: copy }], rc);
   if (!outcome || outcome.status !== "passed" || rc.signal.aborted) return outcome ?? null;
-  // A warm-up leaves the simulator booted where it is: Simulator.app is not brought to the front.
-  if (rc.device.udid && !input.warm) await focusSimulator(rc.procs, rc.device.udid, rc.log);
+  // A warm-up leaves the simulator booted where it is: Simulator.app is not brought to the front. An Android
+  // emulator has its own window already.
+  if (rc.device.udid && !input.warm && rc.app.platform === "ios") await focusSimulator(rc.procs, rc.device.udid, rc.log);
   ready();
   await Promise.race([hold.ended, new Promise<void>((r) => (rc.signal.aborted ? r() : rc.signal.addEventListener("abort", () => r(), { once: true })))]);
   return outcome;

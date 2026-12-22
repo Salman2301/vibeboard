@@ -499,7 +499,7 @@ test("two apps each get their own Opens at line and Change (stubbed GET /warm)",
     screens: [
       web,
       { ...web, app: "ios", platform: "ios", title: "iOS app", chosen: [{ ...web.chosen[0], title: "Login", screenId: "login", role: null, roleTitle: null }], isDefault: true, note: null },
-      { ...web, app: "android", platform: "android", title: "Android app", chosen: [], defaults: [], isDefault: true, note: "Android devices are not supported yet" },
+      { ...web, app: "android", platform: "android", title: "Android app", chosen: [], defaults: [], isDefault: true, note: "Android app runs a custom command: no device to warm" },
     ],
   };
   await page.route(`**/api/p/${lab.slug}/warm`, (route) => (route.request().method() === "GET" ? route.fulfill({ json: stub }) : route.continue()));
@@ -508,7 +508,7 @@ test("two apps each get their own Opens at line and Change (stubbed GET /warm)",
   await expect(lines).toHaveCount(3);
   await expect(lines.nth(0)).toHaveText(/^Web app opens at: Admin panel as Admin, Dashboard as Member\s*·\s*Change$/);
   await expect(lines.nth(1)).toHaveText(/^iOS app opens at: Login\s*·\s*Change$/);
-  await expect(lines.nth(2)).toHaveText("Android app opens at: Android devices are not supported yet");
+  await expect(lines.nth(2)).toHaveText("Android app opens at: Android app runs a custom command: no device to warm");
   await expect(warmRow(page).getByRole("button", { name: /^Change where/ })).toHaveCount(2);
   await openDialog(page, "iOS app");
   await expect(dialog(page)).toHaveAccessibleName("Where iOS app opens");

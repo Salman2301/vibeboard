@@ -1,4 +1,5 @@
-// Maestro: one `maestro --device <udid> test` per flow into <runDir>/<flowSlug>, then
+// Maestro: one `maestro --device <udid> test` per flow into <runDir>/<flowSlug> (the udid of an
+// iOS simulator, or the adb serial of an Android emulator), then
 // harvest takeScreenshot/*.png (never screenshots/, which are failure captures) and the
 // steps from commands.json. commands.json holds the -e values: it is read here and
 // never served anywhere.
@@ -263,7 +264,7 @@ export const runMaestro: FlowRunner = async (jobs, rc) => {
 
 async function runMaestroFlow(job: FlowJob, index: number, rc: RunnerContext): Promise<FlowOutcome> {
   const udid = rc.device.udid;
-  if (!udid) throw new Error("the Maestro runner needs a simulator table");
+  if (!udid) throw new Error("the Maestro runner needs a simulator or emulator table");
   if (!existsSync(job.file)) return failed(job, 1, { step: "start", stepIndex: 0, stepCount: null, imagePath: null, message: `flow file ${job.flowId} does not exist in this checkout` });
   const outDir = join(rc.runDir, flowSlug(job.flowId, index));
   for (let attempt = 1; ; attempt++) {
@@ -304,7 +305,7 @@ async function runMaestroFlow(job: FlowJob, index: number, rc: RunnerContext): P
     const deviceError = res.timedOut ? null : (deviceErrorIn(output) ?? (res.error ? `maestro could not start: ${res.error}` : null));
     if (deviceError && !res.error && attempt <= rc.retries && !rc.signal.aborted) {
       rc.retryReason(`${job.name}: ${deviceError}`);
-      rc.log(`device error, rebooting the simulator and retrying: ${deviceError}`);
+      rc.log(`device error, rebooting the ${rc.app.platform === "android" ? "emulator" : "simulator"} and retrying: ${deviceError}`);
       await rc.recoverDevice(deviceError);
       continue;
     }

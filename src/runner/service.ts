@@ -31,6 +31,7 @@ import { appForPath, discoverAll, parseFlowFile } from "./discovery.ts";
 import { accountsFile, blockedFlows, listAccounts, rolesUsedBy, SIGN_IN_STEP, signInBlock, type SignInBlock } from "./accounts.ts";
 import { executeRun, markNeedsSignIn, settleHealth, type ActiveRun, type ExecDeps, type StopReason } from "./execute.ts";
 import { flowFileAt } from "./flowstore.ts";
+import { Emulators } from "./android.ts";
 import { Simctl } from "./ios.ts";
 import { openTarget, screenTaskIds, setOpenTarget, setStopAt, stopAtOf, type OpenScreenInput } from "./open.ts";
 import { mergeDevices, runDevices, setRunDevices } from "./devices.ts";
@@ -114,7 +115,7 @@ export class RunnerServiceImpl implements RunnerService {
     this.opts = opts;
     this.procs = opts.procs ?? realProcesses;
     const onChange = () => this.tablesChanged();
-    this.tablesMgr = new TableManager({ db: ctx.db, home: ctx.home, procs: this.procs, simctl: new Simctl(this.procs), log: ctx.log, onChange });
+    this.tablesMgr = new TableManager({ db: ctx.db, home: ctx.home, procs: this.procs, simctl: new Simctl(this.procs), emulators: new Emulators(this.procs, { logDir: join(ctx.home, "logs") }), log: ctx.log, onChange });
     this.devServersMgr = new DevServerManager({ db: ctx.db, home: ctx.home, procs: this.procs, ports: new PortAllocator(ctx.db, opts.probe ?? bindProbe), log: ctx.log, fetch: opts.fetch, onChange });
     this.worktree = new WorktreeSetup(ctx.db, this.procs);
     this.warm = new WarmCheckouts(ctx.home, this.procs);
@@ -683,15 +684,14 @@ export class RunnerServiceImpl implements RunnerService {
     };
   }
 
-  /** A first capture needs somewhere to run: web slots, or the app's configured simulators. */
+  /** A first capture needs somewhere to run: web slots, or the app's configured simulators or emulators. */
   private async ensureTablesFor(app: AppConfig, projectId: Id): Promise<void> {
     const usable = this.tablesMgr.rows().filter((r) => r.platform === app.platform && r.health !== "missing" && (!r.project_id || r.project_id === projectId));
     if (usable.length) return;
     if (app.platform === "web") return this.syncWebSlots();
-    if (app.platform === "android") throw new HttpError(409, "Android tables are not supported yet: vibeboard drives iOS simulators and browsers.", "unsupported");
     const spec = app.tables;
-    await this.tablesMgr.create({ platform: "ios", count: spec?.count ?? 1, deviceType: spec?.deviceType, runtime: spec?.runtime, namePrefix: spec?.namePrefix, projectId: null });
-    this.ctx.log.info(`runner: created ${spec?.count ?? 1} iOS table(s) for the first capture of project ${projectId}`);
+    await this.tablesMgr.create({ platform: app.platform, count: spec?.count ?? 1, deviceType: spec?.deviceType, runtime: spec?.runtime, namePrefix: spec?.namePrefix, projectId: null });
+    this.ctx.log.info(`runner: created ${spec?.count ?? 1} ${app.platform === "android" ? "Android" : "iOS"} table(s) for the first capture of project ${projectId}`);
   }
 
   // ---------------------------------------------------------------- scheduling

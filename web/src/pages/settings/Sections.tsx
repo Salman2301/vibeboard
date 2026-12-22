@@ -296,7 +296,7 @@ export function TablesSection() {
           <NumberSetting id="tables-idle" label="Idle minutes" value={settings.tables.idleMin} min={1} max={120} suffix="min idle" onSave={(n) => void saveSettings({ tables: { idleMin: n } })} />
         </SetRow>
         {platforms.map((p) => (
-          <SetRow key={p} label={`Most ${PLATFORM_LABEL[p]} tables`} description={p === "web" ? "Browser slots run in parallel; each is one flow at a time." : "Each simulator runs one flow at a time."} htmlFor={`max-${p}`}>
+          <SetRow key={p} label={`Most ${PLATFORM_LABEL[p]} tables`} description={p === "web" ? "Browser slots run in parallel; each is one flow at a time." : `Each ${p === "android" ? "emulator" : "simulator"} runs one flow at a time.`} htmlFor={`max-${p}`}>
             <NumberSetting id={`max-${p}`} label={`Max ${PLATFORM_LABEL[p]} tables`} value={settings.tables.maxPerPlatform[p] ?? 0} min={0} max={12} onSave={(n) => void saveSettings({ tables: { maxPerPlatform: { ...settings.tables.maxPerPlatform, [p]: n } } })} />
           </SetRow>
         ))}

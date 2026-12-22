@@ -1,5 +1,6 @@
 // detectConfig: a Vite app whose index.html is below its package.json is started at that root (vibeboard's own
-// repo: `vite` from the root answered 404 for every page), and a Prisma app's install generates the client.
+// repo: `vite` from the root answered 404 for every page), a Prisma app's install generates the client, and a mobile
+// app captures on the platform this machine can run (iOS on a Mac, Android elsewhere).
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -41,6 +42,41 @@ test("a Vite app with its own index.html, or more than one candidate root, is st
   } finally {
     own.done();
     two.done();
+  }
+});
+
+test("an Expo app captures on iOS on a Mac and on Android elsewhere, with that platform's app id", async () => {
+  const r = repo({
+    "package.json": JSON.stringify({ name: "phone", dependencies: { expo: "54.0.0", "expo-dev-client": "6.0.0" } }),
+    "package-lock.json": "{}",
+    "app.json": JSON.stringify({ expo: { scheme: "phone", ios: { bundleIdentifier: "com.example.phone.ios" }, android: { package: "com.example.phone" } } }),
+  });
+  try {
+    const mac = await detectConfig(r.root, { baseBranch: "main", host: "darwin" });
+    assert.equal(mac.config.apps.mobile.platform, "ios");
+    assert.equal(mac.config.apps.mobile.appId, "com.example.phone.ios");
+    assert.ok(mac.notes.some((n) => n.includes('"platform": "android"') && n.includes("com.example.phone")), mac.notes.join("\n"));
+    const linux = await detectConfig(r.root, { baseBranch: "main", host: "linux" });
+    assert.equal(linux.config.apps.mobile.platform, "android");
+    assert.equal(linux.config.apps.mobile.appId, "com.example.phone");
+    assert.equal(linux.config.apps.mobile.runner, "maestro");
+  } finally {
+    r.done();
+  }
+});
+
+test("a bare React Native app on Android takes its app id from the Gradle applicationId", async () => {
+  const r = repo({
+    "package.json": JSON.stringify({ name: "bare", dependencies: { "react-native": "0.81.0" } }),
+    "package-lock.json": "{}",
+    "android/app/build.gradle": 'android {\n  defaultConfig {\n    applicationId "com.example.bare"\n  }\n}\n',
+  });
+  try {
+    const { config } = await detectConfig(r.root, { baseBranch: "main", host: "linux" });
+    assert.equal(config.apps.mobile.platform, "android");
+    assert.equal(config.apps.mobile.appId, "com.example.bare");
+  } finally {
+    r.done();
   }
 });
 

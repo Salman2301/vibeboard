@@ -10,6 +10,7 @@ import { Page, PageSection } from "../shell/Page";
 import { action, useAppStore, useProjects, useRuns, useTables } from "../state";
 import { deviceLabel, screenOn } from "../board/devices";
 import { thumbUrl } from "../board/shotImage";
+import { tableWord } from "../board/openScreen";
 import {
   Badge,
   Button,
@@ -358,9 +359,9 @@ function ActiveRun({ r, title, queuePos, table, task, project, onOpen, index }: 
         </span>
         <span className="arun__step">
           {held ? (
-            <>{r.platform === "web" ? "Held at the screen, headless" : "Held at the screen on the simulator"} · any run takes the table at once</>
+            <>{r.platform === "web" ? "Held at the screen, headless" : `Held at the screen on the ${tableWord(r.platform)}`} · any run takes the table at once</>
           ) : r.status === "queued" ? (
-            <>Waiting for a free {r.platform === "web" ? "browser slot" : "simulator"} · #{queuePos} in the queue</>
+            <>Waiting for a free {r.platform === "web" ? "browser slot" : tableWord(r.platform)} · #{queuePos} in the queue</>
           ) : r.status === "running" && p.step ? (
             <>
               {p.flowCount > 1 && <>Flow {p.flowIndex + 1} of {p.flowCount} · </>}

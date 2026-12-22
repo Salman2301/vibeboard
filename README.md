@@ -12,7 +12,7 @@
 **Every screen of your app on one board, kept current by your e2e flows and tied to git. Pin a comment on a
 screen and a coding agent changes it.**
 
-Vibeboard runs your end-to-end flows (Playwright for web, Maestro for iOS), lays every screenshot out as a board
+Vibeboard runs your end-to-end flows (Playwright for web, Maestro for iOS and Android), lays every screenshot out as a board
 of user flows, and ties each one to the commit it came from. A comment pinned on a screenshot becomes a
 [T3 Code](https://t3.codes) thread that changes the code. When the agent's turn ends, the flows run again from its
 checkout and the result appears as a *try* next to the screen. You compare the tries, apply the one you like, and
@@ -138,11 +138,30 @@ the variable. Set a local value in `localEnv.env` in `vibeboard.config.json`, or
 | Vibeboard itself | Node.js 22.18 or newer, pnpm, git |
 | Web captures | Playwright Chromium (`pnpm exec playwright install chromium`) |
 | iOS captures | macOS with Xcode's iOS simulators, Maestro and Java 17 |
+| Android captures | The Android SDK (platform-tools, emulator, cmdline-tools and a system image), Maestro and Java 17 |
 | Comments that change code | [T3 Code](https://t3.codes), paired with Vibeboard |
 | Sharing with guests (optional) | zrok, cloudflared or Tailscale |
 | Local databases and services (optional) | Docker |
 
-Android is not supported yet. Vibeboard is developed on macOS; the test suite also runs on Linux in CI.
+Vibeboard is developed on macOS; the test suite also runs on Linux in CI.
+
+### Android
+
+An app with `"platform": "android"` runs its Maestro flows on Android emulators. Vibeboard finds the SDK through
+`ANDROID_HOME` (or `ANDROID_SDK_ROOT`, or the SDK folder Android Studio uses) and creates its own emulators,
+`vibeboard-android-1`… (AVDs), each on a console port of its own. `vibeboard doctor` checks the SDK.
+
+- **Set up the SDK once:** `sdkmanager "platform-tools" "emulator" "cmdline-tools;latest" "system-images;android-35;google_apis;arm64-v8a"`
+  (use `x86_64` instead of `arm64-v8a` on an Intel or AMD machine).
+- **The app:** `appId` is the Android package name. `build.app.path` points at a debug `.apk` (or a folder with
+  a base APK and its splits); `build.app.fromSimulator` can name a running emulator (AVD name or adb serial) to
+  copy the installed app from.
+- **Dev servers:** the emulator reaches Metro and every dev server at `localhost`, as a simulator does (`adb reverse`).
+- **Status bar:** demo mode pins it at 9:41 with a full battery, and animations are off, so neither makes a new version.
+- **Emulator options:** `tables.deviceType` is an avdmanager device profile (`pixel_9`), `tables.runtime` a system
+  image. An emulator gets no window on Linux without a display; `VIBEBOARD_EMULATOR_HEADLESS=1` (or `0`) decides.
+- On a Mac, `vibeboard init` sets a mobile app to iOS; set `"platform": "android"` to capture it on Android. The same
+  Maestro flows run on both.
 
 ## CLI
 

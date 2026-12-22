@@ -106,8 +106,9 @@ artifacts are written outside the checkout (`~/.vibeboard/projects/<id>/runs/`).
 
 ### Versions and noise ⚑
 
-- Leasing a table pins the device: `simctl status_bar override` (9:41, full battery),
-  appearance, locale, and a stable per-table fixture stamp.
+- Leasing a table pins the device: `simctl status_bar override` (9:41, full battery) on
+  iOS, System UI demo mode (9:41, full battery, no notifications) and no animations on
+  Android, appearance, locale, and a stable per-table fixture stamp.
 - A new shot becomes a new version only if a perceptual diff (pixelmatch, threshold
   configurable, plus masked regions per screen in config) says it differs from the
   current version. Otherwise it only *confirms* the current version at the new git
@@ -186,7 +187,10 @@ dev servers started on it stay up, and a capture runs where the code already is 
   another checkout's server. ⚑
 - **Tables are devices**, machine-wide. One flow at a time per table (two Maestro runs
   on one simulator kill each other's XCUITest driver). vibeboard creates
-  `vibeboard-<platform>-<n>` simulators, installs the dev build per project and records
+  `vibeboard-<platform>-<n>` simulators and emulators (Android: an AVD booted on a console
+  port of its own, so its adb serial `emulator-<port>` is the table's udid; Metro and the
+  dev servers are forwarded with `adb reverse`, so the app reaches them at localhost
+  as on a simulator), installs the dev build per project and records
   its native fingerprint; a run needs a table whose installed fingerprint matches the
   checkout's, otherwise it fails fast with "native change: dev build required" and a
   *Build* action (builds cached under `~/.vibeboard/builds/<fingerprint>`). ⚑
@@ -227,8 +231,9 @@ error, failure: {flowId, step, shotUrl}, shotIds, newVersions, timestamps }`
   runDir, flows}`; it must not take its own device lease, and reports
   `{screen, file, flow, step}` entries in `$VIBEBOARD_OUT` (or flat `<screen>.png` files).
   A project's own runner can be used this way with the simulator pool switched off.
-- Device recovery (XCUITest dropped, AutoFill, stale `xcodebuild`): reboot only that
-  table's simulator, kill only its leftovers, retry up to the configured count; each
+- Device recovery (XCUITest dropped, AutoFill, stale `xcodebuild`; Android: the emulator
+  offline, Maestro's driver gone): reboot only that table's simulator or emulator, kill
+  only its leftovers, retry up to the configured count; each
   retry reason shows on the run.
 - **Runs view:** active and queued runs live (flow, step k of n, table, trigger, who
   asked, elapsed, log tail, cancel) and history (pass/fail, duration, shots, new

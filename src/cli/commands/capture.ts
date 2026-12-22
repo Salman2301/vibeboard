@@ -25,7 +25,7 @@ export const capture: Command = {
   summary: "Run e2e flows and print the screenshots (CLI fallback for agents)",
   usage: `Usage: vibeboard capture [--project <p>] [--app <id>] [--flow <id>]... [--screen <id>]... [--device <id>]... [--task <id>] [--no-wait] [--json]
 
-Runs the project's e2e flows on a table (simulator or browser) from the checkout you are
+Runs the project's e2e flows on a table (simulator, emulator or browser) from the checkout you are
 in and waits for them, printing progress and then each screenshot's URL. Inside a task's
 worktree (or with --task) the shots become that task's try candidates. Never take
 screenshots by hand: this is how screens get onto the board.

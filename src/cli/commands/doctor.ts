@@ -1,5 +1,5 @@
 // `vibeboard doctor`: checks everything vibeboard relies on and says how to fix what is missing.
-// Tools only some apps need (Maestro, Java, simctl, Playwright browsers) are hard failures
+// Tools only some apps need (Maestro, Java, simctl, the Android SDK, Playwright browsers) are hard failures
 // only when one of the user's projects uses them.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -14,6 +14,7 @@ import type { DaemonEndpoint } from "../daemon.ts";
 import { clientDetected, installEnv, mcpStatus, MCP_CLIENTS } from "../../mcp/install.ts";
 import { exec, which } from "../which.ts";
 import { findJava, MIN_JAVA } from "../../runner/java.ts";
+import { hostAbi, listSystemImages, locateSdk, pickSystemImage, type AndroidSdk } from "../../runner/android.ts";
 import { clientName } from "./mcp.ts";
 import { dockerStatus } from "../../localenv/docker.ts";
 import { runCommand } from "../../localenv/run.ts";
@@ -36,6 +37,7 @@ const MARKS: Record<CheckState, string> = { ok: OK, fail: FAIL, warn: WARN, skip
 interface Needs {
   maestro: boolean | null;
   ios: boolean | null;
+  android: boolean | null;
   playwright: boolean | null;
 }
 
@@ -137,6 +139,22 @@ async function checkSimctl(needs: Needs): Promise<Check> {
   return { name: "iOS simulators", state: "ok", detail: ios.map((r) => r.name).join(", ") };
 }
 
+/** The Android SDK pieces Android tables use: adb, the emulator, avdmanager and a system image this machine runs natively. */
+export function checkAndroid(needs: Pick<Needs, "android">, sdk: AndroidSdk = locateSdk(), arch: string = process.arch): Check {
+  const name = "Android emulators";
+  const abi = hostAbi(arch);
+  const imageFix = `sdkmanager "system-images;android-35;google_apis;${abi}"`;
+  if (!sdk.root) return missing(needs.android, { name, detail: "no Android SDK (ANDROID_HOME, or the default SDK folder)", fix: "Install Android Studio (or the SDK command-line tools), then set ANDROID_HOME" });
+  const lacking = [!existsSync(sdk.emulator) && "emulator", !sdk.avdmanager && "cmdline-tools (avdmanager)"].filter(Boolean);
+  if (lacking.length) return missing(needs.android, { name, detail: `${sdk.root} has no ${lacking.join(" or ")}`, fix: `sdkmanager ${lacking.map((l) => (l === "emulator" ? '"emulator"' : '"cmdline-tools;latest"')).join(" ")}` });
+  const images = listSystemImages(sdk.root);
+  const pick = pickSystemImage(images, arch);
+  if (!pick) return missing(needs.android, { name, detail: `no system image in ${sdk.root}`, fix: imageFix });
+  const detail = `${sdk.root}; new tables get ${pick.package}`;
+  if (pick.abi !== abi) return { name, state: needs.android === false ? "skip" : "warn", detail: `${detail}, which this ${arch} machine only emulates (slow)`, fix: imageFix };
+  return { name, state: "ok", detail };
+}
+
 function checkPlaywright(needs: Needs): Check {
   const dir =
     process.env.PLAYWRIGHT_BROWSERS_PATH ||
@@ -179,11 +197,12 @@ function checkMcp(): Check[] {
 
 async function projectNeeds(client: DaemonClient | null): Promise<Needs> {
   const list = client ? await client.get<ProjectSummary[]>("/api/projects").catch(() => null) : null;
-  if (!list?.length) return { maestro: null, ios: null, playwright: null };
+  if (!list?.length) return { maestro: null, ios: null, android: null, playwright: null };
   const apps = list.flatMap((p) => p.apps);
   return {
     maestro: apps.some((a) => a.runner === "maestro"),
     ios: apps.some((a) => a.platform === "ios"),
+    android: apps.some((a) => a.platform === "android"),
     playwright: apps.some((a) => a.runner === "playwright"),
   };
 }
@@ -193,7 +212,7 @@ export async function runChecks(home: string): Promise<Check[]> {
   const client = endpoint ? new DaemonClient(endpoint) : null;
   const needs = await projectNeeds(client);
   const [git, t3, java, simctl, docker] = await Promise.all([checkGit(), checkT3(client, home), Promise.resolve(checkJava(needs)), checkSimctl(needs), checkDocker()]);
-  return [checkNode(), git, checkDaemon(endpoint, home), ...t3, checkMaestro(needs), java, simctl, checkPlaywright(needs), docker, checkTunnel(), ...checkMcp()];
+  return [checkNode(), git, checkDaemon(endpoint, home), ...t3, checkMaestro(needs), java, simctl, checkAndroid(needs), checkPlaywright(needs), docker, checkTunnel(), ...checkMcp()];
 }
 
 function print(io: Io, checks: Check[]): void {
@@ -216,8 +235,8 @@ export const doctor: Command = {
   usage: `Usage: vibeboard doctor [--json]
 
 Checks Node, git, the daemon, T3 Code and its credentials, Maestro and Java, iOS
-simulators, Playwright browsers, Docker (local environments), a sharing tunnel, and the
-MCP registration per client.
+simulators, Android emulators (the SDK and a system image), Playwright browsers, Docker
+(local environments), a sharing tunnel, and the MCP registration per client.
 Tools for a platform none of your projects use are not counted as problems.
 
 Exit code 1 when something needs fixing.

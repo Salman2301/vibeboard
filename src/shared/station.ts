@@ -95,7 +95,7 @@ export interface WarmScreens {
 /**
  * A device a warm-up holds at a warm screen (a run with trigger "warm") or could not: starting (the run prepares or
  * replays), ready (held at the screen), failed (the replay failed), skipped (never started: reason), ended (yielded
- * to a run, or idle). An app that warms no device at all (custom runner, Android, no screen) has one skipped entry
+ * to a run, or idle). An app that warms no device at all (custom runner, no screen) has one skipped entry
  * with an empty screenId.
  */
 export interface WarmDevice {
