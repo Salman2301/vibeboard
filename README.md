@@ -1,3 +1,12 @@
+<!-- The film. Safari (and every browser on an iPhone) gets its own file, because its image decoder needs a keyframe
+     every few frames. Only Safari accepts type="video/mp4" inside a picture; both files are AVIF images. -->
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/hero/vibeboard-still.webp">
+  <source type="video/mp4" srcset="docs/images/hero/vibeboard-safari.avif">
+  <source type="image/avif" srcset="docs/images/hero/vibeboard.avif">
+  <img src="docs/images/hero/vibeboard-still.webp" width="100%" alt="Vibeboard. Every screen of your app, one board. A lime dot bounces over a wall of app screens and spells out: See it. Say it. Ship it.">
+</picture>
+
 # Vibeboard
 
 **Every screen of your app on one board, kept current by your e2e flows and tied to git. Pin a comment on a
@@ -9,9 +18,9 @@ of user flows, and ties each one to the commit it came from. A comment pinned on
 checkout and the result appears as a *try* next to the screen. You compare the tries, apply the one you like, and
 Vibeboard lands it on the branch the screenshot came from.
 
-[![Vibeboard on ProShop, a real e-commerce app: the board zooms in on its screens, then one screen opens with the steps that led to it](docs/images/showcase/vibeboard-walkthrough.gif)](docs/images/showcase/vibeboard-walkthrough.mp4)
+**A one-minute walkthrough**, on real open-source apps:
 
-*Vibeboard on real open-source apps. Click for the full one-minute walkthrough.*
+https://github.com/user-attachments/assets/bfef3a1b-12c5-4966-8dfe-939e76d8b52e
 
 | | |
 | --- | --- |
@@ -19,6 +28,24 @@ Vibeboard lands it on the branch the screenshot came from.
 | **The board.** One lane per flow, one card per screen. | **A try.** What the agent built, captured from its checkout. |
 | ![One screen with the steps its flow took to get there](docs/images/showcase/screen-viewer.png) | ![The design canvas with three frames, each marked Try ready](docs/images/showcase/design-canvas.png) |
 | **A screen.** Every version, and how the flow got there. | **The canvas.** Design a screen, then build it. |
+
+## The idea, in simple terms
+
+Think of a wall with a printout of every screen of your app, in the order a person sees them. Vibeboard is that
+wall, and it keeps itself up to date.
+
+1. **See.** Your app's e2e tests click through it like a person would. Vibeboard takes a picture at each step and
+   pins them up as a board: one row per user flow, one card per screen.
+2. **Point.** You want something changed, so you pin a comment on the screen, like you would on a printout: "make
+   this button bigger".
+3. **Change.** The comment goes to a coding agent (through T3 Code). It edits the code in its own copy of the repo.
+4. **Check.** When it is done, Vibeboard runs the tests again and shows the new picture next to the old one.
+5. **Keep.** If you like it, click **Apply** and it lands on your branch. If not, reply to the agent or throw the
+   try away. Your own working copy is never touched until you say so.
+
+You can also start from nothing. The **Canvas** is a design page: draw screens or ask the AI to design them, then
+**Build** turns the design into real code in the app, and the built screen shows up on the board next to its
+design.
 
 ## Quick start
 
@@ -57,6 +84,31 @@ board, captures, comments and guest links all work; a comment just stays a comme
 
    and paste the token it prints. The token is kept in `~/.vibeboard/credentials.json` (mode 0600).
 
+## Add an app you didn't write
+
+Vibeboard works on an existing repository, for example a starter template cloned from GitHub. **Add project** can
+clone one for you: pick one of the tested templates (Remix, Next.js, React Router, SvelteKit, Express, Django, on
+Postgres, SQLite or MongoDB), or paste any GitHub URL, `owner/repo` or git URL. Someone else's repository becomes
+the clone's `upstream` remote, not `origin`, so Vibeboard never pushes to it; one you can push to stays `origin`.
+`vibeboard init <url>` and the MCP tools `list_templates` and `add_project` with `repo` do the same.
+
+The **Get started** page of a new project walks through five steps, and each one is a T3 thread or a button you
+can watch:
+
+1. **Read the repo.** A read-only thread finds the roles, routes, branches and where test accounts come from, and
+   proposes the project setup. You review it before anything is saved.
+2. **Explore the pages.** A thread writes e2e flows for the pages it found, and the board fills as they capture.
+3. **Local services.** **Start** runs the app's database and services with Docker. A repo with a compose file or
+   a Supabase project uses that. A repo that only uses Postgres (no compose file) gets Vibeboard's own Postgres
+   container, and its URL goes to the captures; nothing is written to the repo. **Set up with AI** asks a thread
+   for a full local stack (compose file, seed script, local env values) as a try you review.
+4. **Sign-ins and test data.** The seed creates one test account per role, and you save the sign-ins.
+5. **Warm table.** Vibeboard keeps a checkout ready with dependencies installed and dev servers running, so later
+   changes capture in seconds.
+
+If a dev server fails to start because the app needs a secret (an `AUTH_SECRET`, a payments key), the error names
+the variable. Set a local value in `localEnv.env` in `vibeboard.config.json`, or ask the agent to.
+
 ## How it works
 
 - **Projects** are git repositories with a `vibeboard.config.json` that lists the apps, their flows and the dev
@@ -69,6 +121,9 @@ board, captures, comments and guest links all work; a comment just stays a comme
 - **Stations.** A thread does not get a fresh worktree. It works in one of the project's stations: a few
   checkouts Vibeboard keeps, with `node_modules`, the build caches and the dev servers still there from the last
   thread. When a thread is applied, discarded or parked, its station takes the next one.
+- **Canvas.** Each project has a design canvas: frames for screens, shapes, text and icons, and an AI bar that
+  designs screens for you. **Build** sends a design to a T3 thread that writes the real screens, and
+  **Compare** puts the built screenshot next to the design.
 - **Guests.** A guest link shares a board through a tunnel (zrok, cloudflared or Tailscale Funnel). Guests view
   or comment, as their link allows, and the owner approves what goes to T3.
 - **Agents.** `vibeboard mcp install` registers Vibeboard's MCP server with Claude Code, Codex and Claude Desktop,
@@ -94,7 +149,7 @@ Android is not supported yet. Vibeboard is developed on macOS; the test suite al
 | Command | What it does |
 | --- | --- |
 | `vibeboard serve` | Run the daemon and open the app (`--port`, `--no-open`) |
-| `vibeboard init [path]` | Add a repo as a project and start capturing its flows |
+| `vibeboard init [path or URL]` | Add a repo as a project (a URL is cloned first) and start capturing its flows |
 | `vibeboard capture` | Run the flows and print the screenshots |
 | `vibeboard projects` | List projects with a summary |
 | `vibeboard doctor` | Check the requirements and say how to fix what is missing |
