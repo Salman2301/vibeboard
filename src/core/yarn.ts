@@ -23,7 +23,7 @@ export async function hasClassicYarnLock(checkout: string): Promise<boolean> {
 /** The major version of the `yarn` that runs in a checkout (Corepack may pin one there); null when there is none. */
 function yarnMajor(checkout: string): Promise<number | null> {
   return new Promise((done) => {
-    execFile("yarn", ["--version"], { cwd: checkout, encoding: "utf8", timeout: 15_000, env: { ...process.env, COREPACK_ENABLE_DOWNLOAD_PROMPT: "0" } }, (error, stdout) => {
+    execFile("yarn", ["--version"], { cwd: checkout, encoding: "utf8", timeout: 15_000, windowsHide: true, env: { ...process.env, COREPACK_ENABLE_DOWNLOAD_PROMPT: "0" } }, (error, stdout) => {
       const major = error ? NaN : Number(/^(\d+)\./m.exec(stdout.trim())?.[1]);
       done(Number.isFinite(major) ? major : null);
     });

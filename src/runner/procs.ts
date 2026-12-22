@@ -1,7 +1,8 @@
 // Every process the runner starts goes through a ProcessAdapter, so tests can fake
 // simctl, maestro, lsof, ps and the dev servers without touching real devices.
-import { spawn as nodeSpawn } from "node:child_process";
+import { spawn as nodeSpawn, spawnSync } from "node:child_process";
 import { closeSync, openSync } from "node:fs";
+import { shellFor } from "../platform/shell.ts";
 
 export interface ExecResult {
   /** null when killed by a signal (cancel, timeout). 127 when the binary could not start. */
@@ -92,7 +93,21 @@ class LineSplitter {
   }
 }
 
+/**
+ * Commands run in a process group of their own, so cancel and Free end their children too. Not on Windows: there
+ * a detached command has no console at all, so each console program it starts (git's launcher starting git,
+ * docker's plugins) opens a window of its own, even with windowsHide. Undetached, they share one hidden console.
+ */
+const OWN_GROUP = process.platform !== "win32";
+
 function signalGroup(pid: number, signal: NodeJS.Signals): void {
+  // Windows has no process groups or signals: end the whole tree (a dev server's shell and the server it started).
+  if (process.platform === "win32") {
+    try {
+      spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore", timeout: 10_000, windowsHide: true });
+    } catch {}
+    return;
+  }
   try {
     process.kill(-pid, signal);
   } catch {
@@ -125,7 +140,8 @@ export const realProcesses: ProcessAdapter = {
         child = nodeSpawn(file, args, {
           cwd: opts.cwd,
           env: cleanEnv(opts.env),
-          detached: true,
+          detached: OWN_GROUP,
+          windowsHide: true,
           stdio: [opts.input !== undefined ? "pipe" : "ignore", "pipe", "pipe"],
         });
       } catch (err) {
@@ -178,7 +194,7 @@ export const realProcesses: ProcessAdapter = {
     const fd = openSync(opts.logFile, "a");
     let child: ReturnType<typeof nodeSpawn>;
     try {
-      child = nodeSpawn(file, args, { cwd: opts.cwd, env: cleanEnv(opts.env), detached: true, stdio: ["ignore", fd, fd] });
+      child = nodeSpawn(file, args, { cwd: opts.cwd, env: cleanEnv(opts.env), detached: OWN_GROUP, windowsHide: true, stdio: ["ignore", fd, fd] });
     } finally {
       closeSync(fd);
     }
@@ -210,9 +226,12 @@ export const realProcesses: ProcessAdapter = {
   },
 };
 
-/** Run a shell command line (config templates) through /bin/sh. */
+export { shellFor };
+
+/** Run a shell command line (config templates) through this machine's shell (shellFor). */
 export function sh(procs: ProcessAdapter, command: string, opts?: ExecOptions): Promise<ExecResult> {
-  return procs.exec("/bin/sh", ["-c", command], opts);
+  const shell = shellFor(command);
+  return procs.exec(shell.file, shell.args, opts);
 }
 
 /** `ps` for every process: pid, ppid, process group, full command line. */

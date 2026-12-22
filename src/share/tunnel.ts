@@ -31,7 +31,7 @@ export interface TunnelDeps {
 }
 
 export const defaultTunnelDeps = (): TunnelDeps => ({
-  spawn: (cmd, args) => spawn(cmd, args, { detached: true, stdio: ["ignore", "pipe", "pipe"] }),
+  spawn: (cmd, args) => spawn(cmd, args, { detached: true, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }),
   exec: execCommand,
   which: (binary, extra) => findExecutable(binary, extra),
   kill: (pid, signal) => process.kill(pid, signal),

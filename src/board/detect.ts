@@ -8,6 +8,7 @@ import { basename, dirname, join, posix } from "node:path";
 import { parse as parseYaml } from "yaml";
 import type { AppConfig, ServiceConfig, VibeBoardConfig } from "../shared/config.ts";
 import { slugify } from "../core/util.ts";
+import { shellFor } from "../platform/shell.ts";
 import { matchesExactly } from "./globs.ts";
 import { runGit } from "./git.ts";
 
@@ -138,7 +139,7 @@ export function pinnedPnpm(pkg: PackageJson | undefined): string | null {
 
 function localPnpmVersion(): string | null {
   try {
-    return execFileSync("pnpm", ["--version"], { encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "ignore"] }).trim() || null;
+    return execFileSync("pnpm", ["--version"], { encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "ignore"], windowsHide: true }).trim() || null;
   } catch {
     return null;
   }
@@ -631,7 +632,8 @@ export function pickPython(min: number, onPath: (cmd: string) => boolean): strin
 
 function commandOnPath(cmd: string): boolean {
   try {
-    execFileSync("/bin/sh", ["-c", `command -v ${cmd}`], { stdio: "ignore", timeout: 3000 });
+    const sh = shellFor(`command -v ${cmd}`);
+    execFileSync(sh.file, sh.args, { stdio: "ignore", timeout: 3000, windowsHide: true });
     return true;
   } catch {
     return false;

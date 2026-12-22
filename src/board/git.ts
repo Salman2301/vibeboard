@@ -96,7 +96,7 @@ export interface GitWatch {
  */
 function spawnGit(cwd: string, args: string[], env: NodeJS.ProcessEnv, input: string | Buffer | undefined, timeoutMs: number, watch: GitWatch = {}): Promise<GitResult> {
   return new Promise((resolvePromise, reject) => {
-    const child = spawn("git", args, { cwd, env, stdio: ["pipe", "pipe", "pipe"], detached: OWN_GROUP });
+    const child = spawn("git", args, { cwd, env, stdio: ["pipe", "pipe", "pipe"], detached: OWN_GROUP, windowsHide: true });
     const out: Buffer[] = [];
     const err: Buffer[] = [];
     let settled = false;
