@@ -43,6 +43,8 @@ export const DEFAULT_HIDE = [".TanStackRouterDevtools", ".tsqd-parent-container"
 const PINNED_ATTR = "data-vibeboard-pinned";
 /** Layout after a resize or a scroll: two frames, then this long for what reacts late (virtual lists, lazy images). */
 const SETTLE_MS = 100;
+/** How long a shot waits for the page's network to go quiet before it is taken anyway. */
+export const NETWORK_IDLE_MS = 5_000;
 /** Unrolling a main area that grows as it is shown (virtual lists): at most this many resizes. */
 const MAX_EXPANSIONS = 3;
 const SHOT_OPTS = { animations: "disabled", caret: "hide" };
@@ -187,7 +189,8 @@ async function shotOf(page, testInfo, name, opts = {}) {
   const fullPage = opts.fullPage ?? true;
   const settings = captureSettings(process.env, testInfo.project?.name);
   const production = process.env.VIBEBOARD_PRODUCTION_DATA === "1";
-  await page.waitForLoadState("networkidle").catch(() => {});
+  // A page that polls (a captcha, a live map) never goes quiet: shoot it as it is after a while.
+  await page.waitForLoadState("networkidle", { timeout: NETWORK_IDLE_MS }).catch(() => {});
   await page.evaluate(() => document.fonts.ready);
   const file = testInfo.outputPath(`vibeboard-${name}.png`);
   let shot = null;

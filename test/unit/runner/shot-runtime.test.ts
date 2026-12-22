@@ -23,7 +23,7 @@ type Runtime = {
   parseSourceMap: (text: string, base: string) => unknown;
   originalPosition: (map: unknown, line: number, col: number) => { url: string; line: number; col: number } | null;
 };
-const runtime = (await import(SHOT_RUNTIME)) as Runtime;
+const runtime = (await import(pathToFileURL(SHOT_RUNTIME).href)) as Runtime;
 const { DEFAULT_HIDE } = runtime;
 
 const HTML = `<!doctype html><html><head><title>Inbox</title></head>
@@ -89,7 +89,7 @@ async function openApp(): Promise<Page> {
 }
 
 async function capture(page: Page, name: string, env: Record<string, string> = {}): Promise<{ attachments: { name: string; path?: string; contentType?: string }[]; map: ElementMap | null; json: string }> {
-  const { captureMap } = (await import(SHOT_RUNTIME)) as { captureMap: (page: Page, testInfo: unknown, name: string) => Promise<void> };
+  const { captureMap } = (await import(pathToFileURL(SHOT_RUNTIME).href)) as { captureMap: (page: Page, testInfo: unknown, name: string) => Promise<void> };
   const attachments: { name: string; path?: string; contentType?: string }[] = [];
   const testInfo = { outputPath: (file: string) => join(dir, file), attach: async (n: string, a: { path?: string; contentType?: string }) => void attachments.push({ name: n, ...a }) };
   const saved = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));
@@ -176,7 +176,7 @@ type Shoot = (page: Page, testInfo: unknown, name: string, opts?: { fullPage?: b
 
 /** capture() of the runtime, as the helper calls it: the PNG, the settings it was taken with and the map. */
 async function shoot(page: Page, name: string, opts: { env?: Record<string, string>; fullPage?: boolean } = {}): Promise<{ attachments: Attached[]; png: PNG; map: ElementMap | null; used: unknown }> {
-  const { capture } = (await import(SHOT_RUNTIME)) as { capture: Shoot };
+  const { capture } = (await import(pathToFileURL(SHOT_RUNTIME).href)) as { capture: Shoot };
   const attachments: Attached[] = [];
   const testInfo = { outputDir: dir, outputPath: (file: string) => join(dir, file), attach: async (n: string, a: { path?: string; contentType?: string }) => void attachments.push({ name: n, ...a }) };
   const env = opts.env ?? {};
@@ -464,7 +464,7 @@ test("capture(): a viewport shot is taken as the page is scrolled; open mode tak
   assert.equal(map?.fold, null);
   assert.deepEqual(map?.page, { w: 800, h: 600 });
 
-  const { capture } = (await import(SHOT_RUNTIME)) as { capture: Shoot };
+  const { capture } = (await import(pathToFileURL(SHOT_RUNTIME).href)) as { capture: Shoot };
   const attachments: Attached[] = [];
   process.env.VIBEBOARD_OPEN_AT = "elsewhere";
   try {
@@ -474,6 +474,26 @@ test("capture(): a viewport shot is taken as the page is scrolled; open mode tak
   }
   await page.close();
   assert.deepEqual(attachments, []);
+});
+
+test("capture(): a page whose network never goes quiet (a captcha polling) is shot after a short wait, not at the test's timeout", async (t) => {
+  if (skip) return t.skip(skip);
+  const { NETWORK_IDLE_MS } = (await import(pathToFileURL(SHOT_RUNTIME).href)) as { NETWORK_IDLE_MS: number };
+  const server = createServer((req, res) => {
+    if (req.url === "/poll") return void setTimeout(() => res.end("ok"), 50);
+    res.setHeader("content-type", "text/html");
+    res.end(`<!doctype html><body style="margin:0;background:rgb(255,0,0)"><script>setInterval(() => fetch("/poll"), 100)</script></body>`);
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  servers.push(server);
+  const page = await browser!.newPage({ viewport: { width: 800, height: 600 } });
+  page.setDefaultTimeout(60_000);
+  await page.goto(`http://127.0.0.1:${(server.address() as AddressInfo).port}/`);
+  const started = Date.now();
+  const { png } = await shoot(page, "polling", { fullPage: false });
+  await page.close();
+  assert.ok(Date.now() - started < NETWORK_IDLE_MS + 10_000, `took ${Date.now() - started} ms`);
+  assert.equal(rgb(png, 10, 10), RED);
 });
 
 // ------------------------------------------------------------------ the repo's shot() helper
