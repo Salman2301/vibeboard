@@ -1,5 +1,6 @@
 // The vibeboard UI kit. Import from "../ui" (all components are themed through tokens.css).
 export { Icon, LogoMark, ICON_NAMES, type IconName, type IconProps } from "./icons";
+export { PathLoader, type PathLoaderShape } from "./PathLoader";
 export { Button, IconButton, ButtonGroup, type ButtonProps, type IconButtonProps, type ButtonVariant, type ButtonSize } from "./Button";
 export {
   Badge,

@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 import type { RunStatus, ScreenBadge, TaskKind, TaskState, ThreadState } from "../../../src/shared/types";
 import { Icon, type IconName } from "./icons";
+import { PathLoader } from "./PathLoader";
 import { cx } from "./util";
 
 /** Tones map 1:1 to the status tokens (try = --status-iteration-*). */
@@ -15,7 +16,7 @@ export interface BadgeProps {
   icon?: IconName;
   /** A leading dot; "live" pulses (working). */
   dot?: boolean | "live";
-  /** Spinner-like animated ring before the label (agent working). */
+  /** The path loader (a small pin being drawn) before the label (agent working). */
   live?: boolean;
   title?: string;
   className?: string;
@@ -25,7 +26,7 @@ export interface BadgeProps {
 export function Badge({ tone = "neutral", variant = "soft", size = "sm", icon, dot, live, title, className, children }: BadgeProps) {
   return (
     <span className={cx("badge", `badge--${tone}`, `badge--${variant}`, `badge--${size}`, className)} title={title}>
-      {live ? <span className="badge__live" aria-hidden="true" /> : dot ? <span className={cx("badge__dot", dot === "live" && "badge__dot--live")} aria-hidden="true" /> : null}
+      {live ? <PathLoader shape="mini" className="badge__live" /> : dot ? <span className={cx("badge__dot", dot === "live" && "badge__dot--live")} aria-hidden="true" /> : null}
       {icon && <Icon name={icon} size={size === "md" ? 14 : 12} stroke={2.1} />}
       {children !== undefined && <span className="badge__label">{children}</span>}
     </span>

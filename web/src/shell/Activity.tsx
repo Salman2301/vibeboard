@@ -5,7 +5,7 @@ import { useEffect, useMemo } from "react";
 import type { Page, ProjectSummary, Run, Task, TaskState } from "../../../src/shared/types";
 import { Link, paths } from "../router";
 import { loadTasks, useActiveRuns, useAppStore, useProjects } from "../state";
-import { EmptyState, LogoMark, Monogram, Popover, Tooltip, cx, taskStateMeta } from "../ui";
+import { EmptyState, LogoMark, Monogram, PathLoader, Popover, Tooltip, cx, taskStateMeta } from "../ui";
 import { setActivityOpen, useShell } from "./shellStore";
 
 /** The states that count as "the thread works": the same ones the daemon counts in a project's tasksWorking. */
@@ -106,8 +106,9 @@ export function ActivityLogo({ homeActive }: { homeActive: boolean }) {
       onOpenChange={setActivityOpen}
       trigger={(p) => (
         <Tooltip label={busy ? "Activity: something is working" : "Activity"} placement="right">
-          <button {...p} type="button" className={cx("rail__logo", busy && "is-busy", homeActive && "is-active")} aria-label={busy ? "Activity, something is working" : "Activity"}>
+          <button {...p} type="button" className={cx("rail__logo", homeActive && "is-active")} aria-label={busy ? "Activity, something is working" : "Activity"}>
             <LogoMark size={28} />
+            {busy && <PathLoader shape="tile" className="rail__loader" />}
           </button>
         </Tooltip>
       )}
