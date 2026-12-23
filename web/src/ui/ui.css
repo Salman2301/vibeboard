@@ -118,6 +118,37 @@
 .spinner { animation: t3-spin var(--duration-spin) linear infinite; color: currentColor; }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; animation-iteration-count: infinite !important; } }
 
+/* PathLoader: strokes that run along an outline 100 long. Head and tail move at their own pace, so the stroke grows and
+   shrinks on its way round. In each keyframe, head = dash - offset; all three strokes share the same head.
+   Each stroke has its whole animation in one rule: the build turns a shorthand without a name into "none". */
+.path-loader { display: block; max-width: none; overflow: visible; fill: none; color: var(--status-agent-solid); pointer-events: none; }
+.path-loader path { stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.path-loader .path-loader__track { stroke-opacity: 0.2; }
+.path-loader .path-loader__tail { stroke-opacity: 0.4; stroke-dasharray: 34 66; stroke-dashoffset: 34; animation: path-loader-tail 1.8s cubic-bezier(0.45, 0.2, 0.55, 0.8) infinite; }
+.path-loader .path-loader__body { stroke-dasharray: 16 84; stroke-dashoffset: 16; animation: path-loader-body 1.8s cubic-bezier(0.45, 0.2, 0.55, 0.8) infinite; }
+.path-loader .path-loader__spark { stroke: var(--brand-lime); stroke-width: 3.5px; stroke-dasharray: 0.01 99.99; stroke-dashoffset: 0; animation: path-loader-spark 1.8s cubic-bezier(0.45, 0.2, 0.55, 0.8) infinite; }
+.path-loader--mini { color: inherit; }
+@keyframes path-loader-tail {
+  0% { stroke-dasharray: 18 82; stroke-dashoffset: 18; }
+  50% { stroke-dasharray: 58 42; stroke-dashoffset: 0; }
+  100% { stroke-dasharray: 18 82; stroke-dashoffset: -82; }
+}
+@keyframes path-loader-body {
+  0% { stroke-dasharray: 8 92; stroke-dashoffset: 8; }
+  50% { stroke-dasharray: 32 68; stroke-dashoffset: -26; }
+  100% { stroke-dasharray: 8 92; stroke-dashoffset: -92; }
+}
+@keyframes path-loader-spark {
+  0% { stroke-dashoffset: 0; }
+  50% { stroke-dashoffset: -58; }
+  100% { stroke-dashoffset: -100; }
+}
+/* Without motion: the whole outline, still. */
+@media (prefers-reduced-motion: reduce) {
+  .path-loader .path-loader__body { stroke-dasharray: none; animation: none; }
+  .path-loader .path-loader__tail, .path-loader .path-loader__spark { display: none; }
+}
+
 .skeleton {
   display: block;
   border-radius: var(--radius-sm);
@@ -193,7 +224,7 @@
 .badge__label { overflow: hidden; text-overflow: ellipsis; }
 .badge__dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
 .badge__dot--live { animation: t3-pulse var(--duration-ping) var(--ease-in-out) infinite; }
-.badge__live { width: 10px; height: 10px; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; flex: none; animation: t3-spin var(--duration-spin) linear infinite; }
+.badge__live { width: 11px; height: 11px; flex: none; }
 
 .count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--radius-pill); background: var(--surface-3); color: var(--text-muted); font-size: 10.5px; font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; line-height: 1; }
 .count--accent { background: var(--accent); color: var(--accent-fg); }

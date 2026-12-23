@@ -444,11 +444,7 @@ body.is-dragging-node, body.is-dragging-node * { cursor: grabbing !important; us
 .pin.is-selected { z-index: 7; transform: translate(0, -100%) scale(calc(var(--pin-scale, 1) * 1.18)); }
 .pin.is-selected .pin__body { box-shadow: 0 0 0 3px var(--focus-ring), var(--pin-shadow); }
 .pin--working .pin__body { background: var(--status-agent-solid); color: var(--status-agent-on-solid); }
-.pin--working::after {
-  content: ""; position: absolute; inset: calc(-1 * var(--pin-ring-gap) + 2px); border-radius: 50%;
-  border: 2px solid var(--status-agent-solid); border-top-color: transparent; border-right-color: transparent;
-  animation: board-spin var(--duration-spin) linear infinite;
-}
+.pin__loader { --out: calc(var(--pin-ring-gap) - 1px); position: absolute; left: calc(-1 * var(--out)); top: calc(-1 * var(--out)); width: calc(100% + 2 * var(--out)); height: calc(100% + 2 * var(--out)); }
 .pin--needs .pin__body { background: var(--status-needs-solid); color: var(--status-needs-on-solid); }
 .pin--needs::after { content: ""; position: absolute; inset: 0; border-radius: var(--pin-radius); animation: board-ping var(--duration-ping) var(--ease-out) infinite; }
 .pin--try .pin__body { background: var(--status-iteration-solid); color: var(--status-iteration-on-solid); }
@@ -463,7 +459,6 @@ body.is-dragging-node, body.is-dragging-node * { cursor: grabbing !important; us
 .pin--draft .pin__body { background: var(--accent); color: var(--accent-fg); border-color: var(--brand-ink); }
 .pin--draft .pin__n { font-size: 16px; }
 .pin__unread { position: absolute; z-index: 2; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%; background: var(--status-agent-solid); border: 2px solid var(--surface); }
-@keyframes board-spin { to { transform: rotate(360deg); } }
 @keyframes board-ping {
   0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--status-needs-solid) 70%, transparent); }
   100% { box-shadow: 0 0 0 12px color-mix(in srgb, var(--status-needs-solid) 0%, transparent); }
@@ -1015,7 +1010,7 @@ body.is-dragging-node, body.is-dragging-node * { cursor: grabbing !important; us
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pin--working::after, .pin--needs::after, .c-item--working::before, .shot-frame__viewport.is-loading .shot-frame__clip, .screen-node__arrive { animation: none; }
+  .pin--needs::after, .c-item--working::before, .shot-frame__viewport.is-loading .shot-frame__clip, .screen-node__arrive { animation: none; }
 }
 
 /* ---------------------------------------------------------------- phone top bar (icon buttons) */

@@ -1,7 +1,7 @@
 // Comment pins, annotation drawings, and the annotate surface used while composing.
 import { useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import type { Annotation, Comment } from "../../../src/shared/types";
-import { cx } from "../ui";
+import { PathLoader, cx } from "../ui";
 import { commentStrokeScale, constrainPercent, type CommentMark, type Pt } from "./annotations";
 import { PIN_STATE_LABEL, clamp, truncate, type PinState } from "./model";
 
@@ -21,6 +21,8 @@ export interface PinProps {
 }
 
 export function Pin({ comment, state, selected, old, unread, draft, onClick, style, className }: PinProps) {
+  // A pin loads while its thread works, and while the comment itself is still being sent (it has no number yet).
+  const loading = state === "working" || (!comment.number && !draft);
   const n = comment.number ? String(comment.number) : draft ? "+" : "…";
   const label = draft ? "New comment" : `Comment #${comment.number || "new"}, ${PIN_STATE_LABEL[state]}${old ? ", pinned on an older version" : ""}: ${truncate(comment.text, 80)}`;
   return (
@@ -40,6 +42,7 @@ export function Pin({ comment, state, selected, old, unread, draft, onClick, sty
       <span className="pin__body">
         <span className="pin__n">{n}</span>
       </span>
+      {loading && <PathLoader shape="pin" className="pin__loader" />}
       {unread && <span className="pin__unread" aria-hidden="true" />}
     </button>
   );
