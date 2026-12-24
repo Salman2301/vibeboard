@@ -57,6 +57,8 @@ export class CommentsServiceImpl implements CommentsService {
   readonly #forwarding = new Set<Id>();
   /** Forwards run one after another per comment so the thread gets replies in order. */
   readonly #forwardChains = new Map<Id, Promise<void>>();
+  /** Deduplicates concurrent annotated PNG renders for the same comment state. */
+  readonly #annotatedMaking = new Map<string, Promise<string>>();
 
   constructor(ctx: Ctx, options: CommentsServiceOptions = {}) {
     this.#ctx = ctx;
@@ -434,17 +436,33 @@ export class CommentsServiceImpl implements CommentsService {
     const board = this.#services.board;
     if (!board) throw new Error("comments: the board service is not available");
     const shot = board.shot(shotId);
-    let bytes: Buffer;
-    try {
-      bytes = await readFile(board.imagePath(comment.projectId, shot.imageHash));
-    } catch {
-      throw new HttpError(404, "The screenshot's image file is missing", "missing_image");
-    }
-    const raster = await decodePng(bytes);
-    drawComment(raster, comment.annotations, { x: comment.x, y: comment.y });
     const out = join(this.#ctx.home, "projects", comment.projectId, "annotated", `${comment.id}.png`);
-    await writeFileAtomic(out, await encodePng(raster));
-    return out;
+    const meta = join(this.#ctx.home, "projects", comment.projectId, "annotated", `${comment.id}.json`);
+    const key = sha256(JSON.stringify([shot.imageHash, comment.x, comment.y, comment.annotations])).slice(0, 16);
+    const cachedKey = await readFile(meta, "utf8").then((t) => (JSON.parse(t) as { key?: string }).key, () => null);
+    if (cachedKey === key && (await exists(out))) return out;
+    const inflightKey = `${comment.id}:${key}`;
+    const inflight = this.#annotatedMaking.get(inflightKey);
+    if (inflight) return inflight;
+    const work = (async () => {
+      let bytes: Buffer;
+      try {
+        bytes = await readFile(board.imagePath(comment.projectId, shot.imageHash));
+      } catch {
+        throw new HttpError(404, "The screenshot's image file is missing", "missing_image");
+      }
+      const raster = await decodePng(bytes);
+      drawComment(raster, comment.annotations, { x: comment.x, y: comment.y });
+      await writeFileAtomic(out, await encodePng(raster));
+      await writeFileAtomic(meta, Buffer.from(JSON.stringify({ key })));
+      return out;
+    })();
+    this.#annotatedMaking.set(inflightKey, work);
+    try {
+      return await work;
+    } finally {
+      this.#annotatedMaking.delete(inflightKey);
+    }
   }
 
   // ---------------------------------------------------------------- helpers

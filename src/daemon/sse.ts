@@ -2,7 +2,7 @@
 // projects it may see; guests get sanitized copies without paths, logs, pids or thread internals.
 import type { ReplayBus } from "../core/bus.ts";
 import type { RequestCtx } from "../core/context.ts";
-import type { Author, Comment, GitState, Iteration, Run, VibeBoardEvent, Task, Viewer } from "../shared/types.ts";
+import type { Author, Comment, GitState, Run, VibeBoardEvent, Task, Viewer } from "../shared/types.ts";
 import { commentForViewer } from "../comments/visibility.ts";
 import { scrubPaths } from "../runner/redact.ts";
 import { viewerMaySee } from "./router.ts";
@@ -71,30 +71,6 @@ export function commentForGuest(viewer: Viewer, comment: Comment): Comment | nul
 function authorForGuest(author: Author): Author {
   const { threadId: _threadId, ...rest } = author;
   return rest;
-}
-
-export function taskForGuest(task: Task): Task {
-  return {
-    ...task,
-    threadId: null,
-    thread: null,
-    forkRef: null,
-    forkSha: null,
-    branch: null,
-    worktreePath: null,
-    setupAt: null,
-    error: task.error ? "The task hit an error." : null,
-    model: null,
-    iterations: task.iterations.map(iterationForGuest),
-    apply: null,
-    pr: task.pr ? { ...task.pr, url: "", checks: null } : null,
-    tableId: null,
-  };
-}
-
-function iterationForGuest(it: Iteration): Iteration {
-  const reasons = (list: { screenId: string; reason: string }[]) => list.map((r) => ({ ...r, reason: firstLine(r.reason) }));
-  return { ...it, ref: "", sha: "", tree: "", summary: "", runIds: [], model: null, regressions: reasons(it.regressions), missing: reasons(it.missing) };
 }
 
 export function runForGuest(run: Run): Run {
@@ -183,7 +159,7 @@ export function serveEvents(rc: RequestCtx, deps: EventStreamDeps): void {
   // Fresh start or a gap: the hello carries the current seq (the client refetches). Resume: the
   // replayed events carry their own ids. All of this is synchronous, so no live event can interleave.
   const resumed = backlog?.complete === true;
-  send({ type: "hello", viewer, seq: deps.bus.lastSeq }, resumed ? null : deps.bus.lastSeq);
+  send({ type: "hello", viewer, seq: deps.bus.lastSeq, ...(resumed ? { resumed: true } : {}) }, resumed ? null : deps.bus.lastSeq);
   if (resumed) for (const { event, seq } of backlog!.events) send(event, seq);
   if (closed) return;
 

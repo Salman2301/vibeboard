@@ -6,14 +6,14 @@ import { promisify } from "node:util";
 import type { ReplayBus } from "../core/bus.ts";
 import { HttpError, type Ctx } from "../core/context.ts";
 import { compressedJsonOf, jsonOf } from "../core/memo.ts";
-
-const gzipAsync = promisify(gzip);
 import type { Viewer } from "../shared/types.ts";
 import { appendSetCookie, clearCookie, serializeCookie, isHttpsRequest } from "./cookies.ts";
 import { HttpRouter, RequestContext, checkAccess } from "./router.ts";
 import { serveEvents } from "./sse.ts";
 import { MIN_COMPRESSED, sendText, serveStatic, wantsCompressed } from "./static.ts";
 import { ANONYMOUS_VIEWER, GUEST_COOKIE, isLocalHostHeader, isLoopbackAddress, resolveViewer, type ViewerDeps } from "./viewer.ts";
+
+const gzipAsync = promisify(gzip);
 
 /** What the daemon needs from the MCP server (src/mcp/server.ts). */
 export interface McpEndpoint {

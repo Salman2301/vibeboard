@@ -47,8 +47,7 @@ function connectSse({ onEvent, onState }: EventHandlers): () => void {
       } catch {
         return;
       }
-      // The daemon omits SSE `id:` on hello specifically for a lossless backlog replay (resume).
-      const seq = msg.lastEventId ? Number(msg.lastEventId) : null;
+      const seq = msg.lastEventId ? Number(msg.lastEventId) : event.type === "hello" ? event.seq : null;
       onEvent(event, seq !== null && Number.isFinite(seq) ? seq : null);
     };
     es.onerror = () => {

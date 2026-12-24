@@ -409,11 +409,11 @@ async function pageHead(ctx: Ctx, project: Project, page: Page): Promise<PageHea
 
 /** The merge base of `head` and the first parent of the merge commit on `base` that brought `head` in, if any. */
 async function mergedFrom(cwd: string, base: string, head: string): Promise<string | null> {
-  const merges = await runGit(cwd, ["rev-list", "--ancestry-path", "--merges", "--reverse", `${head}..${base}`]);
+  // Fetch merge commits and their parents in one git call instead of spawning rev-list per merge.
+  const merges = await runGit(cwd, ["rev-list", "--ancestry-path", "--merges", "--reverse", "--parents", `${head}..${base}`]);
   if (merges.code !== 0) return null;
-  for (const merge of merges.stdout.split("\n").filter(Boolean).slice(0, 200)) {
-    const parents = await runGit(cwd, ["rev-list", "--parents", "-n", "1", merge]);
-    const [, first, ...rest] = parents.stdout.trim().split(" ");
+  for (const line of merges.stdout.split("\n").filter(Boolean).slice(0, 200)) {
+    const [, first, ...rest] = line.trim().split(" ");
     if (!first || !rest.includes(head)) continue;
     const fork = await runGit(cwd, ["merge-base", first, head]);
     return fork.code === 0 ? fork.stdout.trim() || null : null;

@@ -1,7 +1,7 @@
 // HTTP routes for comments, replies and attachments (see web/src/api/client.ts).
 // Guests reach list/create/reply/upload; everything they get back goes through the
 // visibility rules, and the author is always the viewer, never the request body.
-import { createReadStream } from "node:fs";
+import { createReadStream, statSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { pipeline } from "node:stream/promises";
 import { HttpError } from "../core/context.ts";
@@ -133,7 +133,15 @@ async function annotatedPng(rc: RequestCtx, service: CommentsServiceImpl): Promi
   const { comment } = commentIn(rc, service);
   const path = await service.renderAnnotated(comment.id);
   if (!path) throw new HttpError(404, "This comment has no screenshot to draw on", "no_screenshot");
-  await sendFile(rc, path, { "content-type": "image/png", "cache-control": "no-store" });
+  const st = statSync(path);
+  const etag = `W/"${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}"`;
+  const inm = headerValue(rc.req.headers["if-none-match"]);
+  if (inm && inm.split(",").some((t) => t.trim() === "*" || t.trim().replace(/^W\//, "") === etag.replace(/^W\//, ""))) {
+    rc.res.writeHead(304, { etag, "cache-control": "private, no-cache" });
+    rc.res.end();
+    return undefined;
+  }
+  await sendFile(rc, path, { "content-type": "image/png", etag, "cache-control": "private, no-cache" });
   return undefined;
 }
 

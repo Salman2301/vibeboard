@@ -115,7 +115,7 @@ let helloCount = 0;
 /** Get started (and the board's "Setting up" strip) follow threads, runs, setup and the local stack: refetch it. */
 const nudgeOnboarding = (projectId: string) => window.dispatchEvent(new CustomEvent("vb-onboarding", { detail: projectId }));
 
-export function applyEvent(e: VibeBoardEvent, seq: number | null = null): void {
+export function applyEvent(e: VibeBoardEvent): void {
   switch (e.type) {
     case "hello": {
       helloCount += 1;
@@ -129,8 +129,8 @@ export function applyEvent(e: VibeBoardEvent, seq: number | null = null): void {
         return;
       }
       setState({ viewer: e.viewer });
-      // A hello with seq === null means the daemon already replayed every missed event losslessly.
-      if (helloCount > 1 && seq !== null) revalidateAll();
+      // When the daemon replayed every missed event losslessly (resumed: true), skip refetching everything.
+      if (helloCount > 1 && !e.resumed) revalidateAll();
       return;
     }
     case "projects.changed":
@@ -261,7 +261,7 @@ let stopFn: (() => void) | null = null;
 export function startLive(): () => void {
   if (stopFn) return stopFn;
   const stop = connectEvents({
-    onEvent: (e, seq) => applyEvent(e, seq),
+    onEvent: (e) => applyEvent(e),
     onState: (state) => setState({ connection: state }),
   });
   stopFn = () => {
