@@ -259,7 +259,8 @@ export function registerBoardRoutes(router: Router, deps: RouteDeps): void {
         if (err.code === "ENOENT") throw new HttpError(404, "Image not found", "image_not_found");
         throw err;
       });
-      await sendPng(rc, path, `${hash}-w${width ?? ""}-f${fold ?? ""}`, IMMUTABLE);
+      const etag = path === images.imagePath(project.id, hash) ? hash : `${hash}-${basename(path, ".png")}`;
+      await sendPng(rc, path, etag, IMMUTABLE);
       return undefined;
     },
     { access: "viewer" },

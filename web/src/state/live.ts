@@ -44,7 +44,10 @@ function refreshPageBoards(projectId: Id): void {
     if (!slug) return;
     for (const key of Object.keys(getState().pageBoards)) {
       if (!key.startsWith(`${slug}/`)) continue;
-      const [page, ref] = key.slice(slug.length + 1).split("@");
+      const rest = key.slice(slug.length + 1);
+      const at = rest.indexOf("@");
+      const page = at >= 0 ? rest.slice(0, at) : rest;
+      const ref = at >= 0 ? rest.slice(at + 1) : "";
       void loadPageBoard(slug, page, ref || null);
     }
   });
@@ -112,7 +115,7 @@ let helloCount = 0;
 /** Get started (and the board's "Setting up" strip) follow threads, runs, setup and the local stack: refetch it. */
 const nudgeOnboarding = (projectId: string) => window.dispatchEvent(new CustomEvent("vb-onboarding", { detail: projectId }));
 
-export function applyEvent(e: VibeBoardEvent): void {
+export function applyEvent(e: VibeBoardEvent, seq: number | null = null): void {
   switch (e.type) {
     case "hello": {
       helloCount += 1;
@@ -126,7 +129,8 @@ export function applyEvent(e: VibeBoardEvent): void {
         return;
       }
       setState({ viewer: e.viewer });
-      if (helloCount > 1) revalidateAll();
+      // A hello with seq === null means the daemon already replayed every missed event losslessly.
+      if (helloCount > 1 && seq !== null) revalidateAll();
       return;
     }
     case "projects.changed":
@@ -257,7 +261,7 @@ let stopFn: (() => void) | null = null;
 export function startLive(): () => void {
   if (stopFn) return stopFn;
   const stop = connectEvents({
-    onEvent: (e) => applyEvent(e),
+    onEvent: (e, seq) => applyEvent(e, seq),
     onState: (state) => setState({ connection: state }),
   });
   stopFn = () => {

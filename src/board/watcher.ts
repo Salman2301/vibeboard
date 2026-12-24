@@ -22,7 +22,29 @@ const HEAD_POLL_MS = 2000;
 const SUBMODULE_POLL_MS = 10_000;
 /** Without a file watcher the state is recomputed on this interval instead. */
 const FALLBACK_POLL_MS = 10_000;
-const IGNORED_SEGMENTS = new Set([".git", "node_modules", ".expo", ".next", ".turbo", ".cache", "DerivedData", ".svelte-kit", ".pnpm-store"]);
+const IGNORED_SEGMENTS = new Set([
+  ".git",
+  "node_modules",
+  ".expo",
+  ".next",
+  ".turbo",
+  ".cache",
+  ".vite",
+  ".svelte-kit",
+  ".pnpm-store",
+  "DerivedData",
+  "dist",
+  "build",
+  "out",
+  "coverage",
+  "target",
+  ".venv",
+  "venv",
+  "__pycache__",
+  "playwright-report",
+  "test-results",
+  "tmp",
+]);
 const SYSTEM = { kind: "system" as const, name: "vibeboard" };
 
 export interface WatcherDeps {

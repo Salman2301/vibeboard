@@ -3,8 +3,8 @@
 // runs queries through `docker exec <container> psql|mysql` (no new npm dependency) or node:sqlite. Read-only is a
 // session setting (Postgres default_transaction_read_only, MySQL READ ONLY, SQLite readOnly): a guard against
 // mistakes, not a security boundary. Results are capped at 1000 rows and 256 KB.
-import { existsSync, readFileSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { HttpError } from "../core/context.ts";
 import type { DbColumn, DbEngine, DbIndex, DbInfo, DbResult, DbSchema, DbTable } from "../shared/db.ts";
 import type { StackService, StackStatus } from "../shared/localenv.ts";
@@ -71,11 +71,31 @@ export function databaseUrl(root: string, env: Record<string, string>): { value:
   return null;
 }
 
+function realWithParent(path: string): string {
+  const target = resolve(path);
+  try {
+    return realpathSync(target);
+  } catch {
+    const parent = dirname(target);
+    if (parent === target) return target;
+    return join(realWithParent(parent), target.slice(parent.length + (parent.endsWith(sep) ? 0 : 1)));
+  }
+}
+
+function isConfinedPath(candidate: string, root: string): boolean {
+  const base = realWithParent(root);
+  const full = realWithParent(candidate);
+  return full === base || full.startsWith(base.endsWith(sep) ? base : `${base}${sep}`);
+}
+
 export function parseDbUrl(value: string, engine: DbEngine, root: string): DbConn {
   const empty: DbConn = { engine, host: "", port: null, user: engine === "mysql" ? "root" : "postgres", password: "", database: engine === "mysql" ? "" : "postgres", file: null, container: null, composeProject: null };
   if (engine === "sqlite") {
     const raw = value.replace(/^(file|sqlite):(\/\/)?/i, "").split("?")[0];
-    const file = isAbsolute(raw) ? raw : [join(root, raw), join(root, "prisma", raw)].find((f) => existsSync(f)) ?? join(root, raw);
+    const file = isAbsolute(raw) ? resolve(raw) : [join(root, raw), join(root, "prisma", raw)].find((f) => existsSync(f)) ?? join(root, raw);
+    if (!isConfinedPath(file, root)) {
+      throw new HttpError(400, "SQLite database path must stay inside the project folder.", "invalid_path");
+    }
     return { ...empty, file, host: "localhost" };
   }
   try {
@@ -117,7 +137,17 @@ export function detectDb(input: DetectInput): { info: DbInfo; conn: DbConn | nul
   const url = databaseUrl(input.root, input.env);
   const services = input.stack?.services ?? [];
   let engine: DbEngine | null = url ? engineOf(url.value) : null;
-  let conn: DbConn | null = url && engine ? parseDbUrl(url.value, engine, input.root) : null;
+  let conn: DbConn | null = null;
+  if (url && engine) {
+    try {
+      conn = parseDbUrl(url.value, engine, input.root);
+    } catch (err) {
+      if (err instanceof HttpError && err.code === "invalid_path") {
+        return none("The SQLite file is outside the project folder.", { engine });
+      }
+      throw err;
+    }
+  }
   if (!conn) {
     const svc = services.find((s) => s.kind === "postgres" || s.kind === "mysql");
     if (!svc) {

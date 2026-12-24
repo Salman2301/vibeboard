@@ -116,7 +116,7 @@ export async function request<T>(method: string, path: string, body?: unknown, i
     headers["content-type"] = "application/json";
     payload = JSON.stringify(body);
   }
-  const res = await fetch(path, { method, headers: { ...headers, ...(init?.headers as Record<string, string>) }, body: payload, credentials: "same-origin" });
+  const res = await fetch(path, { method, headers: { ...headers, ...(init?.headers as Record<string, string>) }, body: payload, credentials: "same-origin", signal: init?.signal });
   const text = await res.text();
   const data = text ? safeJson(text) : null;
   if (!res.ok) {

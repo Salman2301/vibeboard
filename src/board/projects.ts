@@ -323,6 +323,8 @@ export class ProjectsServiceImpl implements ProjectsService {
     if (JSON.stringify(before) !== JSON.stringify(after)) this.hooks.configChanged(this.get(project.id));
   }
 
+  private readonly mergedConfigs = new WeakMap<VibeBoardConfig, { storeKey: string; config: VibeBoardConfig }>();
+
   /** Cached by mtime and size, so a stat per call keeps it fresh even without the watcher. */
   /** The repo's config with the project flow store's apps merged in. */
   private loadConfig(project: Project): ConfigRead {
@@ -330,7 +332,12 @@ export class ProjectsServiceImpl implements ProjectsService {
     const store = readStoreApps(flowStoreDir(this.ctx.home, project.id));
     if (store.error) return { config: null, error: store.error };
     if (!read.config || Object.keys(store.apps).length === 0) return read;
-    return { config: mergeStoreApps(read.config, store.apps), error: null };
+    const storeKey = JSON.stringify(store.apps);
+    const cached = this.mergedConfigs.get(read.config);
+    if (cached && cached.storeKey === storeKey) return { config: cached.config, error: null };
+    const config = mergeStoreApps(read.config, store.apps);
+    this.mergedConfigs.set(read.config, { storeKey, config });
+    return { config, error: null };
   }
 
   private loadRepoConfig(project: Project): ConfigRead {

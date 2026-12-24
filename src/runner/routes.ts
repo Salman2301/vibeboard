@@ -18,6 +18,7 @@ export function runForViewer(run: Run, viewer: Viewer): Run {
   return {
     ...run,
     checkout: "",
+    taskId: null,
     threadId: null,
     logTail: [],
     // Field by field: a new GitState field (dirtySubmodules: repo paths) stays out until it is listed.
@@ -26,6 +27,7 @@ export function runForViewer(run: Run, viewer: Viewer): Run {
     error: run.error ? scrubPaths(run.error) : null,
     retryReasons: run.retryReasons.map(scrubPaths),
     progress: { ...run.progress, step: run.progress.step ? scrubPaths(run.progress.step) : null },
+    failure: run.failure ? { ...run.failure, step: scrubPaths(run.failure.step), imageUrl: null } : null,
   };
 }
 

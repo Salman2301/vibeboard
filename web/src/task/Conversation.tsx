@@ -3,7 +3,7 @@
 // editing x" footer while the agent works, and a composer (api.sayToTask).
 //   <Conversation task={task} />                     full, with the composer
 //   <Conversation task={task} compact readOnly />    the answer popover (no composer, no footer)
-import { useEffect, useLayoutEffect, useRef, useState, type Ref } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState, type Ref } from "react";
 import type { Task, ThreadMessage } from "../../../src/shared/types";
 import { api } from "../api";
 import { action, loadTaskMessages, useTaskMessages } from "../state";
@@ -18,6 +18,7 @@ function useLiveReload(task: Task): void {
   const first = useRef(mark);
   useEffect(() => {
     if (!task.threadId || mark === first.current) return;
+    first.current = mark;
     const wait = Math.max(0, last.current + 1000 - Date.now());
     const t = setTimeout(() => {
       last.current = Date.now();
@@ -38,6 +39,19 @@ function useSeconds(on: boolean): number {
   return now;
 }
 
+function WorkingFooter({ task }: { task: Task }) {
+  const working = task.thread?.state === "working" || task.state === "working";
+  const now = useSeconds(working);
+  const footer = activityLine(task, now);
+  if (!footer) return null;
+  return (
+    <div className="convo__footer" role="status" title={footer}>
+      <span className="working-dot" aria-hidden="true" />
+      <span className="convo__footer-text">{footer}</span>
+    </div>
+  );
+}
+
 export function Conversation({ task, className, compact, readOnly, composerRef }: { task: Task; className?: string; compact?: boolean; readOnly?: boolean; composerRef?: Ref<HTMLTextAreaElement> }) {
   const msgs = useTaskMessages(task.id);
   const listRef = useRef<HTMLDivElement>(null);
@@ -47,9 +61,6 @@ export function Conversation({ task, className, compact, readOnly, composerRef }
   const lastText = list.at(-1)?.text.length ?? 0;
   const seenCount = useRef(list.length);
   useLiveReload(task);
-  const working = task.thread?.state === "working" || task.state === "working";
-  const now = useSeconds(working && !compact);
-  const footer = compact ? null : activityLine(task, now);
 
   useLayoutEffect(() => {
     const el = listRef.current;
@@ -110,18 +121,13 @@ export function Conversation({ task, className, compact, readOnly, composerRef }
           </button>
         )}
       </div>
-      {footer && (
-        <div className="convo__footer" role="status" title={footer}>
-          <span className="working-dot" aria-hidden="true" />
-          <span className="convo__footer-text">{footer}</span>
-        </div>
-      )}
+      {!compact && <WorkingFooter task={task} />}
       {!readOnly && <Composer task={task} inputRef={composerRef} />}
     </section>
   );
 }
 
-function Message({ m, agentName }: { m: ThreadMessage; agentName: string }) {
+const Message = memo(function Message({ m, agentName }: { m: ThreadMessage; agentName: string }) {
   if (m.role === "system")
     return (
       <div className="msg msg--system">
@@ -148,7 +154,7 @@ function Message({ m, agentName }: { m: ThreadMessage; agentName: string }) {
       <RichText text={text} className={cx("msg__body", m.streaming && "is-streaming")} />
     </article>
   );
-}
+});
 
 /** The composer's Send is the primary button unless a try waits for review (then Apply is). */
 function Composer({ task, inputRef }: { task: Task; inputRef?: Ref<HTMLTextAreaElement> }) {

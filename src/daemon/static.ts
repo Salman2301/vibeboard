@@ -5,10 +5,11 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { brotliCompress, constants } from "node:zlib";
+import { brotliCompress, constants, gzip } from "node:zlib";
 import { isDirectLocal } from "./viewer.ts";
 
 const brotli = promisify(brotliCompress);
+const gzipAsync = promisify(gzip);
 
 export const DEFAULT_WEB_ROOT = fileURLToPath(new URL("../../web/dist", import.meta.url));
 
@@ -60,16 +61,28 @@ export function wantsCompressed(req: IncomingMessage, encoding: "br" | "gzip"): 
   });
 }
 
-function compressedCopy(path: string, etag: string): Promise<Buffer> {
-  const key = `${path} ${etag}`;
+function compressedCopy(path: string, etag: string, encoding: "br" | "gzip"): Promise<Buffer> {
+  const key = `${encoding} ${path} ${etag}`;
   let copy = copies.get(key);
   if (!copy) {
-    copy = readFile(path).then((bytes) => brotli(bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: 9, [constants.BROTLI_PARAM_SIZE_HINT]: bytes.length } }));
+    copy = readFile(path).then((bytes) =>
+      encoding === "br"
+        ? brotli(bytes, { params: { [constants.BROTLI_PARAM_QUALITY]: 9, [constants.BROTLI_PARAM_SIZE_HINT]: bytes.length } })
+        : gzipAsync(bytes, { level: 6 }),
+    );
     copies.set(key, copy);
     if (copies.size > 200) copies.delete(copies.keys().next().value as string);
     copy.catch(() => copies.delete(key));
   }
   return copy;
+}
+
+function matchesIfNoneMatch(header: string | undefined, etag: string): boolean {
+  if (!header) return false;
+  return header.split(",").some((part) => {
+    const tag = part.trim();
+    return tag === "*" || tag === etag || tag.replace(/^W\//, "") === etag.replace(/^W\//, "");
+  });
 }
 
 /** Serves a file from `root`, the SPA shell for app routes, or 404 for missing files. */
@@ -107,17 +120,22 @@ async function sendFile(req: IncomingMessage, res: ServerResponse, path: string,
   if (path.endsWith(".html")) {
     res.setHeader("referrer-policy", "no-referrer");
     res.setHeader("x-frame-options", "DENY");
+    res.setHeader(
+      "content-security-policy",
+      "default-src 'self'; script-src 'self' 'sha256-NUJLokX3DiK4rtjAHx5zELKQP1/ksGaOpFurJykhxks='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+    );
   }
-  if (req.headers["if-none-match"] === etag) {
+  if (matchesIfNoneMatch(req.headers["if-none-match"], etag)) {
     res.writeHead(304);
     res.end();
     return;
   }
   if (COMPRESSED.test(path) && size >= MIN_COMPRESSED) {
     res.setHeader("vary", "accept-encoding");
-    const copy = wantsCompressed(req, "br") ? await compressedCopy(path, etag).catch(() => null) : null;
-    if (copy) {
-      res.writeHead(200, { "content-type": contentType(path), "content-encoding": "br", "content-length": copy.length });
+    const encoding: "br" | "gzip" | null = wantsCompressed(req, "br") ? "br" : wantsCompressed(req, "gzip") ? "gzip" : null;
+    const copy = encoding ? await compressedCopy(path, etag, encoding).catch(() => null) : null;
+    if (copy && encoding) {
+      res.writeHead(200, { "content-type": contentType(path), "content-encoding": encoding, "content-length": copy.length });
       res.end(req.method === "HEAD" ? undefined : copy);
       return;
     }

@@ -819,6 +819,19 @@ export async function gitRefs(ctx: Ctx, project: Project, query?: string | null)
 // ------------------------------------------------------------------ helpers
 
 /**
+ * True for a path part that is, or that a file system may fold onto, `.git`: any case, Unicode-compatible forms,
+ * ignorable code points (HFS+), trailing dots and spaces, and the 8.3 name `git~1` (NTFS), as git itself refuses.
+ */
+export function isGitName(part: string): boolean {
+  const folded = part
+    .normalize("NFKC")
+    .replace(/\p{Default_Ignorable_Code_Point}/gu, "")
+    .toLowerCase()
+    .replace(/[. ]+$/, "");
+  return folded === ".git" || folded === "git~1";
+}
+
+/**
  * A repo-relative path from a request: no absolute paths, no `..`, no `.git`; "" only when allowRoot.
  * Throws HttpError(400).
  */
@@ -828,7 +841,7 @@ export function safePath(input: string | null | undefined, opts: { allowRoot?: b
   if (raw.startsWith("/") || raw.startsWith("\\") || /^[A-Za-z]:/.test(raw)) throw new HttpError(400, "Give a path relative to the repository.", "invalid_path");
   const parts = raw.split(/[\\/]/).filter((p) => p !== "" && p !== ".");
   if (parts.includes("..")) throw new HttpError(400, "Paths may not leave the repository (..).", "invalid_path");
-  if (parts.includes(".git")) throw new HttpError(400, "vibeboard does not read inside .git.", "invalid_path");
+  if (parts.some(isGitName)) throw new HttpError(400, "vibeboard does not read inside .git.", "invalid_path");
   if (!parts.length && !opts.allowRoot) throw new HttpError(400, "path is required", "invalid_path");
   return parts.join("/");
 }

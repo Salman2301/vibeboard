@@ -4,8 +4,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile } from "node:fs/promises";
 import { basename, isAbsolute, join, resolve } from "node:path";
-import { fillTemplate } from "../core/util.ts";
-import { deviceErrorIn, remaining, shellQuote, skippedOutcome, type FlowJob, type FlowOutcome, type FlowRunner } from "./flowrun.ts";
+import { deviceErrorIn, fillShellTemplate, remaining, shellQuote, skippedOutcome, type FlowJob, type FlowOutcome, type FlowRunner } from "./flowrun.ts";
 import { sh, tailLines } from "./procs.ts";
 import { stripAnsi } from "./runlog.ts";
 
@@ -57,17 +56,21 @@ export function makeCustomRunner(urls: { metroUrl: string | null; baseUrl: strin
     const shotsDir = join(rc.runDir, "shots");
     const outFile = join(rc.runDir, "out.json");
     await mkdir(shotsDir, { recursive: true });
-    const command = fillTemplate(template, {
-      ...rc.vars,
-      udid: rc.device.udid ?? "",
-      deviceName: rc.device.name,
-      metroUrl: urls.metroUrl ?? "",
-      baseUrl: urls.baseUrl ?? "",
-      shotsDir,
-      runDir: rc.runDir,
-      checkout: rc.checkout,
-      flows: jobs.map((j) => shellQuote(j.flowId)).join(" "),
-    });
+    const command = fillShellTemplate(
+      template,
+      {
+        ...rc.vars,
+        udid: rc.device.udid ?? "",
+        deviceName: rc.device.name,
+        metroUrl: urls.metroUrl ?? "",
+        baseUrl: urls.baseUrl ?? "",
+        shotsDir,
+        runDir: rc.runDir,
+        checkout: rc.checkout,
+        flows: jobs.map((j) => shellQuote(j.flowId)).join(" "),
+      },
+      new Set(["flows"]),
+    );
     for (let attempt = 1; ; attempt++) {
       rc.log(`custom runner${attempt > 1 ? ` (attempt ${attempt})` : ""}: ${jobs.length} flow(s)`);
       rc.progress({ flowIndex: 0, flowId: jobs[0].flowId, step: null, stepIndex: 0, stepCount: null });

@@ -158,13 +158,27 @@ async function getAttachment(rc: RequestCtx, service: CommentsServiceImpl): Prom
   const project = rc.project();
   const { attachment, path } = service.attachment(project.id, rc.params.id);
   if (!service.attachmentVisibleTo(project.id, attachment.id, rc.viewer)) throw new HttpError(404, "Unknown attachment", "unknown_attachment");
+  const etag = `"${attachment.id}"`;
+  const inm = headerValue(rc.req.headers["if-none-match"]);
+  if (inm && inm.split(",").some((t) => t.trim() === "*" || t.trim() === etag)) {
+    rc.res.writeHead(304, { etag, "cache-control": "private, max-age=31536000, immutable" });
+    rc.res.end();
+    return undefined;
+  }
+  const isImage = attachment.mime.startsWith("image/");
   const headers: Record<string, string> = {
     "content-type": attachment.mime,
+    etag,
     // Content-addressed: the bytes behind an id never change.
     "cache-control": "private, max-age=31536000, immutable",
-    "content-disposition": `inline; filename*=UTF-8''${encodeURIComponent(attachment.name)}`,
+    "content-disposition": `${isImage ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(attachment.name)}`,
+    "content-security-policy": "default-src 'none'; sandbox",
   };
-  if (attachment.mime.startsWith("image/")) headers["content-security-policy"] = "default-src 'none'; sandbox";
+  if (rc.req.method === "HEAD") {
+    rc.res.writeHead(200, headers);
+    rc.res.end();
+    return undefined;
+  }
   await sendFile(rc, path, headers);
   return undefined;
 }

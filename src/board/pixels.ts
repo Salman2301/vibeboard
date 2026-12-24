@@ -3,6 +3,7 @@
 // not read (palette, grey, 16 bits, interlaced) goes through pngjs. Used by the pixel worker (pixel-worker.ts), so none
 // of it blocks the daemon.
 import { readFileSync } from "node:fs";
+import { totalmem } from "node:os";
 import { crc32, deflateSync, inflateSync } from "node:zlib";
 import { PNG } from "pngjs";
 
@@ -23,7 +24,7 @@ export interface MaskRect {
 
 const SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 /** Past this the module's memory is let go after a job (WebAssembly memory never shrinks). */
-const KEEP_MEMORY_BYTES = 192 * 1024 * 1024;
+const KEEP_MEMORY_BYTES = Math.min(256, Math.max(192, Math.floor(totalmem() / 16 / (1024 * 1024)))) * 1024 * 1024;
 const CBRT_STEPS = 4096;
 
 interface Exports {

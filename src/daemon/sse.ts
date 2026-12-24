@@ -4,14 +4,17 @@ import type { ReplayBus } from "../core/bus.ts";
 import type { RequestCtx } from "../core/context.ts";
 import type { Author, Comment, GitState, Iteration, Run, VibeBoardEvent, Task, Viewer } from "../shared/types.ts";
 import { commentForViewer } from "../comments/visibility.ts";
+import { scrubPaths } from "../runner/redact.ts";
 import { viewerMaySee } from "./router.ts";
 
 export const HEARTBEAT_MS = 15_000;
 /** A client this far behind is dropped; it reconnects with Last-Event-ID and catches up or refetches. */
 const MAX_BUFFERED_BYTES = 8 * 1024 * 1024;
 
+export type TaskForViewer = (task: Task, viewer: Viewer) => Task | null;
+
 /** The event as `viewer` may see it, or null when it is not for them. */
-export function eventForViewer(viewer: Viewer, event: VibeBoardEvent): VibeBoardEvent | null {
+export function eventForViewer(viewer: Viewer, event: VibeBoardEvent, taskForViewer?: TaskForViewer): VibeBoardEvent | null {
   if (viewer.role === "owner") return event;
   switch (event.type) {
     case "hello":
@@ -32,8 +35,12 @@ export function eventForViewer(viewer: Viewer, event: VibeBoardEvent): VibeBoard
       const comment = commentForGuest(viewer, event.comment);
       return comment ? { ...event, comment } : { type: "comment.removed", projectId: event.projectId, commentId: event.comment.id };
     }
-    case "task.updated":
-      return viewerMaySee(viewer, event.projectId) ? { ...event, task: taskForGuest(event.task) } : null;
+    case "task.updated": {
+      if (!viewerMaySee(viewer, event.projectId)) return null;
+      // Fail closed when no task projection is provided: never send unfiltered private tasks to guests.
+      const task = taskForViewer ? taskForViewer(event.task, viewer) : null;
+      return task ? { ...event, task } : null;
+    }
     case "run.updated":
       return viewerMaySee(viewer, event.projectId) ? { ...event, run: runForGuest(event.run) } : null;
     // Thread transcripts, devices, git internals, T3, the owner's inbox, sharing, settings, project setup and clones.
@@ -96,12 +103,13 @@ export function runForGuest(run: Run): Run {
     tableId: null,
     checkout: "",
     git: run.git ? gitForGuest(run.git) : null,
-    taskId: run.taskId,
+    taskId: null,
     threadId: null,
     requestedBy: authorForGuest(run.requestedBy),
-    retryReasons: run.retryReasons.map(firstLine),
-    error: run.error ? firstLine(run.error) : null,
-    failure: run.failure ? { ...run.failure, step: firstLine(run.failure.step) } : null,
+    retryReasons: run.retryReasons.map(cleanGuestLine),
+    error: run.error ? cleanGuestLine(run.error) : null,
+    progress: { ...run.progress, step: run.progress.step ? cleanGuestLine(run.progress.step) : null },
+    failure: run.failure ? { ...run.failure, step: cleanGuestLine(run.failure.step), imageUrl: null } : null,
     logTail: [],
   };
 }
@@ -109,6 +117,10 @@ export function runForGuest(run: Run): Run {
 /** Field by field: a new GitState field (dirtySubmodules: repo paths) stays out until it is listed. */
 function gitForGuest(git: GitState): GitState {
   return { checkout: "", head: git.head, branch: git.branch, tree: git.tree, dirty: git.dirty, quality: git.quality, inputs: {}, anchor: null, at: git.at };
+}
+
+function cleanGuestLine(text: string): string {
+  return firstLine(scrubPaths(text));
 }
 
 /** First line of a message with absolute paths reduced to their file name. */
@@ -123,6 +135,8 @@ export interface EventStreamDeps {
   bus: ReplayBus;
   /** Re-resolves the viewer (every heartbeat): a revoked guest link or session ends the stream. */
   stillValid(): boolean;
+  /** Projects a task event for a guest viewer (returns null when hidden). */
+  taskForViewer?: TaskForViewer;
   /** Called with a close function so the daemon can end every stream on shutdown. */
   track(close: () => void): () => void;
   heartbeatMs?: number;
@@ -160,7 +174,7 @@ export function serveEvents(rc: RequestCtx, deps: EventStreamDeps): void {
     if (res.writableLength > MAX_BUFFERED_BYTES) close();
   };
   const send = (event: VibeBoardEvent, seq: number | null) => {
-    const visible = eventForViewer(viewer, event);
+    const visible = eventForViewer(viewer, event, deps.taskForViewer);
     if (visible) write(formatEvent(visible, seq));
   };
 

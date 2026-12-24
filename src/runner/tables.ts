@@ -9,13 +9,14 @@ import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { HttpError, type Logger } from "../core/context.ts";
-import { fillTemplate, newId, now, parseJson, sha256 } from "../core/util.ts";
+import { newId, now, parseJson, sha256 } from "../core/util.ts";
 import type { AppConfig } from "../shared/config.ts";
 import type { DeviceState, Id, Lease, Platform, Table } from "../shared/types.ts";
 import { Emulators, freePort, listSystemImages, pickSystemImage, portOf, serialOf, type AndroidDevice } from "./android.ts";
 import { classifyDrivers, killLeftoverDrivers, Simctl } from "./ios.ts";
 import { maestroArgs, maestroBin, maestroEnv } from "./maestro.ts";
 import { listProcesses, sh, tailLines, type ProcessAdapter, type ProcessInfo } from "./procs.ts";
+import { fillShellTemplate } from "./flowrun.ts";
 import { deleteTable, insertTable, tableRow, tableRows, updateTable, type Installed, type TableRow } from "./store.ts";
 
 export interface TableDeps {
@@ -540,7 +541,7 @@ export class TableManager {
 
   private async fingerprint(command: string, input: PrepareInput, vars: Record<string, unknown>): Promise<string> {
     input.step("Computing the native fingerprint");
-    const res = await sh(this.deps.procs, fillTemplate(command, vars), { cwd: input.checkout, timeoutMs: FINGERPRINT_TIMEOUT_MS, signal: input.signal, onSpawn: input.onSpawn, maxBuffer: 1024 * 1024 });
+    const res = await sh(this.deps.procs, fillShellTemplate(command, vars), { cwd: input.checkout, timeoutMs: FINGERPRINT_TIMEOUT_MS, signal: input.signal, onSpawn: input.onSpawn, maxBuffer: 1024 * 1024 });
     if (res.code !== 0) throw new Error(`build.fingerprint \`${command}\` failed (${res.timedOut ? "timed out" : `exit ${res.code ?? res.signal}`}): ${tailLines(res.stderr, 3).join(" ")}`);
     const out = res.stdout.trim();
     if (!out) throw new Error(`build.fingerprint \`${command}\` printed nothing`);
@@ -612,7 +613,7 @@ export class TableManager {
       const key = `${input.projectId}:${step.id}`;
       if (done[key]) continue;
       if (step.skipIf) {
-        const probe = await sh(this.deps.procs, fillTemplate(step.skipIf.run, vars), { cwd: input.checkout, timeoutMs: 60_000, signal: input.signal });
+        const probe = await sh(this.deps.procs, fillShellTemplate(step.skipIf.run, vars), { cwd: input.checkout, timeoutMs: 60_000, signal: input.signal });
         if (probe.code === 0 && probe.stdout.trim() === step.skipIf.stdout.trim()) {
           mark(key);
           continue;
@@ -621,7 +622,7 @@ export class TableManager {
       input.step(`Device setup: ${step.id}`);
       input.log(`device setup ${step.id} on ${row.name}`);
       if (step.run) {
-        const res = await sh(this.deps.procs, fillTemplate(step.run, vars), { cwd: input.checkout, timeoutMs: SETUP_TIMEOUT_MS, signal: input.signal, onSpawn: input.onSpawn, onLine: input.log });
+        const res = await sh(this.deps.procs, fillShellTemplate(step.run, vars), { cwd: input.checkout, timeoutMs: SETUP_TIMEOUT_MS, signal: input.signal, onSpawn: input.onSpawn, onLine: input.log });
         if (res.code !== 0) throw new Error(`device setup ${step.id} failed (${res.timedOut ? "timed out" : `exit ${res.code ?? res.signal}`})`);
       }
       if (step.flow) {

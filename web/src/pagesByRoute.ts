@@ -54,6 +54,8 @@ export const DesignPage = page(() => import("./design/DesignPage").then((m) => m
 
 /** Fetch the pages that are not here yet, one after the other, while the browser has nothing better to do. */
 export function loadPagesWhenIdle(): void {
+  const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+  if (conn?.saveData) return;
   const idle = window.requestIdleCallback ?? ((fn: () => void) => setTimeout(fn, 300));
   const next = (i: number): void => {
     if (i < loaders.length) idle(() => void loaders[i]().catch(() => undefined).then(() => next(i + 1)));

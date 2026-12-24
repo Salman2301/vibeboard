@@ -1,6 +1,8 @@
 // Database tools: engine detection, the local-target guards, CSV parsing, result caps and the queries sent to
 // docker exec (read-only session by default, writes only when asked), with a fake runner.
 import assert from "node:assert/strict";
+import { symlinkSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import { HttpError } from "../../../src/core/context.ts";
 import { capRows, detectDb, engineOf, MAX_ROWS, openSession, parseCsv, parseDbUrl, readSchema } from "../../../src/localenv/db.ts";
@@ -145,5 +147,25 @@ test("detectDb: a Mongo app is named as MongoDB, running or not, instead of No d
     assert.match(detectDb({ ...input(repo.root, {}), stack: null }).info.reason!, /^The app uses MongoDB\./);
   } finally {
     repo.cleanup();
+  }
+});
+
+test("parseDbUrl refuses SQLite paths that escape the project folder and detectDb reports it", () => {
+  const repo = createTempRepo({ "README.md": "ok\n" });
+  const outside = createTempRepo({ "secret.db": "x" });
+  try {
+    symlinkSync(outside.root, join(repo.root, "link-out"));
+    assert.throws(() => parseDbUrl("file:../outside.db", "sqlite", repo.root), /must stay inside the project folder/);
+    assert.throws(() => parseDbUrl("file:/etc/passwd", "sqlite", repo.root), /must stay inside the project folder/);
+    assert.throws(() => parseDbUrl("file:./link-out/secret.db", "sqlite", repo.root), /must stay inside the project folder/);
+    assert.ok(parseDbUrl("file:./prisma/dev.db", "sqlite", repo.root).file?.endsWith("prisma/dev.db"));
+    assert.ok(parseDbUrl(`file:${join(repo.root, "local.db")}`, "sqlite", repo.root).file?.endsWith("local.db"));
+    const detected = detectDb({ ...input(repo.root, { DATABASE_URL: "file:../outside.db" }), stack: null });
+    assert.equal(detected.conn, null);
+    assert.equal(detected.info.ready, false);
+    assert.equal(detected.info.reason, "The SQLite file is outside the project folder.");
+  } finally {
+    repo.cleanup();
+    outside.cleanup();
   }
 });

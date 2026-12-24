@@ -42,6 +42,7 @@ export class ImageStore {
   private percents = new Map<string, number>();
   /** Files being made now, by path: whoever asks meanwhile waits for the same job. */
   private making = new Map<string, Promise<void>>();
+  private diffMaking = new Map<string, Promise<{ percent: number; width: number; height: number }>>();
 
   constructor(home: string) {
     this.home = home;
@@ -91,10 +92,22 @@ export class ImageStore {
     const meta = `${path.slice(0, -4)}.json`;
     const cached = await readFile(meta, "utf8").then((t) => JSON.parse(t) as { percent: number; width: number; height: number }, () => null);
     if (cached && (await stat(path).then(() => true, () => false))) return cached;
-    const { percent, width, height } = await runPixels({ op: "picture", a: this.imagePath(projectId, a), b: this.imagePath(projectId, b), out: path, threshold: opts.threshold, masks: opts.masks ?? [] });
-    const result = { percent, width, height };
-    await writeFile(meta, JSON.stringify(result));
-    return result;
+    const inflight = this.diffMaking.get(path);
+    if (inflight) return inflight;
+    const work = (async () => {
+      const { percent, width, height } = await runPixels({ op: "picture", a: this.imagePath(projectId, a), b: this.imagePath(projectId, b), out: path, threshold: opts.threshold, masks: opts.masks ?? [] });
+      const result = { percent, width, height };
+      const tmp = `${meta}.${process.pid}.${Date.now()}.tmp`;
+      await writeFile(tmp, JSON.stringify(result));
+      await rename(tmp, meta);
+      return result;
+    })();
+    this.diffMaking.set(path, work);
+    try {
+      return await work;
+    } finally {
+      this.diffMaking.delete(path);
+    }
   }
 
   /** A copy no larger than `maxSide` px on its longest side (box-filtered), cached next to the images. */
