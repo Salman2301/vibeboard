@@ -58,7 +58,7 @@ export class StationService implements StationsApi {
     this.#deps = deps;
   }
 
-  // ---------------------------------------------------------------- lifecycle
+  // Lifecycle
 
   start(): void {
     this.#timer = setInterval(() => void this.#keepWarm(), KEEPER_MS);
@@ -91,7 +91,7 @@ export class StationService implements StationsApi {
     return () => this.#freed.delete(listener);
   }
 
-  // ---------------------------------------------------------------- the api
+  // The api
 
   max(projectId: Id): number {
     return stationMax(this.#config(projectId), this.#settings());
@@ -178,7 +178,7 @@ export class StationService implements StationsApi {
     return this.#deps.stations.step(path) ?? this.#deps.prewarmer.step(path) ?? this.#stackSteps.get(projectId) ?? null;
   }
 
-  // ---------------------------------------------------------------- the local stack, kept warm
+  // The local stack, kept warm
 
   /**
    * Start the project's local stack when captures use it and it is down, and Docker first when it is not running
@@ -281,7 +281,7 @@ export class StationService implements StationsApi {
     return this.ensureStack(projectId, true);
   }
 
-  // ---------------------------------------------------------------- the view
+  // The view
 
   async view(projectId: Id): Promise<StationsView> {
     const { ctx, stations, warm } = this.#deps;
@@ -358,7 +358,7 @@ export class StationService implements StationsApi {
     return current === installed ? { state: "ok", text: "Installed" } : { state: "warn", text: "Out of date: installs before the next capture" };
   }
 
-  // ---------------------------------------------------------------- helpers
+  // Helpers
 
   #config(projectId: Id): VibeBoardConfig | null {
     try {

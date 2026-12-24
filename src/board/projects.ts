@@ -325,7 +325,6 @@ export class ProjectsServiceImpl implements ProjectsService {
 
   private readonly mergedConfigs = new WeakMap<VibeBoardConfig, { storeKey: string; config: VibeBoardConfig }>();
 
-  /** Cached by mtime and size, so a stat per call keeps it fresh even without the watcher. */
   /** The repo's config with the project flow store's apps merged in. */
   private loadConfig(project: Project): ConfigRead {
     const read = this.loadRepoConfig(project);
@@ -340,6 +339,7 @@ export class ProjectsServiceImpl implements ProjectsService {
     return { config, error: null };
   }
 
+  /** The repo's own config file. Cached by mtime and size, so a stat per call keeps it fresh even without the watcher. */
   private loadRepoConfig(project: Project): ConfigRead {
     const path = join(project.root, CONFIG_FILE);
     let read: ConfigRead;

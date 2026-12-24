@@ -1,4 +1,4 @@
-// Code (docs/plans/design-canvas.md, "Code"): the selected layer or frame as HTML, the same export Build hands to the
+// Code: the selected layer or frame as HTML, the same export Build hands to the
 // coding agent (nodeToHtml / frameToHtml of src/shared/design-html.ts): inline styles, the design's data-* notes, icons
 // as inline svg. A frame can also show its whole page (doctype, fonts, the CSS reset). Copy, and Open in a new tab
 // (the daemon's HTML route, which serves the page with a strict CSP).

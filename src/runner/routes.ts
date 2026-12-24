@@ -66,7 +66,7 @@ async function body(rc: RequestCtx): Promise<Record<string, unknown>> {
 }
 
 export function registerRunnerRoutes(router: Router, runner: RunnerServiceImpl, ctx: Ctx): void {
-  // ---------------------------------------------------------------- runs
+  // Runs
 
   router.get(
     "/api/p/:project/runs",
@@ -123,7 +123,7 @@ export function registerRunnerRoutes(router: Router, runner: RunnerServiceImpl, 
   router.post("/api/p/:project/capture-all", (rc) => runner.explore(rc.project().id, ownerAuthor(rc.viewer)));
   router.post("/api/p/:project/explore", (rc) => runner.explore(rc.project().id, ownerAuthor(rc.viewer)));
 
-  // ---------------------------------------------------------------- sign-in accounts (owner only; passwords never sent back)
+  // Sign-in accounts (owner only; passwords never sent back)
 
   const configOf = (projectId: Id): VibeBoardConfig | null => {
     try {
@@ -196,7 +196,7 @@ export function registerRunnerRoutes(router: Router, runner: RunnerServiceImpl, 
 
   router.post("/api/runs/:id/cancel", (rc) => runner.cancel(rc.params.id));
 
-  // ---------------------------------------------------------------- open a screen to test it (owner only)
+  // Open a screen to test it (owner only)
 
   router.post("/api/p/:project/screens/:screen/open", async (rc) => {
     const project = rc.project();
@@ -213,7 +213,7 @@ export function registerRunnerRoutes(router: Router, runner: RunnerServiceImpl, 
 
   router.post("/api/runs/:id/done", (rc) => runner.done(rc.params.id));
 
-  // ---------------------------------------------------------------- tables
+  // Tables
 
   router.get("/api/tables", () => runner.tables());
 
@@ -263,7 +263,7 @@ export function registerRunnerRoutes(router: Router, runner: RunnerServiceImpl, 
     return runner.tables();
   });
 
-  // ---------------------------------------------------------------- flows, helpers, worktrees
+  // Flows, helpers, worktrees
 
   router.post("/api/p/:project/flows/refresh", (rc) => runner.refreshFlows(rc.project().id));
 

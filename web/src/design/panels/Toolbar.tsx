@@ -1,4 +1,4 @@
-// The design page's top bar parts (docs/plans/design-canvas.md, "Layout"). DesignToolbar, in the bar's centre: back to
+// The design page's top bar parts. DesignToolbar, in the bar's centre: back to
 // the board, then the tools: move (V), hand (H), frame (F, with the device presets by platform), the shapes
 // (R, O, L in one menu), text (T) and image (I), each with its shortcut in the tooltip. DesignActions, on the right:
 // the save state, the zoom menu, Play, Code and the primary Build button (the Build dialog with the selected

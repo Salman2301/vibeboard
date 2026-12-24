@@ -61,7 +61,7 @@ export function CodeBlock({ code, language, title, copy = true, wrap = false, ma
   );
 }
 
-// ---------------------------------------------------------------- unified diff
+// Unified diff
 
 // Parsing lives in diff.ts (pure, unit-tested); re-exported so existing imports keep working.
 export { groupHunks, matchHunks, parseUnifiedDiff, rawLine, type DiffFile, type DiffHunkLines, type DiffLine } from "./diff";

@@ -34,7 +34,7 @@ import { setOnlyAffected, useBoardUi } from "./boardStore";
 import { useBoardCtx, type BoardCtx } from "./context";
 import { thumbUrl } from "./shotImage";
 
-// ---------------------------------------------------------------- branch
+// Branch
 
 const WHERE: { id: ChangedFile["where"]; label: string }[] = [
   { id: "committed", label: "Committed on the branch" },
@@ -259,7 +259,7 @@ export function BranchButton({ openFromQuery, timeTravel = null }: { openFromQue
   );
 }
 
-// ---------------------------------------------------------------- time travel
+// Time travel
 
 function useGitLog(slug: string, enabled: boolean): { commits: CommitRef[] | null; error: string | null; reload: () => void } {
   const [st, setSt] = useState<{ commits: CommitRef[] | null; error: string | null; n: number }>({ commits: null, error: null, n: 0 });
@@ -424,7 +424,7 @@ export function TimeTravelSheet({ open, onClose, current, compare }: { open: boo
   );
 }
 
-// ---------------------------------------------------------------- capture menu + new flow
+// Capture menu + new flow
 
 export function NewFlowDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const ctx = useBoardCtx();
@@ -486,7 +486,7 @@ export function NewFlowDialog({ open, onClose }: { open: boolean; onClose: () =>
   );
 }
 
-// ---------------------------------------------------------------- explore (base page)
+// Explore (base page)
 
 /** New screens one Explore may capture when neither the launch nor the page says. */
 export const DEFAULT_BUDGET = 20;
@@ -523,7 +523,7 @@ export function useExplore(): (input?: { roles?: string[]; frontierIds?: Id[]; w
   };
 }
 
-// ---------------------------------------------------------------- capture menu
+// Capture menu
 
 type CaptureInput = { flowIds?: string[]; screenIds?: string[]; app?: string; uncommitted?: boolean; fetch?: boolean };
 

@@ -1,4 +1,4 @@
-// Role variants of a screen (docs/plans/screen-flows-and-store.md, decisions 8-13), as pure functions over flows and
+// Role variants of a screen, as pure functions over flows and
 // screens: which roles a screen is captured as, how a flow runs to capture them, how a variant key reads for people,
 // and which old role-named screens look like one screen. A flow that signs in as exactly one role (its base) can run as
 // any other role: the runner passes that role's credentials under the base role's env names. A flow that signs in as
@@ -59,7 +59,7 @@ export function screenRoles(screen: Pick<Screen, "roles" | "primaryRole">, owner
 }
 
 /**
- * How a flow runs its role variants (decision 9): as its primary role on every capture device, then as each other
+ * How a flow runs its role variants: as its primary role on every capture device, then as each other
  * role ticked on any screen it owns, on the primary device only. The flow's primary is its target screen's (the
  * screen it is for), else the base. Null when there is nothing but the base to run: such a flow runs as before.
  */
@@ -74,7 +74,7 @@ export function flowRolePlan(flow: RoleFlow, owned: readonly RoleScreen[]): Flow
   return { flowId: flow.id, base, primary, others };
 }
 
-// ---------------------------------------------------------------- variant keys for people
+// Variant keys for people
 
 /**
  * A variant key as people read it: "mobile", "desktop as member", "as member" (an app with one device). Null for the
@@ -101,7 +101,7 @@ export function resolveVariant(app: Pick<AppConfig, "devices" | "runner"> | null
   return role && ROLE_ID.test(role) ? `${stored}${ROLE_SEP}${role}` : null;
 }
 
-// ---------------------------------------------------------------- merge suggestions (decision 12)
+// Merge suggestions
 
 /** What a merge suggestion reads of a screen. */
 export type MergeScreen = Pick<Screen, "id" | "app" | "route" | "flowId" | "removedAt" | "aliases">;

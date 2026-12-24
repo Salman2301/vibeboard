@@ -346,7 +346,7 @@ export async function executeRun(deps: ExecDeps, state: ActiveRun): Promise<RunE
     for (const job of jobs) if (blocked.has(job.flowId)) outcomes.push({ flowId: job.flowId, status: "blocked", files: [], failure: null, attempts: 0, retried: false });
     let runnable = jobs.filter((j) => !blocked.has(j.flowId));
     if (app.runner === "maestro" && stops.size) runnable = cutForStop(runnable, stops, runDir, say);
-    // Role variants (decision 9): the flows as their primary role on every device, then each other ticked role on
+    // Role variants: the flows as their primary role on every device, then each other ticked role on
     // the primary device. Only the primary runs count for flow health and the run's own status.
     const passes = runnable.length ? await runRolePasses({ deps, state, project, app, rc, runner, jobs: runnable, env, redactor, stops, say }) : { main: [], variants: [] };
     outcomes.push(...passes.main);
@@ -458,7 +458,7 @@ function checkAbort(state: ActiveRun): void {
 
 const firstLine = (text: string): string => (text.split("\n").find((l) => l.trim()) ?? text).trim().slice(0, 500);
 
-// ------------------------------------------------------------------ dev servers
+// Dev servers
 
 export interface Servers {
   vars: Record<string, unknown>;
@@ -630,7 +630,7 @@ function flowEnv(app: AppConfig, run: Run, servers: Servers): Record<string, str
   return env;
 }
 
-// ------------------------------------------------------------------ flows
+// Flows
 
 /** The run's flows as jobs, their files read from `flowsRoot` (the run's checkout, or the main checkout for a page run on the base flows). */
 function buildJobs(ctx: Ctx, project: Project, config: VibeBoardConfig, app: AppConfig, run: Run, flowsRoot: string): FlowJob[] {
@@ -692,7 +692,7 @@ function stopNames(project: Project, config: VibeBoardConfig, app: AppConfig, ru
   return out;
 }
 
-// ------------------------------------------------------------------ role variants
+// Role variants
 
 interface PassesInput {
   deps: ExecDeps;
@@ -879,7 +879,7 @@ function runnerContext(
   };
 }
 
-// ------------------------------------------------------------------ results
+// Results
 
 async function ingest(deps: ExecDeps, state: ActiveRun, project: Project, git: GitState, jobs: FlowJob[], outcomes: FlowOutcome[], say: (line: string) => void): Promise<void> {
   const run = state.run;

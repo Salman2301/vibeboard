@@ -1,6 +1,6 @@
 // Which flow to run for a screen. Only a screen's owner records its versions, and a flow made for the screen records
-// its tries; a journey that merely passes through captures nothing for it (docs/plans/screen-flows-and-store.md,
-// decision 3). While the owner is quarantined, the flow run in its place records the screen (ingest, recordsShot).
+// its tries; a journey that merely passes through captures nothing for it.
+// While the owner is quarantined, the flow run in its place records the screen (ingest, recordsShot).
 // Sync decides the owner (sync.ts); captures and task turns read it from here.
 import type { DatabaseSync } from "node:sqlite";
 import type { Flow } from "../shared/types.ts";

@@ -10,7 +10,7 @@ import { navIsColumn, openShortcuts, openUnlock, useShell } from "./shellStore";
 
 const isLoopback = typeof window !== "undefined" && ["localhost", "127.0.0.1", "[::1]", "::1"].includes(window.location.hostname);
 
-// ---------------------------------------------------------------- connection
+// Connection
 
 export function ConnectionPill() {
   const conn = useConnection();
@@ -23,7 +23,7 @@ export function ConnectionPill() {
   );
 }
 
-// ---------------------------------------------------------------- T3
+// T3
 
 export interface T3StatusView {
   tone: "done" | "needs" | "error";
@@ -64,7 +64,7 @@ export function T3Badge({ compact }: { compact?: boolean }) {
   );
 }
 
-// ---------------------------------------------------------------- notifications
+// Notifications
 
 export const NOTIFICATION_META: Record<AppNotification["kind"], { icon: IconName; tone: string }> = {
   iteration: { icon: "layers", tone: "try" },
@@ -77,7 +77,7 @@ export const NOTIFICATION_META: Record<AppNotification["kind"], { icon: IconName
   "task-failed": { icon: "error", tone: "error" },
 };
 
-// ---------------------------------------------------------------- viewer
+// Viewer
 
 export function ViewerChip({ compact }: { compact?: boolean }) {
   const viewer = useViewer();

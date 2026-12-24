@@ -172,7 +172,7 @@ export function TablesPage() {
   );
 }
 
-// ---------------------------------------------------------------- stations
+// Stations
 
 /** Every project's stations: the ones made so far, each with its chain. A project with none yet gets one line. */
 function ProjectStations() {
@@ -217,7 +217,7 @@ function ProjectStations() {
   );
 }
 
-// ---------------------------------------------------------------- table card
+// Table card
 
 /** Browser slots are headless: there is no device screen to mirror. */
 function TableThumb({ t, bust }: { t: Table; bust: number }) {
@@ -472,7 +472,7 @@ function RunHolder({ runId, label, since, project }: { runId: string; label: str
   );
 }
 
-// ---------------------------------------------------------------- queue, dev servers
+// Queue, dev servers
 
 function Queue({ queue }: { queue: TableQueueEntry[] }) {
   const pmap = useProjectMap();
@@ -598,7 +598,7 @@ function DevServers({ servers }: { servers: DevServer[] }) {
   );
 }
 
-// ---------------------------------------------------------------- add tables
+// Add tables
 
 function AddTablesDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { data: projects } = useProjects();

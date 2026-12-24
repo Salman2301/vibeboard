@@ -45,7 +45,7 @@ export function captureEnv(plan: CapturePlan): string | null {
   return Object.keys(out).length ? JSON.stringify(out) : null;
 }
 
-// ---------------------------------------------------------------- the devices a run was asked for
+// The devices a run was asked for
 
 const devicesKey = (runId: Id): string => `run-devices:${runId}`;
 

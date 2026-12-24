@@ -45,7 +45,7 @@ export function FilesBody({ slug, page, initialTab = "changed" }: { slug: string
   );
 }
 
-// ---------------------------------------------------------------- changed
+// Changed
 
 const KIND_ORDER: ChangedFile["kind"][] = ["added", "modified", "renamed", "deleted", "untracked"];
 const KIND: Record<ChangedFile["kind"], { letter: string; group: string }> = {
@@ -198,7 +198,7 @@ function FileDiffView({ path, kind, state, editors, onRetry }: { path: string; k
   );
 }
 
-// ---------------------------------------------------------------- browse
+// Browse
 
 type Dir = { status: "loading" } | { status: "ready"; entries: PageTree["entries"] } | { status: "error"; error: string };
 
@@ -327,7 +327,7 @@ function FileView({ slug, page, path, editors, onBack }: { slug: string; page: P
   );
 }
 
-// ---------------------------------------------------------------- shared
+// Shared
 
 /** Open in <editor> (with a picker when T3 lists several) and Reveal in Finder. */
 function OpenActions({ editors, path, line }: { editors: Editors; path: string; line?: number }) {

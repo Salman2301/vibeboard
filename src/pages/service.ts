@@ -222,7 +222,7 @@ export class PagesServiceImpl implements PagesService {
     this.ctx.bus.emit({ type: "frontier.changed", projectId, pageId });
   }
 
-  // ------------------------------------------------------------ reading pages
+  // Reading pages
 
   list(projectId: Id, viewer?: Viewer, opts: { archived?: boolean } = {}): Page[] {
     const project = this.#project(projectId);
@@ -379,7 +379,7 @@ export class PagesServiceImpl implements PagesService {
     return out;
   }
 
-  // ------------------------------------------------------------ creating pages
+  // Creating pages
 
   async create(projectId: Id, input: PageInput, by: Author): Promise<Page> {
     const project = this.#project(projectId);
@@ -676,7 +676,7 @@ export class PagesServiceImpl implements PagesService {
     return this.store.page(page.id) as StoredPage;
   }
 
-  // ------------------------------------------------------------ changing and removing pages
+  // Changing and removing pages
 
   update(projectId: Id, pageId: Id, patch: PagePatch & Partial<Pick<Page, "issue" | "pr" | "checkout">>): Page {
     const project = this.#project(projectId);
@@ -738,7 +738,7 @@ export class PagesServiceImpl implements PagesService {
     }
   }
 
-  // ------------------------------------------------------------ tasks
+  // Tasks
 
   attachTask(projectId: Id, pageId: Id, taskId: Id): Page {
     const project = this.#project(projectId);
@@ -895,7 +895,7 @@ export class PagesServiceImpl implements PagesService {
     return archived;
   }
 
-  // ------------------------------------------------------------ scope
+  // Scope
 
   setScope(projectId: Id, pageId: Id, input: PageScopeInput, by: "owner" | "agent" | "auto"): Page {
     const project = this.#project(projectId);
@@ -946,7 +946,7 @@ export class PagesServiceImpl implements PagesService {
     return null;
   }
 
-  // ------------------------------------------------------------ frontier
+  // Frontier
 
   #explorePage(project: Project, pageId: Id): StoredPage {
     const page = this.#resolve(project, pageId);
@@ -981,7 +981,7 @@ export class PagesServiceImpl implements PagesService {
       for (const item of clean) {
         // The owner may add any route; agents and link crawls never get sent to one that signs out or deletes.
         if (source !== "owner" && DESTRUCTIVE_ROUTE.test(item.route)) continue;
-        // One item per route (decision 13): a report of the route as another role joins it as a hint in its reason.
+        // One item per route: a report of the route as another role joins it as a hint in its reason.
         const existing = this.store.itemAt(page.id, item.app, item.role, item.route) ?? sameRouteItem(this.store.items(page.id), item);
         if (existing) {
           const patch = mergeItem(existing, asReportOf(existing, item), source);
@@ -1079,7 +1079,7 @@ export class PagesServiceImpl implements PagesService {
     }
   }
 
-  // ------------------------------------------------------------ the page board
+  // The page board
 
   async board(projectId: Id, ref: PageRef, opts: { ref?: string; viewer?: Viewer } = {}): Promise<Board> {
     const project = this.#project(projectId);
@@ -1196,7 +1196,7 @@ export class PagesServiceImpl implements PagesService {
     };
   }
 
-  // ------------------------------------------------------------ page actions (routes and MCP)
+  // Page actions (routes and MCP)
 
   /**
    * Capture a page: the base page from the main checkout; another explore page (or a PR page) from its

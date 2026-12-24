@@ -187,7 +187,7 @@ export class RunnerServiceImpl implements RunnerService {
     return out;
   }
 
-  // ---------------------------------------------------------------- lifecycle
+  // Lifecycle
 
   /** Timers, live settings, and the first scheduling pass. */
   async start(): Promise<void> {
@@ -344,7 +344,7 @@ export class RunnerServiceImpl implements RunnerService {
     this.tablesMgr.ensureWebSlots(Math.max(1, count), leased);
   }
 
-  // ---------------------------------------------------------------- paths
+  // Paths
 
   runDir(run: Pick<Run, "id" | "projectId">): string {
     return join(this.ctx.home, "projects", run.projectId, "runs", run.id);
@@ -356,7 +356,7 @@ export class RunnerServiceImpl implements RunnerService {
     return join(this.runDir(found.run), "run.log");
   }
 
-  // ---------------------------------------------------------------- flows
+  // Flows
 
   async discoverFlows(projectId: Id): Promise<DiscoveredFlow[]> {
     const project = this.ctx.services.projects.get(projectId);
@@ -421,7 +421,7 @@ export class RunnerServiceImpl implements RunnerService {
     }
   }
 
-  // ---------------------------------------------------------------- capture
+  // Capture
 
   async capture(req: CaptureRequest): Promise<Run[]> {
     const project = this.ctx.services.projects.get(req.projectId);
@@ -694,7 +694,7 @@ export class RunnerServiceImpl implements RunnerService {
     this.ctx.log.info(`runner: created ${spec?.count ?? 1} ${app.platform === "android" ? "Android" : "iOS"} table(s) for the first capture of project ${projectId}`);
   }
 
-  // ---------------------------------------------------------------- scheduling
+  // Scheduling
 
   private busyTables(): Map<Id, ActiveRun> {
     const out = new Map<Id, ActiveRun>();
@@ -961,7 +961,7 @@ export class RunnerServiceImpl implements RunnerService {
     return `${name} · ${run.app} · ${flows}${run.trigger === "open" ? " (open)" : run.taskId ? " (task)" : run.pageId ? " (page)" : ""}`;
   }
 
-  // ---------------------------------------------------------------- events
+  // Events
 
   private update(state: ActiveRun, opts: { now?: boolean } = {}): void {
     const id = state.run.id;
@@ -1036,7 +1036,7 @@ export class RunnerServiceImpl implements RunnerService {
     return { ...run, logTail: tail };
   }
 
-  // ---------------------------------------------------------------- queries and control
+  // Queries and control
 
   run(runId: Id): Run {
     const state = this.active.get(runId);
@@ -1122,10 +1122,10 @@ export class RunnerServiceImpl implements RunnerService {
     return this.preparePage(project, page, { fetch: opts.fetch === true, busy: "refuse" });
   }
 
-  // ---------------------------------------------------------------- open a screen to test it
+  // Open a screen to test it
 
   /**
-   * An open session (§9): a manual run that replays one flow (the screen's home flow, or `flowId`) up to
+   * An open session: a manual run that replays one flow (the screen's home flow, or `flowId`) up to
    * the screen on the checkout the card shows, then holds the table, dev servers and app for the owner
    * (Run.interactive) until done(), the browser closing, or idle. Missing sign-ins answer 409 needs_sign_in.
    */
@@ -1328,7 +1328,7 @@ export class RunnerServiceImpl implements RunnerService {
     throw new HttpError(409, `${flow.name} in ${root} does not take the screen ${screenId} (any more).`, "unknown_screen");
   }
 
-  // ---------------------------------------------------------------- page worktrees
+  // Page worktrees
 
   /** The page a capture or checkout is for; null for the base page, whose captures are the main checkout's. */
   private capturedPage(project: Project, pageId: Id): Page | null {
@@ -1413,7 +1413,7 @@ export class RunnerServiceImpl implements RunnerService {
     return queryRuns(this.ctx.db, { projectId, statuses: ACTIVE_RUN_STATUSES, limit: 1000 }).some(({ run }) => run.trigger !== "warm" && realOrSelf(run.checkout) === target);
   }
 
-  // ---------------------------------------------------------------- tables
+  // Tables
 
   tables(): TablesView {
     const leaseByTable = new Map(allLeases(this.ctx.db).map((l) => [l.tableId, l]));
@@ -1501,7 +1501,7 @@ export class RunnerServiceImpl implements RunnerService {
     return this.tablesMgr.thumbnail(tableId);
   }
 
-  // ---------------------------------------------------------------- dev servers
+  // Dev servers
 
   devServers(projectId?: Id): DevServer[] {
     return this.devServersMgr.list(projectId);
@@ -1513,7 +1513,7 @@ export class RunnerServiceImpl implements RunnerService {
     this.tablesChanged();
   }
 
-  // ---------------------------------------------------------------- worktree setup
+  // Worktree setup
 
   async worktreeSetup(projectId: Id, checkout: string, log: (line: string) => void): Promise<{ copied: string[]; installed: boolean; skipped: boolean }> {
     const project = this.ctx.services.projects.get(projectId);
@@ -1522,7 +1522,7 @@ export class RunnerServiceImpl implements RunnerService {
     return this.worktree.ensure({ mainRoot: project.root, checkout: resolved, config, log });
   }
 
-  // ---------------------------------------------------------------- prewarm
+  // Prewarm
 
   prewarm(input: { projectId: Id; sha?: string; app?: string }): Promise<void> {
     return this.prewarmer.prewarm(input);

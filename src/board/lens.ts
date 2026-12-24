@@ -468,7 +468,7 @@ function laneScreens(flow: Flow, screens: { id: string; flowId: string; order: n
     .map((s) => s.id);
 }
 
-// ---------------------------------------------------------------- guest views: no paths, logs or internals
+// Guest views: no paths, logs or internals
 
 export function guestProject<T extends Project>(project: T): T {
   return { ...project, root: "", t3ProjectId: null, icon: null, configError: null };

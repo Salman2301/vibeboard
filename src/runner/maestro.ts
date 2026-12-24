@@ -53,7 +53,7 @@ export function maestroArgs(input: { udid: string; outDir: string; flowFile: str
   return args;
 }
 
-// ------------------------------------------------------------------ stdout progress
+// Stdout progress
 
 const STATUS_LINE = /^[\s║|>]*(.+?)\.\.\.\s*(COMPLETED|FAILED|WARNED|SKIPPED|RUNNING|PENDING)\s*$/;
 const ICON_LINE = /^[\s║|]*(✅|❌|⚠️|⚠|🔲|➖|⏭️?)\s+(.+?)\s*$/u;
@@ -78,7 +78,7 @@ export function parseMaestroLine(raw: string): StepParse | null {
   return null;
 }
 
-// ------------------------------------------------------------------ commands.json
+// Commands.json
 
 interface CommandEntry {
   command?: Record<string, unknown>;
@@ -182,7 +182,7 @@ export function summarizeCommands(json: unknown): CommandSummary {
   return summary;
 }
 
-// ------------------------------------------------------------------ output harvesting
+// Output harvesting
 
 export interface MaestroHarvest {
   shots: { name: string; path: string }[];
@@ -241,7 +241,7 @@ async function newestFile(dir: string, rels: string[]): Promise<string | null> {
   return best?.rel ?? null;
 }
 
-// ------------------------------------------------------------------ running
+// Running
 
 export const runMaestro: FlowRunner = async (jobs, rc) => {
   const outcomes: FlowOutcome[] = [];

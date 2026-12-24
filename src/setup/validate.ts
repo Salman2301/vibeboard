@@ -82,7 +82,7 @@ export function mergeRoles(current: SetupRole[], confirmed: SetupRole[]): SetupR
   return withPublic([...merged, ...current.filter((r) => !named.has(r.id))]);
 }
 
-// ------------------------------------------------------------------ fields
+// Fields
 
 function text(value: unknown, path: string, problems: Problems, opts: { max: number; fallback?: string }): string {
   if (value === undefined || value === null || value === "") {
@@ -154,7 +154,7 @@ export function checkStrings(value: unknown, path: string, rules: SetupRules, pr
   else if (value && typeof value === "object") for (const [k, v] of Object.entries(value)) checkStrings(v, path ? `${path}.${k}` : k, rules, problems);
 }
 
-// ------------------------------------------------------------------ parts of a setup
+// Parts of a setup
 
 export function parseRoles(value: unknown, path: string, rules: SetupRules, problems: Problems): SetupRole[] {
   const seen = new Set<string>();

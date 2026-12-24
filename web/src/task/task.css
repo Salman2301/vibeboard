@@ -235,7 +235,7 @@
   .cmpd__stage:not(.is-wide) .cmpd__side { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
 }
 
-/* ---------------------------------------------------------------- self-heal */
+/* Self-heal */
 
 .heal-banner__error { display: block; overflow-wrap: break-word; word-break: normal; }
 .heal-banner__status { display: block; margin-top: 4px; font-size: var(--text-sm); opacity: 0.85; }
@@ -253,7 +253,7 @@
 
 /* The task in the board's side panel: a narrow column, so smaller text and less indent than the task page. */
 
-/* ---------------------------------------------------------------- Part E: station, result, thread page, review */
+/* Part E: station, result, thread page, review */
 
 /* The station line: one sentence, never wraps. */
 .station { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; font-size: var(--text-sm); color: var(--text-muted); }

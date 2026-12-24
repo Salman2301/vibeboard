@@ -2,7 +2,7 @@
 // expect exported beside them so every caller runs git with the same one. All pure: tests feed them real output.
 import type { ChangedFile, CommitRef, FileChangeKind, GitWorktree } from "../shared/types.ts";
 
-// ------------------------------------------------------------------ status
+// Status
 
 export interface StatusEntry {
   type: "changed" | "renamed" | "unmerged" | "untracked";
@@ -135,7 +135,7 @@ export function parseNameStatus(out: string): { path: string; kind: FileChangeKi
   return files.filter((f) => f.path);
 }
 
-// ------------------------------------------------------------------ worktrees
+// Worktrees
 
 /** `git worktree list --porcelain -z`: one record per worktree, the main checkout first. */
 export function parseWorktrees(out: string): GitWorktree[] {
@@ -164,7 +164,7 @@ export function parseWorktrees(out: string): GitWorktree[] {
   return list;
 }
 
-// ------------------------------------------------------------------ stashes
+// Stashes
 
 /** For `git stash list --format=<STASH_FORMAT>`: sha, selector, reflog subject, date, parents. */
 export const STASH_FORMAT = "%H%x1f%gd%x1f%gs%x1f%cI%x1f%P%x1e";
@@ -204,7 +204,7 @@ export function parseStashList(out: string): GitStash[] {
     .filter((s) => /^[0-9a-f]{40,64}$/.test(s.sha));
 }
 
-// ------------------------------------------------------------------ submodules
+// Submodules
 
 export interface GitSubmodule {
   /** Relative to the superproject's top (nested ones with --recursive: "libs/ui/vendor/x"). */
@@ -243,7 +243,7 @@ export function parseSubmoduleStatus(out: string): GitSubmodule[] {
   return list;
 }
 
-// ------------------------------------------------------------------ branches
+// Branches
 
 /** For `git for-each-ref --format=<BRANCH_FORMAT> <BRANCH_REFS>`: one NUL-separated record per ref. */
 export const BRANCH_FORMAT = "%(refname)%00%(objectname)%00%(upstream)%00%(upstream:track,nobracket)%00%(HEAD)%00%(worktreepath)%00%(committerdate:iso-strict)%00%(contents:subject)%1e";
@@ -298,7 +298,7 @@ export function parseBranches(out: string): GitBranch[] {
   return list;
 }
 
-// ------------------------------------------------------------------ log
+// Log
 
 export const LOG_FORMAT = "%H%x1f%h%x1f%s%x1f%an%x1f%aI%x1f%D%x1e";
 

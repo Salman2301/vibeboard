@@ -52,7 +52,7 @@ export class Turns {
     this.#core = core;
   }
 
-  // ------------------------------------------------------------ thread → task
+  // Thread → task
 
   onThread(thread: ThreadInfo, previous: ThreadInfo | null): void {
     const core = this.#core;
@@ -167,7 +167,7 @@ export class Turns {
       });
   }
 
-  // ------------------------------------------------------------ turn end
+  // Turn end
 
   turnEnded(taskId: Id, opts: { resume?: boolean } = {}): Promise<void> {
     return this.#core.serial(taskId, async () => {
@@ -402,7 +402,7 @@ export class Turns {
     return out;
   }
 
-  // ------------------------------------------------------------ capture
+  // Capture
 
   /**
    * The asked screens a turn-end capture stops after (t3.captureScope "screen", the default); null when it covers every
@@ -594,7 +594,7 @@ export class Turns {
     }
   }
 
-  // ------------------------------------------------------------ tries
+  // Tries
 
   async #createIteration(row: TaskRow, checkout: string, runs: Run[], opts: { source: Iteration["source"]; label: string | null; summary: string }): Promise<Iteration> {
     const core = this.#core;

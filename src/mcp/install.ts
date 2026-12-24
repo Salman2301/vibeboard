@@ -77,7 +77,7 @@ function safeRealpath(path: string): string {
   }
 }
 
-// ------------------------------------------------------------------ paths
+// Paths
 
 export function claudeJsonPath(env: InstallEnv): string {
   return env.claudeConfigDir ? join(env.claudeConfigDir, ".claude.json") : join(env.homeDir, ".claude.json");
@@ -106,7 +106,7 @@ export function clientDetected(client: McpClient, env: InstallEnv): boolean {
   return existsSync(desktopConfigDir(env));
 }
 
-// ------------------------------------------------------------------ JSON files
+// JSON files
 
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 
@@ -175,7 +175,7 @@ export function allowTools(env: InstallEnv): string {
   return path;
 }
 
-// ------------------------------------------------------------------ codex TOML
+// Codex TOML
 
 const tomlString = (value: string): string => JSON.stringify(value);
 const TABLE_HEADER = /^\s*\[\s*mcp_servers\s*\.\s*(?:vibeboard|"vibeboard"|'vibeboard')\s*\]\s*(?:#.*)?$/;
@@ -250,7 +250,7 @@ function codexTableText(text: string): string | null {
   return null;
 }
 
-// ------------------------------------------------------------------ status and install
+// Status and install
 
 export function mcpStatus(client: McpClient, env: InstallEnv): InstallStatus {
   const path = configPath(client, env);

@@ -105,7 +105,7 @@ export function Changes({ work, editors }: { work: GitWork; editors: Editors }) 
   );
 }
 
-// ---------------------------------------------------------------- one file
+// One file
 
 function FileRow({ work, file, group, side, editors, open, onToggle }: { work: GitWork; file: WorkingFile; group: FileGroup; side: DiffSide; editors: Editors; open: boolean; onToggle: () => void }) {
   const writable = work.status!.checkout.writable;

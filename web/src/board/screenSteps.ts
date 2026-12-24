@@ -1,4 +1,4 @@
-// A screen's way in (docs/plans/screen-flows-and-store.md, "Screens and their flows" 2 and 4): the steps of the
+// A screen's way in: the steps of the
 // flow that owns it, up to and including its screenshot, and the steps that land on another screen of the board
 // (a screenshot taken on the way, a goto whose path is a screen's route), which the list links to.
 // Pure (no DOM, no React), so the unit tests run it under node.

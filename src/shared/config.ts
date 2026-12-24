@@ -226,7 +226,7 @@ export interface VibeBoardConfig {
   /** Extra instructions appended to every prompt for this project (e.g. how to typecheck). */
   agent?: { instructions?: string; typecheck?: string };
   /**
-   * The app's design system, when detection guesses wrong (docs/plans/design-system-and-menus.md): globs of the token
+   * The app's design system, when detection guesses wrong: globs of the token
    * files (CSS custom properties, JSON tokens, theme and Tailwind configs) and of the shared component files, and the
    * Storybook config folder (false: none). Each key given replaces that part of the detection.
    */

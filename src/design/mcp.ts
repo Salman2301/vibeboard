@@ -1,4 +1,4 @@
-// MCP tools and the resource of the design canvas (docs/plans/design-canvas.md, "MCP tools"). The AI designer (a
+// MCP tools and the resource of the design canvas. The AI designer (a
 // `design` thread) and external agents draw frames as HTML with these; design_guide teaches the HTML rules, the
 // device presets, the icon names and the project's design system. Writes take task_id and record it as updatedBy.
 import type { Ctx, McpCallCtx, McpContent, McpRegistry, McpToolResult } from "../core/context.ts";
@@ -85,7 +85,7 @@ function wiring(store: DesignStore, projectId: Id, frame: DesignFrame) {
   return { links, specs };
 }
 
-// ---------------------------------------------------------------- the guide
+// The guide
 
 const DEVICE_LINES = DESIGN_DEVICES.map(
   (d) => `- ${d.id}: ${d.label}, ${d.platform}, ${d.width}x${d.height}${d.safeTop ? `, safe area top ${d.safeTop}px bottom ${d.safeBottom ?? 0}px` : ""}`,
@@ -177,7 +177,7 @@ async function designSystemOf(ctx: Ctx, projectId: Id): Promise<DesignSystem | n
   }
 }
 
-// ---------------------------------------------------------------- node edits
+// Node edits
 
 const POSITIONS = ["before", "after", "first", "last"] as const;
 
@@ -296,7 +296,7 @@ function applyEdit(store: DesignStore, projectId: Id, draft: DesignFrame, edit: 
   return done.join(", ");
 }
 
-// ---------------------------------------------------------------- registration
+// Registration
 
 export function registerDesignMcp(ctx: Ctx, mcp: McpRegistry, store: DesignStore): void {
   const projectArg = { type: "string", description: "Project slug or id. Default: the project of the current directory." };

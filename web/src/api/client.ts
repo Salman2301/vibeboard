@@ -193,7 +193,7 @@ export interface LaunchTaskInput {
   merge?: RoleMerge;
 }
 
-/** Which copy of a screen to open (§9): the page it is shown on, the side of a work page, or a given flow. */
+/** Which copy of a screen to open: the page it is shown on, the side of a work page, or a given flow. */
 export interface OpenScreenInput {
   page?: PageRef;
   side?: "before" | "after";
@@ -205,7 +205,7 @@ export interface OpenScreenInput {
 }
 
 export const api = {
-  // ---------------------------------------------------------------- platform
+  // Platform
   health: () => request<{ ok: true; version: string }>("GET", "/api/health"),
   me: () => request<Viewer>("GET", "/api/me"),
   unlockOwner: (passcode: string) => request<{ ok: true }>("POST", "/api/owner/unlock", { passcode }),
@@ -224,7 +224,7 @@ export const api = {
   mcpInfo: () => request<{ stdioCommand: string; httpUrl: string; token: string | null; installed: { client: string; path: string; present: boolean }[] }>("GET", "/api/mcp/info"),
   installMcp: (client: "claude-code" | "codex" | "claude-desktop", projectId?: Id) => request<{ ok: true; path: string }>("POST", "/api/mcp/install", { client, projectId }),
 
-  // ---------------------------------------------------------------- projects, board, git
+  // Projects, board, git
   projects: () => request<ProjectSummary[]>("GET", "/api/projects"),
   addProject: (input: { root: string; name?: string; config?: VibeBoardConfig; commitConfig?: boolean }) => request<Project>("POST", "/api/projects", input),
   /** What Add project starts with: the templates, the folder clones go into by default, the clones under way. */
@@ -288,7 +288,7 @@ export const api = {
   refreshFlows: (project: string) => request<Flow[]>("POST", `${p(project)}/flows/refresh`),
   updateFlow: (project: string, flow: string, patch: { quarantined?: boolean }) => request<Flow>("PATCH", `${p(project)}/flows/${enc(flow)}`, patch),
 
-  // ---------------------------------------------------------------- pages (explore and work boards)
+  // Pages (explore and work boards)
   /** Guests: explore pages and the work pages they may see, without checkouts. */
   pages: (project: string) => request<Page[]>("GET", `${p(project)}/pages`),
   createPage: (project: string, input: PageInput) => request<Page>("POST", `${p(project)}/pages`, input),
@@ -374,7 +374,7 @@ export const api = {
   /** Work on this in T3: an ask task bound to the page (PR pages fork from the PR head). */
   pageWork: (project: string, page: PageRef, input: { text?: string; model?: ModelSelection | null } = {}) => request<Task>("POST", `${pg(project, page)}/work`, input),
 
-  // ---------------------------------------------------------------- project setup (owner only)
+  // Project setup (owner only)
   setup: (project: string) => request<ProjectSetup>("GET", `${p(project)}/setup`),
   saveSetup: (project: string, patch: SetupPatch) => request<ProjectSetup>("PATCH", `${p(project)}/setup`, patch),
   /** Initialize with T3: launch the read-only init task. */
@@ -385,7 +385,7 @@ export const api = {
   confirmSetup: (project: string, input: SetupConfirm) => request<ProjectSetup>("POST", `${p(project)}/setup/confirm`, input),
   /** "Hide in captures": a CSS selector on this machine's hide list of the project (hide false: off it again). */
   setCaptureHide: (project: string, selector: string, hide = true) => request<ProjectSetup>("POST", `${p(project)}/setup/capture-hide`, { selector, hide }),
-  // ---------------------------------------------------------------- local environment (owner only)
+  // Local environment (owner only)
   localEnv: (project: string, fresh = false) => request<LocalEnvStatus>("GET", `${p(project)}/local-env${qs({ fresh: fresh ? 1 : undefined })}`),
   /** up starts at once; down and seed need confirm (the card asks first). The action runs in the background. */
   localEnvAction: (project: string, action: "up" | "down" | "seed", confirm = false) => request<LocalEnvStatus>("POST", `${p(project)}/local-env/${action}`, { confirm }),
@@ -396,7 +396,7 @@ export const api = {
   seedStatus: (project: string) => request<SeedStatus>("GET", `${p(project)}/setup/seed`),
   startSeed: (project: string, input: { model?: ModelSelection | null } = {}) => request<Task>("POST", `${p(project)}/setup/seed`, { ...input, confirm: true }),
 
-  // ---------------------------------------------------------------- comments
+  // Comments
   comments: (project: string, filter: { status?: "open" | "resolved" | "all"; approval?: Approval | "all"; screen?: string } = {}) =>
     request<Comment[]>("GET", `${p(project)}/comments${qs(filter)}`),
   createComment: (project: string, draft: CommentDraft) => request<Comment>("POST", `${p(project)}/comments`, draft),
@@ -409,7 +409,7 @@ export const api = {
   uploadAttachment: (project: string, file: File) =>
     request<Attachment>("POST", `${p(project)}/attachments`, file, { headers: { "content-type": file.type || "application/octet-stream", "x-filename": enc(file.name) } }),
 
-  // ---------------------------------------------------------------- design canvas (docs/plans/design-canvas.md)
+  // Design canvas
   designDoc: (project: string) => request<DesignDoc>("GET", `${p(project)}/design`),
   designFrame: (project: string, id: string) => request<DesignFrame>("GET", `${p(project)}/design/frames/${enc(id)}`),
   createDesignFrame: (project: string, input: DesignFrameInput) => request<DesignFrame>("POST", `${p(project)}/design/frames`, input),
@@ -429,7 +429,7 @@ export const api = {
   /** Start a `build` thread for frames. */
   buildDesign: (project: string, body: DesignBuildBody) => request<Task>("POST", `${p(project)}/design/build`, body),
 
-  // ---------------------------------------------------------------- runs, tables
+  // Runs, tables
   runs: (project: string, filter: { active?: boolean; limit?: number; flow?: string; task?: Id } = {}) => request<Run[]>("GET", `${p(project)}/runs${qs(filter)}`),
   allRuns: (filter: { active?: boolean; limit?: number } = {}) => request<Run[]>("GET", `/api/runs${qs(filter)}`),
   capture: (project: string, input: { app?: string; flowIds?: string[]; screenIds?: string[]; uncommitted?: boolean } = {}) => request<Run[]>("POST", `${p(project)}/runs`, input),
@@ -440,7 +440,7 @@ export const api = {
   run: (id: Id) => request<Run>("GET", `/api/runs/${enc(id)}`),
   runLogUrl: (id: Id) => `/api/runs/${enc(id)}/log`,
   cancelRun: (id: Id) => request<Run>("POST", `/api/runs/${enc(id)}/cancel`),
-  /** Open a screen to test it (§9): replays a flow up to the screen and holds the app (a run with trigger "open"). */
+  /** Open a screen to test it: replays a flow up to the screen and holds the app (a run with trigger "open"). */
   openScreen: (project: string, screen: Id, input: OpenScreenInput = {}) => request<Run>("POST", `${p(project)}/screens/${enc(screen)}/open`, { ...input, page: input.page ? pageParam(input.page) : undefined }),
   /** Ends an open session: releases its table (the browser or simulator stays as the owner left it). */
   doneTesting: (runId: Id) => request<Run>("POST", `/api/runs/${enc(runId)}/done`),
@@ -452,7 +452,7 @@ export const api = {
   tableThumbnailUrl: (id: Id, bust: number) => `/api/tables/${enc(id)}/thumbnail.png?t=${bust}`,
   stopDevServers: (checkout: string) => request<TablesView>("POST", "/api/devservers/stop", { checkout }),
 
-  // ---------------------------------------------------------------- T3, tasks, prompts
+  // T3, tasks, prompts
   t3Status: () => request<T3Status>("GET", "/api/t3/status"),
   t3Catalog: () => request<ModelCatalog | null>("GET", "/api/t3/catalog"),
   t3Connect: (input: { pairingToken?: string; token?: string; baseUrl?: string }) => request<T3Status>("POST", "/api/t3/connect", input),

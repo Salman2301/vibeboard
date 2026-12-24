@@ -1,4 +1,4 @@
-// MCP surface of the caller's own checkout (docs/plans/git-and-code.md, step A4): git_status, git_diff, git_stage,
+// MCP surface of the caller's own checkout: git_status, git_diff, git_stage,
 // git_commit and git_stash on the checkout the agent works in (checkout.ts callerWorkTree: its task's worktree, else
 // the checkout around its cwd, else the main checkout), through the Git panel's own functions (gitwork.ts,
 // gitrefs.ts): hooks, signing and every config apply, one action at a time per checkout. vibeboard's MCP install
@@ -56,7 +56,7 @@ function pathArgs(value: unknown): string[] | undefined {
 /** Inside one of `paths` (the path itself or a file under a folder); everything when none are given. */
 const inPaths = (path: string, paths: string[]): boolean => !paths.length || paths.some((p) => path === p || path.startsWith(`${p}/`));
 
-// ------------------------------------------------------------------ views
+// Views
 
 /** A WorkingStatus for an agent: files by group (the first 300), each with the screens it makes stale. */
 function statusView(status: WorkingStatus): Record<string, unknown> {
@@ -132,7 +132,7 @@ function actionResult(what: string, r: GitActionResult, done: string): McpToolRe
   return { isError: true, content: [{ type: "text", text: `${what} failed${r.exitCode ? ` (exit ${r.exitCode})` : ""}; git's output:\n\n${r.output || "(none)"}` }], structuredContent: data };
 }
 
-// ------------------------------------------------------------------ tools
+// Tools
 
 const PROJECT = { type: "string", description: "Project slug or id. Default: the project of the current directory." };
 const TASK = { type: "string", description: "Task id or #number. Default: the task whose worktree you are in." };

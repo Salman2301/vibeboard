@@ -1,4 +1,4 @@
-// Open sessions (§9): a screen opened to test it by hand. vibeboard replays a flow up to the screen on a
+// Open sessions: a screen opened to test it by hand. vibeboard replays a flow up to the screen on a
 // test browser or simulator and holds it there (a run with trigger "open"). A floating card follows the
 // run live: "Opening <screen> on <device> · step x/y", then "Ready: test it in the <browser|simulator>"
 // with Done testing, Restart and the run log. The sessions started here are kept in a small store

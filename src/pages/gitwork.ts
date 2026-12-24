@@ -1,12 +1,12 @@
-// The Git panel's working tree (docs/plans/git-and-code.md, step A2): status, diffs with hunks, stage and unstage
+// The Git panel's working tree: status, diffs with hunks, stage and unstage
 // (paths, all, one hunk), discard with an undo snapshot, ignore, commit and amend, the commit message suggestion and
-// push. Every function takes the page's checkout (checkout.ts workTree); page resolution stays in the routes, so A4's
+// push. Every function takes the page's checkout (checkout.ts workTree); page resolution stays in the routes, so the
 // MCP tools reuse these. Writes need a writable checkout (requireWritable) and run one at a time per checkout
-// (inCheckout) as the owner's own git (userGit: hooks, signing and every config apply, decision 5). git's own
-// refusals are results, `{ ok: false, exitCode, output }` with the fresh status (decision 6); HttpError is for bad
+// (inCheckout) as the owner's own git (userGit: hooks, signing and every config apply). git's own
+// refusals are results, `{ ok: false, exitCode, output }` with the fresh status; HttpError is for bad
 // requests, read-only checkouts, stale hunks and unconfirmed destructive actions. Reads run vibeboard's runGit.
-// Stash, branches, worktrees and submodules (step A3) are in gitrefs.ts and worktrees.ts, on the helpers exported here;
-// the MCP git tools (step A4) are in gitwork-mcp.ts, and checkoutStatus answers `vibeboard git status`.
+// Stash, branches, worktrees and submodules are in gitrefs.ts and worktrees.ts, on the helpers exported here;
+// the MCP git tools are in gitwork-mcp.ts, and checkoutStatus answers `vibeboard git status`.
 //
 // A discard first sets the files aside at refs/vibeboard/discards/<n> (plumbing): the working tree before, then a
 // second commit of the working tree after with the first as its parent. Undo puts back the paths whose content is
@@ -53,7 +53,7 @@ export type IgnorePattern = "file" | "folder" | "extension";
 /** Every path (paths given) or the whole working tree (all). */
 export type PathsOrAll = { paths: string[]; all?: false } | { all: true; paths?: undefined };
 
-// ------------------------------------------------------------------ status
+// Status
 
 /** The checkout's working tree (files with their screens, conflicts and submodule flags), branch, position and stashes. */
 export async function workingStatus(ctx: Ctx, project: Project, wc: WorkCheckout): Promise<WorkingStatus> {
@@ -228,7 +228,7 @@ async function conflictSides(root: string, op: GitOperation | null, status: Porc
   return { ours: branch, theirs: "the stash" };
 }
 
-// ------------------------------------------------------------------ diffs and hunks
+// Diffs and hunks
 
 /** One path's diff on one side, with its hunks: staged (HEAD → index), unstaged (index → file), untracked, conflicted. */
 export async function workingDiff(_ctx: Ctx, _project: Project, wc: WorkCheckout, input: { path: string; side: DiffSide }): Promise<WorkingDiff> {
@@ -363,7 +363,7 @@ export async function applyHunk(ctx: Ctx, project: Project, wc: WorkCheckout, in
   });
 }
 
-// ------------------------------------------------------------------ stage, unstage
+// Stage, unstage
 
 /**
  * `git add` the paths (deletions, submodule commits, conflicts marked resolved included) or everything (`add -A`).
@@ -414,7 +414,7 @@ export async function unstage(ctx: Ctx, project: Project, wc: WorkCheckout, inpu
   });
 }
 
-// ------------------------------------------------------------------ discard and undo
+// Discard and undo
 
 /**
  * Throw away changes, set aside first (refs/vibeboard/discards/<n>, undo for 14 days): unstaged → back to the index ·
@@ -661,7 +661,7 @@ async function currentBlobs(root: string, paths: string[]): Promise<Map<string, 
   return out;
 }
 
-// ------------------------------------------------------------------ ignore
+// Ignore
 
 /**
  * Ignore an untracked path: append `/<path>` (file), `/<folder>/` (its folder, or the folder given) or `*.<ext>` to
@@ -731,7 +731,7 @@ async function appendLine(file: string, line: string, shown: string): Promise<bo
   return true;
 }
 
-// ------------------------------------------------------------------ commit
+// Commit
 
 /**
  * `git commit -F -` (amend: `--amend`, without a message `--no-edit`) with nothing else on the command line: hooks
@@ -798,7 +798,7 @@ function screenTitles(ctx: Ctx, project: Project, ids: string[]): string[] {
   return ids.map((id) => titles.get(id)?.trim() || id);
 }
 
-// ------------------------------------------------------------------ push
+// Push
 
 /**
  * `git push` (with an upstream: push.default decides; without: `--set-upstream origin <branch>`), never forced. Only
@@ -822,7 +822,7 @@ export async function push(ctx: Ctx, project: Project, wc: WorkCheckout, input: 
   });
 }
 
-// ------------------------------------------------------------------ pull
+// Pull
 
 const PULL_MODES: readonly PullMode[] = ["ff-only", "stash", "merge", "rebase"];
 /** git's text for a failed fetch (English only: the state decides everything else). Network is tested before auth. */
@@ -916,7 +916,7 @@ export async function classifyPull(root: string, output: string, status: Working
   return { ...base, kind: "other" };
 }
 
-// ------------------------------------------------------------------ helpers
+// Helpers
 
 /** The checkout's path to read; 409 no_checkout without one. Read-only checkouts are read too. */
 export function readablePath(wc: WorkCheckout): string {

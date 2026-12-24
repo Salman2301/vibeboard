@@ -1,4 +1,4 @@
-// Checks and normalises what clients send to the design canvas (docs/plans/design-canvas.md, decision 7): frames,
+// Checks and normalises what clients send to the design canvas: frames,
 // node trees, inline styles and SVG markup. Unknown properties are dropped, hostile values (script URLs, expression(),
 // markup in styles, event handlers in SVG) are dropped or refused, and limits from design.ts are enforced. Also holds
 // the small markup tokenizer and CSS declaration parser that sanitizeSvg and the HTML parser (design-html.ts) share.
@@ -44,7 +44,7 @@ import {
   type DesignTextSpan,
 } from "./design.ts";
 
-// ---------------------------------------------------------------- errors
+// Errors
 
 /** A client sent something the canvas cannot take. `code` is a stable slug; the daemon answers 400 with it. */
 export class DesignValidationError extends Error {
@@ -60,7 +60,7 @@ const fail = (message: string, code?: string): never => {
   throw new DesignValidationError(message, code);
 };
 
-// ---------------------------------------------------------------- entities
+// Entities
 
 const NAMED_ENTITIES: Record<string, string> = {
   amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00a0", copy: "©", reg: "®", trade: "™",
@@ -98,7 +98,7 @@ export const escapeHtml = (text: string): string => text.replace(/&/g, "&amp;").
 /** Text safe inside a double-quoted HTML attribute. */
 export const escapeAttr = (text: string): string => text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-// ---------------------------------------------------------------- the markup tokenizer
+// The markup tokenizer
 
 /** A token of HTML or SVG markup. Names are lower-cased in `name` and kept as written in `rawName`. */
 export type MarkupToken =
@@ -236,7 +236,7 @@ export function tokenizeMarkup(src: string): MarkupToken[] {
   return out;
 }
 
-// ---------------------------------------------------------------- CSS declarations
+// CSS declarations
 
 /**
  * "color: red; background: url(data:image/png;base64,…)" → [["color", "red"], ["background", "url(…)"]], names
@@ -277,7 +277,7 @@ export const cssToCamel = (name: string): string => name.trim().replace(/^-ms-/,
 /** "backgroundColor" → "background-color"; "WebkitX" → "-webkit-x". */
 export const camelToCss = (name: string): string => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`).replace(/^ms-/, "-ms-");
 
-// ---------------------------------------------------------------- URLs
+// URLs
 
 /** /api/p/<project>/attachments/<id>: a project attachment (an uploaded image). */
 const ATTACHMENT_URL = /^\/api\/p\/[A-Za-z0-9_-]{1,80}\/attachments\/[A-Za-z0-9_.-]{1,120}$/;
@@ -307,7 +307,7 @@ export function safeHref(value: unknown): string | null {
   return null;
 }
 
-// ---------------------------------------------------------------- styles
+// Styles
 
 const STYLE_PROPS = new Set<string>(DESIGN_STYLE_PROPS);
 /** Numbers given for these stay unitless; numbers for any other property become px. */
@@ -419,7 +419,7 @@ export function styleToCss(style: DesignStyle): string {
     .join("; ");
 }
 
-// ---------------------------------------------------------------- SVG
+// SVG
 
 /** SVG elements kept (lower-case → canonical). Everything else is dropped with its content. */
 const SVG_ELEMENTS = new Map(
@@ -543,7 +543,7 @@ export function sanitizeSvg(markup: unknown): string {
   return out;
 }
 
-// ---------------------------------------------------------------- nodes
+// Nodes
 
 const INPUT_TYPES = new Set(["text", "email", "password", "number", "search", "tel", "url", "date", "time", "datetime-local", "month", "week", "checkbox", "radio", "range", "color", "file", "submit", "button"]);
 const ICON_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
@@ -643,7 +643,7 @@ function nodeAt(input: unknown, depth: number, state: NodeState, rootId: string 
   if (type === "box") {
     const kids = Array.isArray(input.children) ? input.children : [];
     node.children = kids.map((child) => nodeAt(child, depth + 1, state, null));
-    // Absolute children are placed relative to their parent box (decision 2).
+    // Absolute children are placed relative to their parent box.
     if (node.children.some((c) => c.style.position === "absolute") && (!node.style.position || node.style.position === "static")) node.style.position = "relative";
   }
   if (typeof input.text === "string" && (type === "text" || type === "box")) node.text = cleanText(input.text, MAX_TEXT, "text");

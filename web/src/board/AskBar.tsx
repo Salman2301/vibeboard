@@ -18,7 +18,7 @@ import { thumbUrl } from "./shotImage";
 /** A screen's thumbnail at chip size (the scaled image route, never the full-page PNG). */
 const shotThumb = (shot: Parameters<typeof thumbUrl>[0] | null | undefined): string | null => (shot ? thumbUrl(shot, 32, 2) : null);
 
-// ---------------------------------------------------------------- the things you can attach
+// The things you can attach
 
 type Group = TaskContextRef["kind"];
 
@@ -118,7 +118,7 @@ function score(o: Option, q: string): number {
   return 0;
 }
 
-// ---------------------------------------------------------------- picker
+// Picker
 
 function Picker({ options, query, onQuery, attached, onPick, onClose, inline }: { options: Option[]; query: string; onQuery?: (q: string) => void; attached: Set<string>; onPick: (o: Option) => void; onClose: () => void; inline: boolean }) {
   const [group, setGroup] = useState<Group | "all">("all");
@@ -222,7 +222,7 @@ function Picker({ options, query, onQuery, attached, onPick, onClose, inline }: 
   );
 }
 
-// ---------------------------------------------------------------- chips
+// Chips
 
 function Chip({ option, onRemove }: { option: Option | undefined; onRemove: () => void }) {
   if (!option) return null;
@@ -237,7 +237,7 @@ function Chip({ option, onRemove }: { option: Option | undefined; onRemove: () =
   );
 }
 
-// ---------------------------------------------------------------- composer
+// Composer
 
 const AT = /(^|\s)@([\w#.-]*)$/;
 
@@ -494,7 +494,7 @@ function Composer({ onClose }: { onClose: () => void }) {
   );
 }
 
-// ---------------------------------------------------------------- the dock
+// The dock
 
 export function AskBar() {
   const ctx = useBoardCtx();

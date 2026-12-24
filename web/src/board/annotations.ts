@@ -144,7 +144,7 @@ export function toAnnotation(tool: Exclude<AnnotationTool, "select">, points: re
   return { kind: "shape", ...box, data: { stroke, shape: tool, points: normalise([from, to], box) } };
 }
 
-// ---------------------------------------------------------------- SVG
+// SVG
 
 /** A smooth path through the points (quadratic curves between midpoints). */
 export function penPath(points: readonly Pt[]): string {
@@ -172,7 +172,7 @@ export function arrowGeometry(from: Pt, to: Pt, stroke: number): { shaft: [Pt, P
   return { shaft: [from, end], head: [to, a, b] };
 }
 
-// ---------------------------------------------------------------- comment marks (on a shot, in % of it)
+// Comment marks (on a shot, in % of it)
 
 /** A mark drawn on a shot while writing a comment (the comment's Annotation.kind). */
 export type CommentMark = "box" | "ellipse" | "arrow" | "line" | "pen";

@@ -45,7 +45,7 @@ export function Count({ n, tone = "neutral", max = 99, className, label }: { n: 
   );
 }
 
-// ---------------------------------------------------------------- the state vocabulary
+// The state vocabulary
 
 export interface StateMeta {
   label: string;

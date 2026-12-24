@@ -69,7 +69,7 @@ function Actions({ busy, disabled, label, onCancel }: { busy: boolean; disabled:
   );
 }
 
-// ---------------------------------------------------------------- explore
+// Explore
 
 function ExploreForm({ slug, busy, error, onCreate, onCancel }: FormProps) {
   const { data: setup } = useSetup(slug);
@@ -107,7 +107,7 @@ function ExploreForm({ slug, busy, error, onCreate, onCancel }: FormProps) {
   );
 }
 
-// ---------------------------------------------------------------- work (threads & PRs)
+// Work (threads & PRs)
 
 function WorkForm({ slug, first, busy, error, onCreate, onCancel }: FormProps & { first?: NewPageTab }) {
   const { data: project } = useProject(slug);

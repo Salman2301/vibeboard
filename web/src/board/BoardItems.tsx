@@ -1,4 +1,4 @@
-// Board items on the canvas (docs/plans/design-system-and-menus.md, decision 8): images, text blocks, stickies and
+// Board items on the canvas: images, text blocks, stickies and
 // labels the owner put on the whiteboard. The owner drags them (BoardPage.moveNode saves), double-clicks to edit the
 // text, resizes images from the corner and picks a colour. A click selects an item (its toolbar stays shown, touch
 // included); it is deleted after a confirmation from its toolbar, its right-click menu or Delete/Backspace while
@@ -70,7 +70,7 @@ export function itemNodes(items: readonly BoardItem[]): BoardNode[] {
   })));
 }
 
-// ---------------------------------------------------------------- adding
+// Adding
 
 /** A text, sticky or label item centred on `p`, opened for editing. */
 export async function addTextItem(slug: string, kind: Extract<BoardItemKind, "text" | "sticky" | "label">, p: { x: number; y: number }, text = ""): Promise<void> {
@@ -142,7 +142,7 @@ export async function pasteFromClipboard(slug: string, p: { x: number; y: number
   }
 }
 
-// ---------------------------------------------------------------- the node
+// The node
 
 function ItemNodeView({ id, data }: NodeProps<ItemNodeT>) {
   const ctx = useBoardCtx();

@@ -1,6 +1,6 @@
 // The branch chip of a work page and its Git panel: where the page's code lives (the live task's
 // worktree, the page's own worktree, or a ref nobody has checked out), how far it is from the base,
-// and Update / Fetch / Stash / Unstash. Stashes are vibeboard's own refs, never `git stash` (§8.1).
+// and Update / Fetch / Stash / Unstash. Stashes are vibeboard's own refs, never `git stash`.
 import { useState } from "react";
 import type { Page, PageGitAction, Task } from "../../../src/shared/types";
 import { Button, Callout, ConfirmDialog, CopyButton, ErrorState, Icon, Popover, RelativeTime, SkeletonText, Spinner, cx, plural, type IconName } from "../ui";
@@ -190,7 +190,7 @@ export function GitPanel({ page, git, live }: GitProps) {
         )}
       </header>
 
-      {/* Only after this page's PR merged on GitHub (§8.7): otherwise it would move a base branch the page never changed. */}
+      {/* Only after this page's PR merged on GitHub: otherwise it would move a base branch the page never changed. */}
       {info.baseBehindRemote > 0 && (page.status === "merged" || page.pr?.state === "merged") && (
         <Callout
           tone="info"

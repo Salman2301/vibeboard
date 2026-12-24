@@ -1,36 +1,6 @@
 // The editing commands of the design canvas: what the canvas, the shortcuts, the context menu, the panels
 // (web/src/design/panels) and the flows (web/src/design/flows) call. Every command is one undo step (wrap several in
 // beginTx/endTx from store.ts to merge them) and saves by itself (sync.ts watches the document).
-//
-// Nodes
-//   insertNodes(nodes, target?)        → new ids. Fresh ids are assigned. target: { parentId?, index?, at?: world point
-//                                        (centre), keepPosition? }. Without a parent: the selected box or frame, the
-//                                        frame under `at` or the viewport centre, else a new frame. In an auto layout
-//                                        box nodes flow (after the selected child, or before a trailing tab bar or
-//                                        footer: flowInsertIndex); elsewhere they become absolute (centred, or kept).
-//   updateNodes(ids, fn)               fn gets a copy of each node (style copied too) to change in place or replace.
-//   setStyle(ids, patch)               merge style; "" or undefined removes a property.
-//   moveNodes(ids, parentId, index)    reparent / reorder (layers drag). Absolute nodes keep their place on screen.
-//   deleteNodes(ids) / deleteSelection()
-//   duplicate(ids?, offset?)           frames go right of the original; nodes go after it (+10px when absolute).
-//   group(ids?) / ungroup(ids?) / frameSelection(ids?)
-//   addAutoLayout(ids?) / removeAutoLayout(ids?)
-//   zOrder(ids, "forward" | "backward" | "front" | "back")
-//   align(ids, "left" | "hcenter" | "right" | "top" | "vcenter" | "bottom")   one node: within its parent
-//   distribute(ids, "x" | "y")
-//   nudge(dx, dy)                      absolute nodes and frames move; flow children reorder along their axis.
-//   rename(id, name) / toggleHidden(ids?) / toggleLocked(ids?)
-// Frames
-//   createFrame({ device?, width?, height?, name?, platform?, kind? }, at?)  → frame id (at: world top-left; default:
-//                                        right of the rightmost frame, 120px apart, top-aligned with it)
-//   addFrames(frames)                  put whole frames (templates, paste); ids and screen ids are made unique.
-//   updateFrame(id, patch)             x, y, width, height (the root follows), device, name, screenId, platform, …
-// Selection and view
-//   select(ids, mode?) / selectAll() / selectChildren() / selectParent() / clearSelection()
-//   zoomToFit() / zoomToSelection() / zoomTo(zoom, anchor?) / zoomBy(factor, anchor?) / panBy(dx, dy)
-//   setTool(tool)
-// Reading
-//   selectedNodes(), frameOf(id), nodeById(id), isFrameId(id), selectionFrameIds(), selectionScope()
 import {
   DESIGN_DEVICES,
   cloneWithNewIds,
@@ -57,7 +27,7 @@ import { flowInsertIndex, framePositionAfter } from "./placement";
 import { MAX_ZOOM, MIN_ZOOM, beginTx, commitDoc, endTx, framesInOrder, getDesign, setDesign, type Rect, type Tool } from "./store";
 import { cleanStyle, editTree, insertIntoTree, locate, pathTo, removeFromTree, topmost, treeIndex, withRoot, type Doc } from "./tree";
 
-// ---------------------------------------------------------------- reading
+// Reading
 
 export const isFrameId = (id: string): boolean => !!getDesign().frames[id];
 
@@ -159,7 +129,7 @@ function byFrame(ids: readonly string[]): Map<string, string[]> {
 
 const sel = (ids?: readonly string[]): string[] => [...(ids ?? getDesign().selection)];
 
-// ---------------------------------------------------------------- node edits
+// Node edits
 
 /** Change nodes: fn gets a copy (style copied) to mutate, or returns a replacement. Frames' roots by frame id. */
 export function updateNodes(ids: readonly string[], fn: (node: DesignNode) => DesignNode | void): boolean {
@@ -263,7 +233,7 @@ export function deleteSelection(): void {
   setDesign({ selection: [] });
 }
 
-// ---------------------------------------------------------------- frames
+// Frames
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -395,7 +365,7 @@ export function updateFrame(id: string, patch: Partial<Omit<DesignFrame, "id" | 
   });
 }
 
-// ---------------------------------------------------------------- insert, move
+// Insert, move
 
 export interface InsertTarget {
   parentId?: string;
@@ -441,7 +411,11 @@ function defaultParent(at?: { x: number; y: number }): string | null {
   return f ? f.id : null;
 }
 
-/** Insert nodes (fresh ids). Returns the new ids. See the file header for where they go. */
+/**
+ * Insert nodes with fresh ids and return them. Without a parent they go into the selected box or frame, the frame
+ * under `at` or the viewport centre, else a new frame. In an auto layout box they flow (after the selected child, or
+ * before a trailing tab bar or footer: flowInsertIndex); elsewhere they become absolute (centred, or kept).
+ */
 export function insertNodes(nodes: DesignNode[], target: InsertTarget = {}): string[] {
   if (!nodes.length || getDesign().readOnly) return [];
   const copies = nodes.map((n) => cloneWithNewIds(n));
@@ -596,7 +570,7 @@ export function duplicate(ids?: readonly string[], offset = 10): string[] {
   }
 }
 
-// ---------------------------------------------------------------- group, auto layout
+// Group, auto layout
 
 /** Siblings of the selection that can be wrapped together (the first node's parent), in child order. */
 function siblingsOf(ids: readonly string[]): { frameId: string; parentId: string; ids: string[] } | null {
@@ -822,7 +796,7 @@ export function removeAutoLayout(ids?: readonly string[]): void {
   });
 }
 
-// ---------------------------------------------------------------- order, align, nudge
+// Order, align, nudge
 
 export type ZOrder = "forward" | "backward" | "front" | "back";
 
@@ -976,7 +950,7 @@ export function distribute(ids: readonly string[] | undefined, axis: "x" | "y"):
   }
 }
 
-// ---------------------------------------------------------------- selection
+// Selection
 
 export type SelectMode = "replace" | "add" | "toggle";
 
@@ -1032,7 +1006,7 @@ export function selectParent(): void {
   setDesign({ selection: [...parents], editing: null });
 }
 
-// ---------------------------------------------------------------- view
+// View
 
 export function setTool(tool: Tool): void {
   setDesign({ tool, editing: null });

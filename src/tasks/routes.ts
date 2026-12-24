@@ -301,7 +301,7 @@ export function registerTaskRoutes(router: Router, tasks: TasksServiceImpl, prom
     return tasks.applier.diff(rc.params.id, int(rc.query.get("a"), "a"), !b || b === "fork" ? "fork" : int(b, "b"));
   });
 
-  // ---------------------------------------------------------------- prompts
+  // Prompts
 
   const projectId = (ref: string | null | undefined): string | undefined => (ref ? tasks.core.services.projects.get(ref).id : undefined);
 

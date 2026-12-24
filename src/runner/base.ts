@@ -1,4 +1,4 @@
-// The latest commit of a project's base branch, for a warm-up (decision 38 of docs/plans/core-flow-redesign.md).
+// The latest commit of a project's base branch, for a warm-up.
 // The base is fetched from its upstream remote into vibeboard's own ref (refs/vibeboard/base/<projectId>): never
 // a local branch, a remote-tracking ref (--refmap= turns off git's opportunistic update of those), FETCH_HEAD, the
 // index or the working tree (docs/DESIGN.md principle 4). The local branch wins when it already contains the

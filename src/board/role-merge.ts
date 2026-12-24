@@ -1,4 +1,4 @@
-// "Merge as role variants" (docs/plans/screen-flows-and-store.md, decision 12): screens a role-named flow each took
+// "Merge as role variants": screens a role-named flow each took
 // ("owner-dashboard", "member-dashboard") become one screen ("dashboard") whose role variants keep each history.
 // The base member (the first) keeps plain device keys: it is renamed to `into`, or folds into a screen of that name
 // that exists already. Every other member's shots move under `<device>@<role>` keys with their version numbers (any

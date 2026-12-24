@@ -8,7 +8,7 @@ import { Link } from "../router";
 import { action, loadBoard, loadComments, loadTasks, useAppStore, useProjects, useT3 } from "../state";
 import { Button, CodeBlock, Icon, Monogram, TextField, cx, type IconName } from "../ui";
 
-// ---------------------------------------------------------------- projects
+// Projects
 
 /** projectId → project summary. */
 export function useProjectMap(): Record<Id, ProjectSummary> {
@@ -44,7 +44,7 @@ export function useAllProjectData(opts: { tasks?: boolean; comments?: boolean; b
   }, [slugs]);
 }
 
-// ---------------------------------------------------------------- shots
+// Shots
 
 export interface ShotInfo extends ShotRef {
   projectSlug: string;
@@ -76,9 +76,9 @@ export function useShotLookup(): Record<Id, ShotInfo> {
   }, [boards]);
 }
 
-// ---------------------------------------------------------------- flows (not in the store)
+// Flows (not in the store)
 
-// ---------------------------------------------------------------- counters
+// Counters
 
 export function Stat({ n, label, tone = "neutral", icon, to, title }: { n: number; label: string; tone?: "neutral" | "try" | "agent" | "error" | "needs" | "pending" | "unexpected" | "done"; icon?: IconName; to?: string; title?: string }) {
   const body = (
@@ -102,7 +102,7 @@ export function Stat({ n, label, tone = "neutral", icon, to, title }: { n: numbe
   );
 }
 
-// ---------------------------------------------------------------- T3 pairing
+// T3 pairing
 
 export const PAIR_COMMAND = "t3 pair --scope orchestration:read --scope orchestration:operate --scope source-control:write --label vibeboard";
 
@@ -213,7 +213,7 @@ export function T3ConnectCard() {
   );
 }
 
-// ---------------------------------------------------------------- misc
+// Misc
 
 /** "3 m ago"-style day grouping label. */
 export function dayLabel(iso: string, now = Date.now()): string {

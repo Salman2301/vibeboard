@@ -1,6 +1,6 @@
 // Persist the flows found in a repo as lanes, screens and arrows. Nothing is deleted:
 // missing flows and screens are marked removed (their comments and versions stay), a
-// screen belongs to the flow made for it (the target wins, docs/plans/screen-flows-and-store.md),
+// screen belongs to the flow made for it (the target wins),
 // and renames carry history over.
 import { existsSync } from "node:fs";
 import { join } from "node:path";

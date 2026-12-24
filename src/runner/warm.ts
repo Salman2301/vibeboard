@@ -139,7 +139,7 @@ export class WarmCheckouts {
     });
   }
 
-  // ---------------------------------------------------------------- stations (a thread works in the slot)
+  // Stations (a thread works in the slot)
 
   /** A thread moves into the slot: from now on acquire() leaves it alone. */
   hold(path: string): void {

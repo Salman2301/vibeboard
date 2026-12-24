@@ -18,7 +18,7 @@ export function hasStructuredOutput(version: string): boolean {
   return version >= "2025-06-18";
 }
 
-// ------------------------------------------------------------------ JSON-RPC
+// JSON-RPC
 
 export type JsonRpcId = string | number;
 
@@ -80,7 +80,7 @@ export function notification(method: string, params?: Record<string, unknown>): 
 /** A stable map key for a request id (1 and "1" are different requests). */
 export const idKey = (id: JsonRpcId): string => `${typeof id}:${id}`;
 
-// ------------------------------------------------------------------ logging levels (RFC 5424)
+// Logging levels (RFC 5424)
 
 export const LOG_LEVELS = ["debug", "info", "notice", "warning", "error", "critical", "alert", "emergency"] as const;
 export type LogLevel = (typeof LOG_LEVELS)[number];
@@ -93,7 +93,7 @@ export function levelAllows(threshold: LogLevel, level: LogLevel): boolean {
   return LOG_LEVELS.indexOf(level) >= LOG_LEVELS.indexOf(threshold);
 }
 
-// ------------------------------------------------------------------ URI templates (RFC 6570 subset)
+// URI templates (RFC 6570 subset)
 
 export interface UriTemplate {
   template: string;
@@ -164,7 +164,7 @@ function safeDecode(text: string): string {
   }
 }
 
-// ------------------------------------------------------------------ argument validation
+// Argument validation
 
 type JsonSchema = Record<string, unknown>;
 
@@ -214,7 +214,7 @@ function describeType(value: unknown): string {
   return typeof value;
 }
 
-// ------------------------------------------------------------------ pagination
+// Pagination
 
 export function paginate<T>(items: T[], cursor: unknown, pageSize: number): { page: T[]; nextCursor?: string } {
   let start = 0;
@@ -228,7 +228,7 @@ export function paginate<T>(items: T[], cursor: unknown, pageSize: number): { pa
   return next < items.length ? { page, nextCursor: Buffer.from(String(next)).toString("base64url") } : { page };
 }
 
-// ------------------------------------------------------------------ Server-Sent Events
+// Server-Sent Events
 
 export function sseEvent(data: unknown): string {
   return `event: message\ndata: ${JSON.stringify(data)}\n\n`;

@@ -1,4 +1,4 @@
-// Resizable panels whose width is saved across reloads (decision 20 of docs/plans/core-flow-redesign.md).
+// Resizable panels whose width is saved across reloads.
 //
 //   const [width, setWidth, reset] = usePanelWidth("panel");
 //   <aside style={{ width }}>… <ResizeHandle target="panel" side="left" onCollapse={closePanel} /></aside>
@@ -48,7 +48,7 @@ export function dragWidth(key: PanelKey, start: number, delta: number, viewport:
   return clampWidth(key, raw, viewport);
 }
 
-// ---------------------------------------------------------------- store
+// Store
 
 const saved = new Map<PanelKey, number>();
 const listeners = new Set<() => void>();
@@ -118,7 +118,7 @@ export function usePanelWidth(key: PanelKey): [width: number, set: (width: numbe
   return [width, set, reset];
 }
 
-// ---------------------------------------------------------------- handle
+// Handle
 
 /** Collapsing the nav without an onCollapse: registered by the shell (it owns the nav's state). */
 let navCollapse: (() => void) | null = null;

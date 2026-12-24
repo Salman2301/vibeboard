@@ -1,4 +1,4 @@
-// Opening a screen to test it (§9), the pure part: which flows can take you to a screen, who they sign
+// Opening a screen to test it, the pure part: which flows can take you to a screen, who they sign
 // in as, the URL to open it at in your own browser, and what an open session's card says.
 // Pure (no DOM, no React), so the unit tests run it under node.
 import type { BoardScreen, DevServer, Flow, Platform, Run, Shot, ShotRef } from "../../../src/shared/types.ts";

@@ -77,7 +77,7 @@ import type {
   TargetRef,
 } from "../shared/types.ts";
 
-// ------------------------------------------------------------------ core
+// Core
 
 export interface Logger {
   debug(msg: string, data?: unknown): void;
@@ -139,7 +139,7 @@ export interface Module {
   stop?(): void | Promise<void>;
 }
 
-// ------------------------------------------------------------------ HTTP
+// HTTP
 
 export type Access =
   /** Only the owner (loopback, or an unlocked owner session). Default. */
@@ -198,7 +198,7 @@ export class HttpError extends Error {
   }
 }
 
-// ------------------------------------------------------------------ MCP
+// MCP
 
 export type McpContent =
   | { type: "text"; text: string }
@@ -275,7 +275,7 @@ export interface McpRegistry {
   listChanged(kind: "tools" | "resources" | "prompts"): void;
 }
 
-// ------------------------------------------------------------------ services
+// Services
 
 export interface SettingsService {
   get(): Settings;
@@ -392,13 +392,13 @@ export interface IngestResult {
 
 export interface BoardService {
   /**
-   * Role variants (decisions 8-10). The run plan of each flow that signs in as exactly one role and owns a screen
+   * Role variants. The run plan of each flow that signs in as exactly one role and owns a screen
    * with more than that role ticked (flows without variants are absent).
    */
   rolePlan(projectId: Id, flowIds: string[]): Map<string, FlowRolePlan>;
   /** The owner's ticks and primary role for a screen (roles null = follow the flow's header). Roles must be account ids. */
   setScreenRoles(projectId: Id, screenId: string, patch: { roles: string[] | null; primaryRole: string | null }): Screen;
-  /** Screens that differ only by a role prefix and look like one screen (decision 12). */
+  /** Screens that differ only by a role prefix and look like one screen. */
   roleMerges(projectId: Id): RoleMerge[];
   /**
    * Fold the member screens into `merge.into` as role variants: shots and comments of a member with role R move
@@ -623,7 +623,7 @@ export interface LaunchArgs {
    */
   checkoutPath?: string;
   /**
-   * design and build threads (src/design, docs/plans/design-canvas.md). design: the frames to rework (none: new
+   * design and build threads (src/design). design: the frames to rework (none: new
    * frames) and the platform and device new frames get. build: the frames to build (required), the scope and the
    * owner's notes for the builder.
    */
@@ -748,7 +748,7 @@ export interface T3Service {
 }
 
 /**
- * The design canvas (src/design, docs/plans/design-canvas.md): frames per project, kept as JSON files under
+ * The design canvas (src/design): frames per project, kept as JSON files under
  * <home>/projects/<id>/design/ (no database table). Writes go through its routes and MCP tools; the tasks module
  * reads frames for Build and records which thread built them.
  */

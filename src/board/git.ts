@@ -5,7 +5,7 @@
 // from the board) with the owner's own environment, so hooks and signing behave as in a terminal, one at a
 // time per checkout (inCheckout).
 //
-// Submodules (docs/plans/git-and-code.md, decision 10): a gitlink counts as an input of an app when one
+// Submodules: a gitlink counts as an input of an app when one
 // of the app's include globs reaches inside it (globs.ts coversPath). Its commit is in the inputs key
 // (git's diff-tree never lists `libs/ui` for `libs/ui/**`, so its ls-tree entry is appended), and so is
 // its own working tree when it has edits (computeState, one level deep), which also marks the state
@@ -193,7 +193,7 @@ export function gitOutput(r: GitResult, max = 64 * 1024): string {
   return [head, tail].filter(Boolean).join("\n");
 }
 
-// ------------------------------------------------------------------ one owner action at a time
+// One owner action at a time
 
 const checkoutQueues = new Map<string, Promise<unknown>>();
 
@@ -310,7 +310,7 @@ export class GitServiceImpl implements GitService {
     return mustGit(cwd, args, opts);
   }
 
-  // ------------------------------------------------------------ state
+  // State
 
   /**
    * Serialized per checkout; callers that arrive while a computation is queued share it,
@@ -541,7 +541,7 @@ export class GitServiceImpl implements GitService {
     return this.inputsKey(checkout, tree, app, mainRoot);
   }
 
-  // ------------------------------------------------------------ anchors and snapshots
+  // Anchors and snapshots
 
   async anchor(checkout: string, state: GitState, runId: Id): Promise<string> {
     if (state.quality === "unknown" || !state.tree) throw new GitError(checkout, ["commit-tree"], null, "cannot anchor an unknown git state");
@@ -598,7 +598,7 @@ export class GitServiceImpl implements GitService {
     return t === resolvedTree && parents.length === (parent ? 1 : 0) && (!parent || parents[0] === parent);
   }
 
-  // ------------------------------------------------------------ queries
+  // Queries
 
   async branchInfo(projectId: Id, checkout?: string): Promise<BranchInfo> {
     const project = this.deps.project(projectId);

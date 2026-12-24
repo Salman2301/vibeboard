@@ -65,7 +65,7 @@ export function Swatch({ color, size = 16, className }: { color: string | null; 
   );
 }
 
-// ---------------------------------------------------------------- picker
+// Picker
 
 interface EyeDropperCtor {
   new (): { open: () => Promise<{ sRGBHex: string }> };
@@ -233,7 +233,7 @@ function AlphaInput({ alpha, onAlpha }: { alpha: number; onAlpha: (a: number) =>
   );
 }
 
-// ---------------------------------------------------------------- field
+// Field
 
 /**
  * Swatch (opens the picker), hex and alpha. `onChange(css, live)`: live while a picker drag runs (inside one undo

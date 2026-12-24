@@ -1,4 +1,4 @@
-// The design page's left panel (docs/plans/design-canvas.md, "Left panel"): Layers (the frame and node tree) and
+// The design page's left panel: Layers (the frame and node tree) and
 // Assets (templates, the UI kit, the project's design system, icons, images), with one search field that filters
 // the open tab. The tab is remembered.
 import { useState } from "react";

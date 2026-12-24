@@ -1,4 +1,4 @@
-// The Design tab (docs/plans/design-system-and-menus.md, UI): the app's design system as the daemon found it (tokens
+// The Design tab: the app's design system as the daemon found it (tokens
 // by group, the shared components, where it came from) with the screens that use each, and, on top, what changed
 // since the screens' shots: the files, the screens they reach (checkboxes) and Recapture for those, the selected or
 // every screen. Recapture is the board's capture by screen; new shots arrive as new versions. Owner only.

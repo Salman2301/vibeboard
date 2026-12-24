@@ -1,7 +1,7 @@
 /* Element maps on screenshots: the hover/pick overlay, the inspector panel, and element chips
    (composer, thread). Sizes on the board follow --pin-scale so labels stay readable when zoomed out. */
 
-/* ---------------------------------------------------------------- overlay */
+/* Overlay */
 
 .el-overlay { position: absolute; inset: 0; z-index: 2; overflow: hidden; border-radius: inherit; }
 .el-overlay--inspect { cursor: crosshair; }
@@ -42,7 +42,7 @@
 .el-chip__x { flex: none; padding: 0 10px 0 6px; opacity: 0.75; }
 .el-chip button:focus-visible { outline: none; box-shadow: var(--focus-ring-shadow); border-radius: var(--radius-pill); }
 
-/* ---------------------------------------------------------------- element chips (composer, thread) */
+/* Element chips (composer, thread) */
 
 .el-target { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); font-size: var(--text-sm); }
 .el-target__head { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--text-muted); }
@@ -56,7 +56,7 @@
 .el-target__row code { flex: 1; }
 .el-target__chain { color: var(--text-muted); }
 
-/* ---------------------------------------------------------------- inspector (version viewer) */
+/* Inspector (version viewer) */
 
 .el-insp { display: flex; flex-direction: column; min-height: 0; width: 100%; height: 100%; border-left: 1px solid var(--border); background: var(--surface); }
 .el-insp__head { flex: none; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); border-bottom: 1px solid var(--border); }
@@ -90,7 +90,7 @@
 .vv__main > .el-insp { flex: none; width: 340px; }
 .vv__strip-label--page { color: var(--text-muted); }
 
-/* ---------------------------------------------------------------- inspector: Components tab (ComponentsPanel.tsx) */
+/* Inspector: Components tab (ComponentsPanel.tsx) */
 
 .el-insp__tabs { flex: none; margin: 0 var(--space-4) var(--space-2); }
 .comps { display: flex; flex-direction: column; gap: var(--space-2); min-height: 0; }

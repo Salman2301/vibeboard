@@ -1,4 +1,4 @@
-// Merge as role variants (decision 12): screens whose ids differ only by a role prefix and share a route
+// Merge as role variants: screens whose ids differ only by a role prefix and share a route
 // ("owner-dashboard", "member-dashboard") are offered as one screen with role variants. The board asks the daemon
 // (GET role-merges) when its screens change, shows the first suggestion the owner has not dismissed in a banner,
 // and Merge launches a merge-roles task: it rewrites the role flows as one; history and comments move when the

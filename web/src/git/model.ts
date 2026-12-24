@@ -23,7 +23,7 @@ import type {
 /** The badge tones the panel uses (a subset of the UI kit's Tone). */
 export type GitTone = "neutral" | "agent" | "done" | "needs" | "error" | "try" | "pending" | "stale";
 
-// ---------------------------------------------------------------- files
+// Files
 
 export type FileGroup = "conflicted" | "staged" | "unstaged" | "untracked";
 
@@ -197,7 +197,7 @@ export function discardCopy(file: WorkingFile, side: DiscardSide): { title: stri
   return { title: `Discard every change to ${name}?`, body, warning, confirm: "Discard" };
 }
 
-// ---------------------------------------------------------------- checkout
+// Checkout
 
 /** The panel header's word for the checkout: "main checkout", "your worktree", "Task #12 · read-only"… */
 export function checkoutTitle(checkout: WorkingStatus["checkout"]): { title: string; tone: GitTone; readOnly: boolean } {
@@ -251,7 +251,7 @@ export function pushState(status: WorkingStatus): { show: boolean; off: string |
   return { show, off, confirm: status.pushPolicy === "ask" };
 }
 
-// ---------------------------------------------------------------- branches
+// Branches
 
 /** Local branches, and remote ones no local branch tracks or shares a name with (never `origin/HEAD`), matching `query`. */
 export function filterBranches(list: Pick<BranchList, "local" | "remote">, query: string): { local: BranchEntry[]; remote: BranchEntry[] } {
@@ -298,7 +298,7 @@ export function branchByName(shown: { local: readonly BranchEntry[]; remote: rea
   return shown.local.find((b) => b.name === name) ?? shown.remote.find((b) => b.name === name) ?? shown.remote.find((b) => remoteShortName(b.name) === name) ?? null;
 }
 
-// ---------------------------------------------------------------- stashes
+// Stashes
 
 /** A stash entry's own words: "half done" of "On main: half done", "WIP · 1a2b3c4 subject" of a message-less one. */
 export function stashTitle(e: Pick<StashEntry, "message">): string {
@@ -312,7 +312,7 @@ export function stashWhere(e: Pick<StashEntry, "branch">): string {
   return e.branch ? `on ${e.branch}` : "on a detached HEAD";
 }
 
-// ---------------------------------------------------------------- worktrees
+// Worktrees
 
 /** The badge tone of a worktree by whose it is. */
 export const WORKTREE_TONE: Record<WorktreeKind, GitTone> = { main: "neutral", user: "done", task: "agent", "t3-bound": "agent", t3: "agent", page: "neutral", vibeboard: "neutral" };
@@ -337,7 +337,7 @@ export function defaultWorktreePath(mainPath: string, branch: string): string {
   return `${top.slice(0, cut + 1)}${top.slice(cut + 1)}-${slug}`;
 }
 
-// ---------------------------------------------------------------- submodules
+// Submodules
 
 export const SUBMODULE_STATE: Record<SubmoduleState, { label: string; tone: GitTone }> = {
   clean: { label: "recorded commit", tone: "done" },
@@ -354,7 +354,7 @@ export function submoduleAction(s: Pick<SubmoduleEntry, "state" | "url">, writab
   return null;
 }
 
-// ---------------------------------------------------------------- screens and errors
+// Screens and errors
 
 /** The screens a change makes stale, in words: "Checkout", "Checkout and Cart", "Checkout, Cart and 3 more". */
 export function screensSummary(ids: readonly string[], titleOf: (id: string) => string | null | undefined, max = 2): { count: number; text: string; full: string } {

@@ -1,4 +1,4 @@
-// What the Git panel shows for a pull that did not simply work (docs/plans/core-flow-redesign.md, decision 26): one
+// What the Git panel shows for a pull that did not simply work: one
 // callout per kind of failure with the actions that fix it, git's own text in a disclosure, and the files as buttons that
 // open the code viewer. Stash, pull and reapply is the primary action when edits or untracked files are in the way;
 // a diverged branch offers rebase or merge (both ask first); sign-in and network failures offer the command and a retry;

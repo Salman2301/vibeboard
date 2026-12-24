@@ -1,4 +1,4 @@
-// The code viewer's server side (docs/plans/git-and-code.md, decisions 2, 3, 12 and 13; step B2). A read answers a
+// The code viewer's server side. A read answers a
 // file of the page's checkout as it is on disk, uncommitted edits included (a page without a checkout: at its head),
 // with the sha-256 of the bytes read. A save is compare-and-swap in a writable checkout only (the main checkout, the
 // owner's own worktree): it names that hash as `base` and is refused with 409 file_changed, `details: CodeConflict`
@@ -89,7 +89,7 @@ const LANGUAGES: Record<string, CodeLanguage> = {
 };
 const NAMED_LANGUAGES: Record<string, CodeLanguage> = { ".babelrc": "json", ".eslintrc": "json", ".prettierrc": "json", Dockerfile: "shell", Makefile: "shell", ".env": "shell" };
 
-// ------------------------------------------------------------------ read
+// Read
 
 /** A file of the page's checkout as it is on disk (a page without a checkout: at its head), with its hash and whether it may be saved. */
 export async function readCode(ctx: Ctx, project: Project, page: Page, path: string): Promise<CodeFile> {
@@ -181,7 +181,7 @@ async function readAtHead(ctx: Ctx, project: Project, page: Page, rel: string): 
   return { bytes: (await readCapped(project.root, ["cat-file", "blob", object], MAX_FILE_BYTES)).bytes, size: Number(size.stdout.trim()) };
 }
 
-// ------------------------------------------------------------------ save
+// Save
 
 /** What a save sends: the hash it read the file with (null: a new file), and force to overwrite whatever is there. */
 export interface CodeSaveInput {
@@ -341,7 +341,7 @@ async function recaptureScreens(ctx: Ctx, project: Project, page: Page, wc: Work
   }
 }
 
-// ------------------------------------------------------------------ find
+// Find
 
 /**
  * Definitions of the component `name` in the page's checkout (untracked files included, node_modules left out; a page
@@ -404,7 +404,7 @@ export function rankHits(hits: CodeHit[]): CodeHit[] {
   return [...hits].sort((a, b) => fileRank(a.path) - fileRank(b.path) || kindRank(a.kind) - kindRank(b.kind) || a.path.localeCompare(b.path) || a.line - b.line);
 }
 
-// ------------------------------------------------------------------ locate
+// Locate
 
 /** A map site to open: its path (an element map's source as stored), line, the component or tag at it, and whether the line is approximate. */
 export interface CodeLocateInput {
@@ -518,7 +518,7 @@ function nearest(lines: string[], matches: (line: string) => boolean, near: numb
   return best;
 }
 
-// ------------------------------------------------------------------ helpers
+// Helpers
 
 /** The code viewer's language hint for a path, from its extension (or its name: Dockerfile, .env…). */
 export function languageOf(path: string): CodeLanguage {

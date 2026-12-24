@@ -1,4 +1,4 @@
-// Warm-up (decisions 5 and 38 of docs/plans/core-flow-redesign.md): a warm slot (a vibeboard-owned worktree, made
+// Warm-up: a warm slot (a vibeboard-owned worktree, made
 // when missing) is synced to the latest commit of the base branch (the Prepare button, onboarding, POST
 // /warm/prepare) or to a thread's fork (warm on send); its install runs only when the fingerprint changed, the app's
 // dev servers start on it, and the local stack starts when captures use it and it is down. Then a device is opened

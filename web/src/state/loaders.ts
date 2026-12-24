@@ -10,7 +10,7 @@ import { share } from "./share";
 import { applyTheme } from "./theme";
 import { IDLE, boardKey, getLoad, getState, keys, pageBoardKey, projectIdOf, screenKey, setLoad, setState } from "./store";
 
-// ---------------------------------------------------------------- de-duplication
+// De-duplication
 
 const inflight = new Map<string, Promise<unknown>>();
 
@@ -47,7 +47,7 @@ export function invalidate(key: string): void {
 
 const isOwner = () => getState().viewer?.role === "owner";
 
-// ---------------------------------------------------------------- global loaders
+// Global loaders
 
 export const loadViewer = () =>
   load(keys.viewer, () => api.me(), (viewer) => setState({ viewer }));
@@ -74,7 +74,7 @@ export const loadNotifications = () => load(keys.notifications, () => api.notifi
 
 export const loadShare = () => load(keys.share, () => api.share(), (share) => setState({ share }));
 
-// ---------------------------------------------------------------- per project
+// Per project
 
 export const loadBoard = (slug: string, ref?: string | null) =>
   load(
@@ -153,7 +153,7 @@ export const loadRuns = (slug: string | null) =>
     (list) => upsertMany("runs", list),
   );
 
-// ---------------------------------------------------------------- boot and revalidation
+// Boot and revalidation
 
 /** First load after the viewer is known. Owner-only resources are skipped for guests. */
 export async function bootData(): Promise<void> {
@@ -196,7 +196,7 @@ export function revalidateAll(): void {
   }
 }
 
-// ---------------------------------------------------------------- optimistic comments
+// Optimistic comments
 
 let tmpSeq = 0;
 
@@ -292,7 +292,7 @@ export async function replyOptimistic(slug: string, commentId: Id, text: string)
   }
 }
 
-// ---------------------------------------------------------------- store writers (used by actions and live events)
+// Store writers (used by actions and live events)
 
 export function upsertComment(c: Comment): void {
   setState((s) => ({ comments: { ...s.comments, [c.id]: share(s.comments[c.id], c) } }));
@@ -320,7 +320,7 @@ export function upsertRun(r: Run): void {
   setState((s) => ({ runs: { ...s.runs, [r.id]: share(s.runs[r.id], r) } }));
 }
 
-// ---------------------------------------------------------------- generic action helper
+// Generic action helper
 
 /**
  * Run a mutation with error toasts: `await action(() => api.discardTask(id), { success: "Discarded" })`.

@@ -99,7 +99,7 @@ export function registerPageRoutes(router: Router, pages: PagesServiceImpl): voi
     return pages.capture(page.projectId, page.id, { flowIds: strList(body.flowIds, "flowIds"), screenIds: strList(body.screenIds, "screenIds"), fetch: body.fetch === true }, owner(rc));
   });
 
-  // ---------------------------------------------------------------- frontier
+  // Frontier
 
   router.get(
     `${PG}/frontier`,
@@ -134,7 +134,7 @@ export function registerPageRoutes(router: Router, pages: PagesServiceImpl): voi
     });
   });
 
-  // ---------------------------------------------------------------- T3
+  // T3
 
   router.post(`${PG}/explore`, async (rc) => {
     const page = pageOf(rc);

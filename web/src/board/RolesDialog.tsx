@@ -1,5 +1,5 @@
-// Roles… (the screen menu, owner): which roles a screen is captured as, and which one it shows first and opens as
-// (decisions 9 and 10). The ticks are the screen's own (Screen.roles); Follow the flow drops them so the owner
+// Roles… (the screen menu, owner): which roles a screen is captured as, and which one it shows first and opens as.
+// The ticks are the screen's own (Screen.roles); Follow the flow drops them so the owner
 // flow's `vibeboard-roles` header decides again. Saved with PUT /screens/:id/roles; they take effect on the next
 // capture. Rendered once by the screen menu's host; openRolesDialog(slug, screen) opens it.
 import { useContext, useEffect, useRef, useState } from "react";

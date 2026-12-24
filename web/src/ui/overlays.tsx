@@ -25,7 +25,7 @@ import { Portal, useFocusTrap, useLayer, usePresence, useScrollLock } from "./la
 import { Kbd } from "./Kbd";
 import { cx, focusables, useIsPhone } from "./util";
 
-// ---------------------------------------------------------------- refs and positioning
+// Refs and positioning
 
 export function mergeRefs<T>(...refs: (Ref<T> | undefined | null)[]): RefCallback<T> {
   return (value: T | null) => {
@@ -127,7 +127,7 @@ function useOutsidePress(open: boolean, els: (HTMLElement | null)[], onOutside: 
   }, [open]);
 }
 
-// ---------------------------------------------------------------- Tooltip
+// Tooltip
 
 const canHover = typeof window !== "undefined" && window.matchMedia("(hover: hover)").matches;
 
@@ -219,7 +219,7 @@ export function Tooltip({ label, shortcut, placement = "bottom", delay = 450, ch
   );
 }
 
-// ---------------------------------------------------------------- Popover
+// Popover
 
 export interface TriggerProps {
   ref: RefCallback<HTMLElement>;
@@ -365,7 +365,7 @@ export function PopoverPanel({ open, anchor, onClose, placement, title, showTitl
   );
 }
 
-// ---------------------------------------------------------------- Menu
+// Menu
 
 export type MenuItem =
   | {
@@ -471,7 +471,7 @@ export function MenuList({ items, onDone, label }: { items: MenuItem[]; onDone?:
   );
 }
 
-// ---------------------------------------------------------------- Dialog
+// Dialog
 
 export interface DialogProps {
   open: boolean;
@@ -584,7 +584,7 @@ export function ConfirmDialog({
   );
 }
 
-// ---------------------------------------------------------------- Sheet
+// Sheet
 
 export interface SheetProps {
   open: boolean;

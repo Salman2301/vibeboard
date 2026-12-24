@@ -1,10 +1,10 @@
-// The checkout a page's Git panel and code editor act on, and who may change it (docs/plans/git-and-code.md,
-// decisions 2 and 5). The base page is the main checkout and a worktree page the owner's own worktree: both
+// The checkout a page's Git panel and code editor act on, and who may change it.
+// The base page is the main checkout and a worktree page the owner's own worktree: both
 // writable, since an owner's click there is the owner asking. A live task's worktree belongs to its agent (reply
 // on the task, or apply its try) and a page worktree is reset by vibeboard to its branch tip: both read-only, with
 // the reason shown; so is a worktree page on a T3 thread's worktree (its agent works there). Owner actions run one at
 // a time per checkout (inCheckout). callerCheckout says where an MCP caller works, for the tools that act on the
-// caller's own checkout, and callerWorkTree whether its git tools may change it (step A4). checkoutAt is a checkout of
+// caller's own checkout, and callerWorkTree whether its git tools may change it. checkoutAt is a checkout of
 // the project named by its path (the CLI's --checkout), seen as the Git panel would. ownWorktree is the one check of
 // "the owner's own worktree of this project" (a worktree page's checkout, now and when it is created, and the
 // worktree routes).
@@ -19,7 +19,7 @@ import { where } from "./gitpanel.ts";
 
 export type { WorkCheckout, WorkCheckoutKind } from "../shared/types.ts";
 
-// ------------------------------------------------------------------ which checkout
+// Which checkout
 
 /** explore: bound to the owner's own worktree at `checkout` (a worktree page). */
 export function isWorktreePage(page: Pick<Page, "kind" | "worktree">): boolean {
@@ -112,12 +112,12 @@ export function requireWritable(wc: WorkCheckout): string {
   throw new HttpError(409, wc.reason ?? `The ${wc.label} is read-only here.`, "read_only_checkout");
 }
 
-// ------------------------------------------------------------------ one action at a time
+// One action at a time
 
 // The queue lives beside userGit, so gitpanel's ff-base (which where() comes from) shares it without an import cycle.
 export { inCheckout } from "../board/git.ts";
 
-// ------------------------------------------------------------------ MCP callers
+// MCP callers
 
 /** Where an MCP caller works: its task's worktree, else the checkout around its cwd (in this project), else the main checkout. */
 export async function callerCheckout(ctx: Ctx, project: Project, task: Task | null, cwd: string | null): Promise<string> {

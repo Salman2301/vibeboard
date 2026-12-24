@@ -1,4 +1,4 @@
-// The design module (docs/plans/design-canvas.md): the design canvas's frames as DesignService on
+// The design module: the design canvas's frames as DesignService on
 // ctx.services.design, their HTTP routes and their MCP tools and resource.
 import type { Module } from "../core/context.ts";
 import { designUri, registerDesignMcp } from "./mcp.ts";

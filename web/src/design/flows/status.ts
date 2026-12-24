@@ -1,4 +1,4 @@
-// A frame's build status (docs/plans/design-canvas.md, "Frame status"): Draft, Designing (a design thread wrote it last
+// A frame's build status: Draft, Designing (a design thread wrote it last
 // and still works), Building (its last Build's thread runs), Needs you, Try ready, Failed, Built (the board has a shot
 // of its screen id). Pure: computed from the frame, the project's threads and the board, so the label chip, the
 // inspector card and Compare agree. Also the shot Compare puts next to the design, picked for the frame's device.

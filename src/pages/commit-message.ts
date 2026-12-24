@@ -1,5 +1,5 @@
-// The Git panel's commit message suggestion (docs/plans/git-and-code.md, "The commit message suggestion is
-// deterministic"): a subject from the screens and files staged, in the repo's conventional-commit style when at
+// The Git panel's commit message suggestion:
+// a subject from the screens and files staged, in the repo's conventional-commit style when at
 // least half of its recent subjects use one, and a body listing the screens and the files. Pure: no git, no LLM,
 // so the same staged change always suggests the same message.
 //
@@ -43,7 +43,7 @@ export function suggestCommitMessage(input: CommitMessageInput): { subject: stri
   return { subject, body: bodyOf(files, screens) };
 }
 
-// ------------------------------------------------------------------ style
+// Style
 
 /** Conventional when at least half of the recent subjects are `type(scope)?: …`; scoped when most of those carry a scope. */
 export function conventionalStyle(recent: string[]): { scoped: boolean } | null {
@@ -100,7 +100,7 @@ export function isChore(path: string): boolean {
   );
 }
 
-// ------------------------------------------------------------------ subject
+// Subject
 
 /** "Update Checkout and Cart screens" (or the file names), as many names as fit in 72 characters. */
 function fitSubject(prefix: string, files: { path: string; kind: FileChangeKind }[], screens: string[], lower: boolean): string {
@@ -133,7 +133,7 @@ function listNames(names: string[], shown: number, noun: string | null): string 
   return rest > 0 ? `${words} files` : words;
 }
 
-// ------------------------------------------------------------------ body
+// Body
 
 /** "Screens: …" (wrapped at 72) and one line per file with its kind letter ("M src/app.ts"). */
 function bodyOf(files: { path: string; kind: FileChangeKind }[], screens: string[]): string {

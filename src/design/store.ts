@@ -1,4 +1,4 @@
-// The design canvas's frames on disk (docs/plans/design-canvas.md, decisions 4 and 5): one JSON file per frame under
+// The design canvas's frames on disk: one JSON file per frame under
 // <home>/projects/<projectId>/design/frames/, written atomically (tmp + rename) and cached in memory, deleted frames
 // moved to design/trash/ (the newest TRASH_KEEP kept), canvas renders in design/snapshots/ with the version they show. Every write bumps the
 // frame's version and emits design.changed; a write naming a stale version fails with 409 and the current frame.
@@ -109,7 +109,7 @@ export class DesignStore implements DesignService {
     this.#opts = opts;
   }
 
-  // ---------------------------------------------------------------- paths and loading
+  // Paths and loading
 
   #dir(projectId: Id): string {
     if (!PROJECT_ID.test(projectId)) throw new HttpError(404, "Project not found.", "not_found");
@@ -202,7 +202,7 @@ export class DesignStore implements DesignService {
     this.#opts.onChange?.(projectId, frames);
   }
 
-  // ---------------------------------------------------------------- reads
+  // Reads
 
   list(projectId: Id): DesignFrame[] {
     return [...this.#load(projectId).values()].sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : 1));
@@ -233,7 +233,7 @@ export class DesignStore implements DesignService {
     return frameToHtml(this.get(projectId, frameId), { document: true, ids });
   }
 
-  // ---------------------------------------------------------------- writes
+  // Writes
 
   /** Where an agent's frame goes when it gives no position: right of the rightmost frame, FRAME_GAP apart. */
   placeRight(projectId: Id): { x: number; y: number } {
@@ -455,7 +455,7 @@ export class DesignStore implements DesignService {
     }
   }
 
-  // ---------------------------------------------------------------- Build
+  // Build
 
   exportFrames(projectId: Id, frameIds: readonly string[]): DesignFrameExport[] {
     const frames = this.#load(projectId);

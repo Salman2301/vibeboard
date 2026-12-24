@@ -117,7 +117,7 @@ export class LocalEnvServiceImpl implements LocalEnvApi {
     this.#platform = deps.platform ?? process.platform;
   }
 
-  // ------------------------------------------------------------ reading
+  // Reading
 
   async docker(fresh = false): Promise<DockerStatus> {
     if (!fresh && this.#docker && Date.now() - this.#docker.at < DOCKER_CACHE_MS) return this.#docker.status;
@@ -278,7 +278,7 @@ export class LocalEnvServiceImpl implements LocalEnvApi {
     return { output: redactOutput(res.output, plan.env, config?.redact ?? []), truncated: res.truncated };
   }
 
-  // ------------------------------------------------------------ actions
+  // Actions
 
   /** Start up, down or seed in the background; the status it returns shows it running. 409 while another action runs. */
   async start(projectId: Id, action: LocalEnvAction, input: { confirm?: unknown } = {}): Promise<LocalEnvStatus> {
@@ -462,7 +462,7 @@ export class LocalEnvServiceImpl implements LocalEnvApi {
     });
   }
 
-  // ------------------------------------------------------------ the stack
+  // The stack
 
   /** The stack this project is connected to; cached 5 s (?fresh=1 asks again). */
   async stack(projectId: Id, opts: { fresh?: boolean } = {}): Promise<StackStatus> {
@@ -586,7 +586,7 @@ export class LocalEnvServiceImpl implements LocalEnvApi {
     }
   }
 
-  // ------------------------------------------------------------ the file
+  // The file
 
   #prefs(projectId: Id): Prefs {
     const file = localEnvFile(this.#ctx.home, projectId);

@@ -172,7 +172,7 @@ export function pullRequestFromGitEvents(events: unknown[]): { url: string | nul
   return { url: typeof pr?.url === "string" ? pr.url : null, number: typeof pr?.number === "number" ? pr.number : null };
 }
 
-// ------------------------------------------------------------------ editors, refs and pull requests
+// Editors, refs and pull requests
 
 const FILE_MANAGER = "file-manager";
 

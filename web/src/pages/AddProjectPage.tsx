@@ -125,7 +125,7 @@ function cloneNote({ existed, remote }: CloneResult): string {
 /** The daemon's words, with the `commands` in them set as code. */
 const withCode = (text: string) => text.split("`").map((part, i) => (i % 2 ? <code key={i}>{part}</code> : part));
 
-// ---------------------------------------------------------------- 1. choose
+// 1. choose
 
 interface ChooseStepProps {
   /** The field's text. */
@@ -403,7 +403,7 @@ function T3ProjectsSection({ connected, reading, onPick, busy }: { connected: bo
   );
 }
 
-// ---------------------------------------------------------------- 2. review
+// 2. review
 
 function validate(cfg: unknown): string[] {
   const errs: string[] = [];

@@ -1,4 +1,4 @@
-// What the board's right-click menus offer (docs/plans/design-system-and-menus.md, decisions 6 and 7), as pure lists
+// What the board's right-click menus offer, as pure lists
 // the menus render: the screen menu for the owner and for guests (only what is safe for them: nothing about code,
 // paths or components), and the board menu. Also the links they copy and the size of a pasted note. Pure: unit-tested.
 import type { BoardItem, BoardItemKind } from "../../../src/shared/types.ts";

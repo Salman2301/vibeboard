@@ -1,5 +1,5 @@
-// The design canvas's two threads, as the HTTP routes and the MCP tools start them (docs/plans/design-canvas.md, "The
-// threads"): Generate starts a `design` thread (the AI designer), Build a `build` thread that implements frames in the
+// The design canvas's two threads, as the HTTP routes and the MCP tools start them:
+// Generate starts a `design` thread (the AI designer), Build a `build` thread that implements frames in the
 // real code. This file checks the request and calls tasks.launch; the tasks module owns what the threads do.
 import { HttpError } from "../core/context.ts";
 import type { Ctx } from "../core/context.ts";

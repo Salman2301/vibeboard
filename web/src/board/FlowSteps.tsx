@@ -1,4 +1,4 @@
-// "How to get here" in the version viewer (docs/plans/screen-flows-and-store.md, "Screens and their flows" 4): the
+// "How to get here" in the version viewer: the
 // steps of the flow that owns the screen, up to its screenshot, read from the flow file at discovery. Steps that land
 // on another screen of the board link to its viewer; the owner can open the flow's source (and the files it runs) in
 // the code viewer. Guests see the list read-only, never the paths of the files a flow runs.

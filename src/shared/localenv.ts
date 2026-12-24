@@ -185,7 +185,7 @@ export interface LocalEnvApi {
   cleanupSignups(projectId: Id, opts: { runId?: string; confirm?: unknown }): Promise<{ cleaned: number; left: number; skipped: string | null }>;
 }
 
-// ------------------------------------------------------------ the stack (src/localenv/stack.ts)
+// The stack (src/localenv/stack.ts)
 
 export type StackKind = "postgres" | "mysql" | "redis" | "mail" | "storage" | "mongo" | "queue" | "search" | "other";
 

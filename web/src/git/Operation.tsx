@@ -1,5 +1,5 @@
-// The banner pinned under the Git header while a merge, rebase, cherry-pick or revert is stopped in the checkout
-// (docs/plans/core-flow-redesign.md, decision 27): where it is ("Rebasing main onto origin/main · 2 of 5 · 3 conflicted"),
+// The banner pinned under the Git header while a merge, rebase, cherry-pick or revert is stopped in the checkout:
+// where it is ("Rebasing main onto origin/main · 2 of 5 · 3 conflicted"),
 // Continue (off until no file is conflicted), Skip (rebase and cherry-pick), Abort (asks first) and Fix with AI.
 import { useState } from "react";
 import type { GitOperation, WorkingStatus } from "../../../src/shared/types";

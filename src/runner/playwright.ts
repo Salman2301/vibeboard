@@ -212,7 +212,7 @@ export function runnable(bin: string, platform: NodeJS.Platform = process.platfo
   return cli ? { file: process.execPath, prefix: [cli] } : { file: bin, prefix: [] };
 }
 
-// ------------------------------------------------------------------ report
+// Report
 
 interface PwAttachment {
   name: string;
@@ -450,7 +450,7 @@ async function writeAttachment(dir: string, name: string, body: string, ext = ".
   return file;
 }
 
-// ------------------------------------------------------------------ running
+// Running
 
 /**
  * The `playwright test` arguments (after the binary's own prefix) and the env a run adds. Open mode runs

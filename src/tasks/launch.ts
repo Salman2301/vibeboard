@@ -76,7 +76,7 @@ export class Launcher {
     this.#core = core;
   }
 
-  // ------------------------------------------------------------ comments
+  // Comments
 
   async sendComment(commentId: Id, target: SendTarget, by: Author): Promise<Task> {
     const { comments } = this.#core.services;
@@ -191,7 +191,7 @@ export class Launcher {
     return core.task(row.id);
   }
 
-  // ------------------------------------------------------------ jobs
+  // Jobs
 
   async launch(projectId: Id, kind: JobKind, args: LaunchArgs, by: Author): Promise<Task> {
     const core = this.#core;
@@ -383,7 +383,7 @@ export class Launcher {
         if (!text) throw new HttpError(400, "Describe the screen or the journey for the new flow.", "text_required");
         return { title: `New flow: ${firstLine(text, 60)}`, slug: `flow-${text}`, flowId: null };
       case "split-flow": {
-        // A journey flow becomes one flow per screen it takes (docs/plans/screen-flows-and-store.md): a flow that
+        // A journey flow becomes one flow per screen it takes: a flow that
         // would end up with one new flow (one screen, or one no other flow targets already) is one already, and a
         // removed flow has no file left to rewrite. The lane menu offers Split by the same rule.
         if (!args.flowId) throw new HttpError(400, "Say which flow to split (flowId).", "flow_required");
@@ -481,7 +481,7 @@ export class Launcher {
   }
 
   /**
-   * A merge-roles plan as asked (decision 12): two screens or more that exist on the board (not removed, not an old
+   * A merge-roles plan as asked: two screens or more that exist on the board (not removed, not an old
    * id of another), each shown as a distinct role the project has an account for; the first is the base. `into` is
    * a screen id (it may be one of them, a live screen of their app the board has already, or a new name).
    */
@@ -520,7 +520,7 @@ export class Launcher {
     return this.#core.store.kvGet<StoredArgs>(argsKey(taskId), { text: "", flowId: null, shotId: null });
   }
 
-  // ------------------------------------------------------------ delivery
+  // Delivery
 
   /** Launch the task's thread (or park it in the outbox). Safe to call again: the launch key is reused. */
   async deliver(taskId: Id): Promise<void> {
@@ -647,7 +647,7 @@ export class Launcher {
     core.store.kvDelete(`capture-failed:${row.id}`);
   }
 
-  // ------------------------------------------------------------ prompts and attachments
+  // Prompts and attachments
 
   async #launchMessage(row: TaskRow): Promise<{ text: string; attachments: Attachment3[] }> {
     const core = this.#core;
@@ -786,7 +786,7 @@ export class Launcher {
     return { files, annotatedPath: annotatedPath && existsSync(annotatedPath) ? annotatedPath : null };
   }
 
-  // ------------------------------------------------------------ rows, forks, branches
+  // Rows, forks, branches
 
   #newRow(
     project: Project,

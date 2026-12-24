@@ -33,7 +33,7 @@ import { RUNTIME_MODES } from "../../task/ThreadPanel";
 import { PLATFORM_LABEL, T3PairForm, useAllProjectData, useProjectMap } from "../common";
 import { NumberSetting, SetCard, SetRow, saveSettings } from "./shared";
 
-// ---------------------------------------------------------------- shared data
+// Shared data
 
 type McpInfo = Awaited<ReturnType<typeof api.mcpInfo>>;
 
@@ -61,7 +61,7 @@ const MCP_CLIENT: Record<string, { label: string; icon: IconName }> = {
 
 const ACTIVE_TASK: Task["state"][] = ["waiting-t3", "sending", "preparing", "working", "needs-you", "capturing", "review", "applying", "push-failed", "pr-open", "no-changes"];
 
-// ---------------------------------------------------------------- overview
+// Overview
 
 export function OverviewSection() {
   const tables = useTables();
@@ -268,7 +268,7 @@ function T3Card() {
   );
 }
 
-// ---------------------------------------------------------------- tables
+// Tables
 
 export function TablesSection() {
   const settings = useSettings().data;
@@ -313,7 +313,7 @@ export function TablesSection() {
   );
 }
 
-// ---------------------------------------------------------------- runs
+// Runs
 
 export function RunsSection() {
   const settings = useSettings().data;
@@ -355,7 +355,7 @@ export function RunsSection() {
   );
 }
 
-// ---------------------------------------------------------------- models
+// Models
 
 export function ModelsSection() {
   const settings = useSettings().data;
@@ -428,7 +428,7 @@ export function ModelsSection() {
   );
 }
 
-// ---------------------------------------------------------------- git
+// Git
 
 export function GitSection() {
   const settings = useSettings().data;
@@ -495,7 +495,7 @@ export function GitSection() {
   );
 }
 
-// ---------------------------------------------------------------- notifications
+// Notifications
 
 export function NotificationsSection() {
   const settings = useSettings().data;
@@ -534,7 +534,7 @@ export function NotificationsSection() {
   );
 }
 
-// ---------------------------------------------------------------- MCP
+// MCP
 
 export function McpSection() {
   const mcp = useMcpInfo();
@@ -608,7 +608,7 @@ export function McpSection() {
   );
 }
 
-// ---------------------------------------------------------------- appearance
+// Appearance
 
 export function AppearanceSection() {
   const { theme } = useTheme();
@@ -639,7 +639,7 @@ export function AppearanceSection() {
   );
 }
 
-// ---------------------------------------------------------------- about
+// About
 
 export function AboutSection() {
   const [version, setVersion] = useState<string | null>(null);

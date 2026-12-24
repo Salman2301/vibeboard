@@ -23,7 +23,7 @@ const MAX_RECAPTURE_HINT = 10;
 const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 const short = (sha: string | null): string => (sha ? sha.slice(0, 10) : "-");
 
-// ------------------------------------------------------------------ formatting
+// Formatting
 
 /**
  * `vibeboard git status` for people: where the checkout is (and why the board may not change it), its files by group
@@ -113,7 +113,7 @@ export function formatSubmodules(list: SubmoduleEntry[]): string {
   return renderTable(["PATH", "RECORDED", "CHECKED OUT", "STATE", "DIRTY", "APPS"], rows);
 }
 
-// ------------------------------------------------------------------ command
+// Command
 
 /** --project, else the project of the --checkout path, else the current directory's. */
 async function projectFor(client: DaemonClient, ref: string | undefined, checkout: string | undefined, cwd: string): Promise<ProjectSummary> {

@@ -1,4 +1,4 @@
-// The project's worktrees (docs/plans/git-and-code.md, step A3; decision 7 and "Smaller decisions"): every
+// The project's worktrees: every
 // `git worktree list` entry labelled by whose it is, a new worktree for a branch (beside the repo by default), the
 // board of one (its worktree page), and removal with the refusals that keep other owners' worktrees safe. Project
 // level: the main checkout's git runs them, as the owner's own git (userGit), one at a time with its other actions.
@@ -30,7 +30,7 @@ const FINAL_STATES: readonly Task["state"][] = ["applied", "discarded", "failed"
 /** git's refusals of a remove that --force overrides (English git; state decides too, see removeWorktree). */
 const FORCE_HINT = /modified or untracked files|use --force|containing submodules/i;
 
-// ------------------------------------------------------------------ list
+// List
 
 /** Every worktree of the project (bare entries left out), labelled, with dirty and ahead / behind from a quick status. */
 export async function listWorktrees(ctx: Ctx, project: Project): Promise<WorktreeEntry[]> {
@@ -206,7 +206,7 @@ async function mapLimit<T>(items: T[], limit: number, fn: (item: T) => Promise<u
   );
 }
 
-// ------------------------------------------------------------------ add
+// Add
 
 /** `<repo parent>/<repo folder>-<branch slug>`, the slug lowercase [a-z0-9-]. */
 export function defaultWorktreePath(root: string, branch: string): string {
@@ -288,7 +288,7 @@ async function onOneRemote(root: string, branch: string): Promise<boolean> {
 
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-// ------------------------------------------------------------------ board
+// Board
 
 /**
  * The worktree page of one of the owner's own worktrees of this project: found (brought back from the archive) or
@@ -301,7 +301,7 @@ export async function worktreeBoard(ctx: Ctx, project: Project, path: string, by
   return pages.create(project.id, { kind: "explore", worktree: pathArg(path, "path must be the absolute path of a worktree.") }, by);
 }
 
-// ------------------------------------------------------------------ remove
+// Remove
 
 /**
  * `git worktree remove [--force] <path>` (needs confirm; --force once, only with force: true). Refused (409) for the

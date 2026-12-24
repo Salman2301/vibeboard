@@ -2,7 +2,7 @@
    tab (FilesBody narrowed to 360px). Graph rows are 28px tall with no gap between them: GitPanels.tsx draws each
    row's lines to its edges. Action buttons are always visible (touch has no hover). */
 
-/* ---------------------------------------------------------------- head */
+/* Head */
 
 .gtree-head { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .gtree-head__branch { display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -45,7 +45,7 @@
 .gtree-branches__new p { margin: 0; overflow-wrap: anywhere; }
 .gtree-branches__new-acts { display: flex; flex-wrap: wrap; gap: 4px; }
 
-/* ---------------------------------------------------------------- sections */
+/* Sections */
 
 .gtree-sec__head { gap: 6px; }
 .gtree-sec__toggle { display: inline-flex; align-items: center; gap: 6px; min-width: 0; margin-left: -4px; padding: 2px 4px; border-radius: var(--radius-xs); color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; }
@@ -88,7 +88,7 @@ button.gtree-screen:hover { background: color-mix(in srgb, var(--status-stale-bg
 .gtree-error .icon { flex: none; }
 .gtree-error__text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
-/* ---------------------------------------------------------------- working tree */
+/* Working tree */
 
 .gtree-work + .gtree-work { margin-top: 2px; }
 .gtree-label { display: flex; align-items: center; gap: 6px; margin: 0; padding: 4px var(--space-2) 2px; font-size: var(--text-xs); font-weight: var(--weight-semibold); color: var(--text-muted); }
@@ -132,7 +132,7 @@ button.gtree-screen:hover { background: color-mix(in srgb, var(--status-stale-bg
 .gtree-hunk-btn.is-danger { color: var(--status-error-fg); }
 .gtree-diff .diff__hunk--acts { padding: 1px 4px 1px 8px; }
 
-/* ---------------------------------------------------------------- commit box */
+/* Commit box */
 
 .gtree-commit { display: flex; flex-direction: column; gap: 6px; padding: 2px var(--space-2) var(--space-2); }
 .gtree-commit .textarea { font-size: var(--text-xs); }
@@ -141,7 +141,7 @@ button.gtree-screen:hover { background: color-mix(in srgb, var(--status-stale-bg
 .gtree-commit .gtree-note, .gtree-commit .gtree-out { padding-left: 0; padding-right: 0; margin-left: 0; margin-right: 0; }
 .gtree-commit .gtree-out__text, .gtree-commit .gtree-out__head { padding-left: 8px; padding-right: 2px; }
 
-/* ---------------------------------------------------------------- stashes */
+/* Stashes */
 
 .gtree-stash { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .gtree-stash__new { display: flex; flex-direction: column; gap: 6px; padding: 2px var(--space-2) var(--space-2); }
@@ -160,7 +160,7 @@ button.gtree-screen:hover { background: color-mix(in srgb, var(--status-stale-bg
 .gtree-stash__files { display: flex; flex-direction: column; gap: 4px; padding: 4px var(--space-2) 0 18px; }
 .gtree-stash__files .gtree-file { padding: 0 6px; }
 
-/* ---------------------------------------------------------------- worktrees and submodules */
+/* Worktrees and submodules */
 
 .gtree-wt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .gtree-wt__list, .gtree-sub__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -187,7 +187,7 @@ button.gtree-screen:hover { background: color-mix(in srgb, var(--status-stale-bg
 .gtree-path__dir { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; color: var(--text-muted); }
 .gtree-path__name { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 
-/* ---------------------------------------------------------------- commits */
+/* Commits */
 
 .gtree-rows { list-style: none; margin: 0; padding: 0; }
 .gtree-item { border-radius: var(--radius-md); }
@@ -253,7 +253,7 @@ button.gtree-screen:hover { background: color-mix(in srgb, var(--status-stale-bg
 .gtree-skel .skeleton-text { margin-bottom: var(--space-3); }
 .gtree-skel__row { display: flex; align-items: center; gap: 10px; height: 28px; padding-left: 6px; }
 
-/* ---------------------------------------------------------------- an open commit */
+/* An open commit */
 
 .gtree-detail { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 4px var(--space-2) var(--space-3) 0; }
 .gtree-detail p { margin: 0; }
@@ -279,7 +279,7 @@ button.gtree-screen:hover { background: color-mix(in srgb, var(--status-stale-bg
 .gtree-diff__note { margin: 2px 6px 6px; font-size: var(--text-xs); color: var(--text-muted); }
 .gtree-diff__wait { padding: 6px; }
 
-/* ---------------------------------------------------------------- files (FilesBody at 360px) */
+/* Files (FilesBody at 360px) */
 
 .side-files .work-files__tabs { padding: 0 var(--space-3); background: transparent; flex-wrap: wrap; }
 .side-files .work-files__panel { overflow-x: hidden; overflow-y: auto; }

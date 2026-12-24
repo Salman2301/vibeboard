@@ -149,7 +149,7 @@ export async function ensurePageWorktree(input: { git: Git; root: string; pagesD
   return { changed: true };
 }
 
-// ---------------------------------------------------------------- where a page run's flows come from
+// Where a page run's flows come from
 
 /** kv: a page run that reads the flows of its own checkout (the default, "base", has no entry). */
 const flowsFromKey = (runId: Id): string => `run-flows-from:${runId}`;

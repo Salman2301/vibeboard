@@ -267,7 +267,7 @@ function titleOf(board: Board | null, id: string): string {
   return board?.screens.find((s) => s.id === id || s.aliases.includes(id))?.title ?? id;
 }
 
-// ---------------------------------------------------------------- screens grid
+// Screens grid
 
 /** tryShotsOf keys in board order, a screen's devices together (its primary first). */
 function orderedScreens(board: Board | null, _task: Task, keys: string[], shots: Record<string, ShotRef | undefined>[]): string[] {
@@ -511,7 +511,7 @@ function Pair({ slug, task, board, screenId, device, after, label, regression }:
   );
 }
 
-// ---------------------------------------------------------------- code diff
+// Code diff
 
 function CodeDiff({ task, it }: { task: Task; it: Iteration }) {
   const others = task.iterations.filter((t) => t.n !== it.n);
@@ -555,7 +555,7 @@ function CodeDiff({ task, it }: { task: Task; it: Iteration }) {
   );
 }
 
-// ---------------------------------------------------------------- A/B
+// A/B
 
 function AB({ task, slug, board, shots, current }: { task: Task; slug: string; board: Board | null; shots: Record<number, Record<string, ShotRef>>; current: number }) {
   const tries = task.iterations;

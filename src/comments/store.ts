@@ -152,7 +152,7 @@ export class CommentStore {
     }
   }
 
-  // ---------------------------------------------------------------- reads of other modules' tables
+  // Reads of other modules' tables
 
   project(idOrSlug: string): { id: Id; slug: string; name: string } | null {
     const row = this.#sql("SELECT id, slug, name FROM projects WHERE id = ? OR slug = ? ORDER BY id = ? DESC LIMIT 1").get(idOrSlug, idOrSlug, idOrSlug) as Row | undefined;
@@ -204,7 +204,7 @@ export class CommentStore {
     return row ? { id: String(row.id) } : null;
   }
 
-  // ---------------------------------------------------------------- comments
+  // Comments
 
   /** Next comment number: never reused, even when comments were imported or deleted. */
   nextNumber(projectId: Id): number | null {
@@ -378,7 +378,7 @@ export class CommentStore {
     return shares;
   }
 
-  // ---------------------------------------------------------------- replies
+  // Replies
 
   insertReply(reply: Reply): void {
     this.#sql("INSERT INTO replies (id, comment_id, author, text, approval, created_at, forwarded_at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(
@@ -405,7 +405,7 @@ export class CommentStore {
     this.#sql("UPDATE replies SET forwarded_at = ? WHERE id = ? AND forwarded_at IS NULL").run(at, id);
   }
 
-  // ---------------------------------------------------------------- attachments
+  // Attachments
 
   insertAttachment(projectId: Id, a: Omit<Attachment, "url">, at: string): void {
     this.#sql("INSERT INTO attachments (id, project_id, name, mime, hash, width, height, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(

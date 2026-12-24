@@ -1,4 +1,4 @@
-// Role variants on the board (docs/plans/screen-flows-and-store.md, decisions 8-13). A screen's shots per
+// Role variants on the board. A screen's shots per
 // (role, device) live under variant keys (src/shared/variants.ts): "" / "tablet" for the flow's own role,
 // "@member" / "tablet@member" for another. Device columns stay devices (layout, geometry, ?devices=); the
 // role a card shows is picked on the card, and each column then reads the key of its device in that role.
@@ -87,7 +87,7 @@ export function shotAt(screen: ScreenShots, key: string): Shot | null {
 
 /**
  * Why a (device, role) pair has no shot: another role than the primary one on another device than the primary
- * one is never captured (decision 9: other devices run only the primary role); anything else just wasn't yet.
+ * one is never captured; anything else just wasn't yet.
  */
 export function missingWhy(device: string, role: string | null, v: Variants): string {
   if (!v) return NOT_CAPTURED;
@@ -112,12 +112,12 @@ export function variantLabel(key: string, app: DeviceApp | null | undefined, v: 
   return device ? `${device} · as ${name}` : `As ${name}`;
 }
 
-/** The no-access badge's explanation (decision 10). */
+/** The no-access badge's explanation. */
 export function noAccessTitle(role: string): string {
   return `Signed in as ${role}, this screen is not reachable: this is what they see instead.`;
 }
 
-// ---------------------------------------------------------------- the card's role switcher
+// The card's role switcher
 
 export interface RoleChoice {
   role: string;
@@ -152,7 +152,7 @@ export function roleChoices(screen: ScreenShots & Pick<BoardScreen, "variants">,
   });
 }
 
-// ---------------------------------------------------------------- the viewer's switchers
+// The viewer's switchers
 
 /** A screen's captured keys split into the viewer's two switchers. */
 export interface VariantGrid {
@@ -223,7 +223,7 @@ export function keyParam(key: string, v: Variants): string | null {
   return v && defaultKey(v) !== "" ? variantKey("", v.base) : null;
 }
 
-// ---------------------------------------------------------------- the roles editor
+// The roles editor
 
 export interface RolesDraft {
   ticked: string[];
@@ -272,7 +272,7 @@ export function rolesChanged(d: RolesDraft, v: ScreenRoles): boolean {
   return d.ticked.length !== v.ticked.length || d.ticked.some((r) => !v.ticked.includes(r));
 }
 
-// ---------------------------------------------------------------- merge suggestions (decision 12)
+// Merge suggestions
 
 /** "owner-dashboard and member-dashboard look like one screen" (three or more: "a, b and c"). */
 export function mergeText(m: RoleMerge): string {

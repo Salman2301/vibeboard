@@ -1,4 +1,4 @@
-// Keeps the design canvas and the daemon in step (docs/plans/design-canvas.md, "Saving"): loads a project's frames,
+// Keeps the design canvas and the daemon in step: loads a project's frames,
 // saves each changed frame 500 ms after the last change (PUT with the version it edited; a new frame sends
 // baseVersion null), deletes removed frames, and shows Saved / Saving / Offline in the store's `save`.
 //
@@ -373,7 +373,7 @@ export function useSyncLifecycle(): void {
   }, []);
 }
 
-// ---------------------------------------------------------------- frame count (the project nav's Canvas row)
+// Frame count (the project nav's Canvas row)
 
 const counts = new Map<string, number>();
 const countSubs = new Set<() => void>();

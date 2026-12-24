@@ -140,7 +140,7 @@ function TryDemoButton() {
   );
 }
 
-// ---------------------------------------------------------------- Needs you
+// Needs you
 
 interface NeedItem {
   id: string;
@@ -315,7 +315,7 @@ function NeedsYou() {
   );
 }
 
-// ---------------------------------------------------------------- project card
+// Project card
 
 const STATS: { of: (p: ProjectSummary) => number; label: string; tone?: "try" | "agent" | "pending" | "error" | "unexpected"; icon?: IconName; to: (slug: string, owner: boolean) => string; ownerOnly?: boolean }[] = [
   { of: (p) => p.tasksReview, label: "to review", tone: "try", icon: "sparkle", to: (s) => paths.board(s, { panel: "tasks" }) },

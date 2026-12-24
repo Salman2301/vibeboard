@@ -1,4 +1,4 @@
-// The design page's right panel (docs/plans/design-canvas.md, "Inspector"): Design, Prototype and Build tabs for the
+// The design page's right panel: Design, Prototype and Build tabs for the
 // selection. Design (DesignTab.tsx) edits how it looks; Prototype says where a tap goes and which frame starts the
 // flow; Build says what an element is, does and shows, and the frame's notes and route, in words the build thread
 // reads. Guests see the values read-only.
@@ -92,7 +92,7 @@ function EmptyInspector({ tab }: { tab: InspectorTab }) {
   return <p className="dzp-empty">{text}</p>;
 }
 
-// ---------------------------------------------------------------- prototype
+// Prototype
 
 const TRANSITION_LABEL: Record<DesignLink["transition"], string> = { push: "Push", modal: "Modal", fade: "Fade", none: "Instant" };
 
@@ -178,7 +178,7 @@ function FlowSection({ frame, frames }: { frame: DesignFrame; frames: DesignFram
   );
 }
 
-// ---------------------------------------------------------------- build
+// Build
 
 const ROLES = ["button", "link", "list", "list item", "form", "input", "tab bar", "navigation bar", "card", "chart", "image", "avatar", "toggle", "modal", "sheet", "header", "empty state"];
 

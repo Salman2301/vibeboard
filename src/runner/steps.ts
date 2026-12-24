@@ -40,7 +40,7 @@ export function makeStep(kind: FlowStepKind, label: string, at: StepAt = {}, ext
   return step;
 }
 
-// ------------------------------------------------------------------ sign-in
+// Sign-in
 
 /** git's own identity variables (GIT_AUTHOR_EMAIL, GIT_COMMITTER_EMAIL): never a sign-in role. */
 const NOT_A_ROLE = String.raw`(?!GIT_(?:AUTHOR|COMMITTER)_(?:EMAIL|PASSWORD)\b)`;
@@ -142,7 +142,7 @@ export class StepList {
   }
 }
 
-// ------------------------------------------------------------------ Playwright: tokens
+// Playwright: tokens
 
 /** A string literal; its text is in group 1, 2 or 3 (double, single, backtick). */
 export const STR = String.raw`(?:"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|` + "`((?:[^`\\\\]|\\\\.)*)`)";
@@ -387,7 +387,7 @@ function lineAt(starts: number[], offset: number): number {
   return lo + 1;
 }
 
-// ------------------------------------------------------------------ Playwright: steps
+// Playwright: steps
 
 /** What a locator points at: its accessible name or text when the file says it, else its role. */
 interface Target {
@@ -931,7 +931,7 @@ export function scanPlaywrightSteps(text: string, reader: HelperReader | null = 
   return steps.slice(0, MAX_STEPS);
 }
 
-// ------------------------------------------------------------------ Playwright: imported files
+// Playwright: imported files
 
 const IMPORT_FROM = /(?:\b(?:import|export)\s+(?:[^'"`;]*?\s+from\s+)?|\bimport\s*\(\s*|\brequire\s*\(\s*)["']([^"'\n]+)["']/g;
 const EXTENSIONS = [".ts", ".tsx", ".js", ".mjs", ".mts", ".cjs", ".jsx"];

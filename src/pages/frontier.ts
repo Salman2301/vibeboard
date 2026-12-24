@@ -1,6 +1,6 @@
 // The frontier of an explore page: routes known but not captured yet ("Not explored yet"). Items are
-// stored by (page, app, role, normalized route), but a route is one item whatever the role (role variants,
-// docs/plans/screen-flows-and-store.md decision 13): a report of the same route as another role merges into the
+// stored by (page, app, role, normalized route), but a route is one item whatever the role (role variants):
+// a report of the same route as another role merges into the
 // item there, its role a hint in the reason. "captured" is never stored, it is derived on read.
 import { HttpError } from "../core/context.ts";
 import { titleFromId } from "../core/util.ts";

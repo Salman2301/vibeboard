@@ -105,7 +105,7 @@ function compareRank(a: number[], b: number[]): number {
   return 0;
 }
 
-// ------------------------------------------------------------------ request context
+// Request context
 
 export class RequestContext implements RequestCtx {
   readonly req: IncomingMessage;

@@ -98,7 +98,7 @@ export function CodeViewer(props: CodeViewerProps) {
   );
 }
 
-// ---------------------------------------------------------------- a file
+// A file
 
 interface Saved {
   result: CodeSaved;
@@ -440,7 +440,7 @@ function Compare({ disk, mine, path }: { disk: string; mine: string; path: strin
   );
 }
 
-// ---------------------------------------------------------------- after a save
+// After a save
 
 function SavedBar({ slug, page, saved, onRecapture, onClose }: { slug: string; page: Page; saved: Saved; onRecapture: () => void; onClose: () => void }) {
   const { result } = saved;
@@ -483,7 +483,7 @@ function SavedBar({ slug, page, saved, onRecapture, onClose }: { slug: string; p
   );
 }
 
-// ---------------------------------------------------------------- where is a component defined
+// Where is a component defined
 
 const NO_TRAIL: Crumb[] = [];
 

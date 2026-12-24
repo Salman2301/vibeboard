@@ -1,4 +1,4 @@
-// The Layers tab of the design page's left panel (docs/plans/design-canvas.md, "Left panel"): frames and their nodes
+// The Layers tab of the design page's left panel: frames and their nodes
 // as a tree (topmost first, like Figma) with type icons, expand and collapse, select (⇧ / ⌘ add), rename on
 // double-click (or ⌘R), hide and lock on hover, drag to reorder and to move into boxes, a filter, and the selection
 // kept in view (its ancestors open). Edits go through ops.ts.
@@ -12,7 +12,7 @@ import { stopRename, useDesignUi } from "../uiStore";
 import { Glyph } from "./fields";
 import { DesignIcon } from "./IconGrid";
 
-// ---------------------------------------------------------------- expansion (kept across tab switches)
+// Expansion (kept across tab switches)
 
 let expandedIds = new Set<string>();
 const listeners = new Set<() => void>();
@@ -47,7 +47,7 @@ function collectBoxes(n: DesignNode, out: string[] = []): string[] {
   return out;
 }
 
-// ---------------------------------------------------------------- rows
+// Rows
 
 interface RowData {
   id: string;
@@ -104,7 +104,7 @@ function flatten(frames: DesignFrame[], expanded: Set<string>, filter: string): 
   return rows;
 }
 
-// ---------------------------------------------------------------- drag
+// Drag
 
 type DropPos = "before" | "after" | "inside";
 interface DragState {

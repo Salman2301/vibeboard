@@ -30,7 +30,7 @@ export function num(value: string | undefined | null): number | null {
 export const round2 = (n: number): number => Math.round(n * 100) / 100;
 export const pxs = (n: number): string => `${round2(n)}px`;
 
-// ---------------------------------------------------------------- arithmetic
+// Arithmetic
 
 /**
  * Evaluate "16*2", "100 / 3 + 4", "-(8+2)": numbers, + - * / and parentheses. Returns null for anything else (no
@@ -100,7 +100,7 @@ export function evalMath(input: string, base?: number): number | null {
   return v !== null && i === src.length && Number.isFinite(v) ? v : null;
 }
 
-// ---------------------------------------------------------------- boxes (padding, radius)
+// Boxes (padding, radius)
 
 /** A 1–4 value shorthand as [top, right, bottom, left] (or [tl, tr, br, bl] for radius). Non-px parts → null. */
 export function fourSides(value: string | undefined): [number | null, number | null, number | null, number | null] | null {
@@ -120,7 +120,7 @@ export function fourToCss(v: [number, number, number, number]): string {
   return `${a}px ${b}px ${c}px ${d}px`;
 }
 
-// ---------------------------------------------------------------- shadows and filters
+// Shadows and filters
 
 export interface Shadow {
   inset: boolean;
@@ -168,7 +168,7 @@ export function withBlur(filter: string | undefined, px: number | null): string 
   return parts.join(" ");
 }
 
-// ---------------------------------------------------------------- border
+// Border
 
 export interface Border {
   width: number;
@@ -194,7 +194,7 @@ export function parseBorder(value: string | undefined): Border | null {
 
 export const borderToCss = (b: Border): string => `${round2(b.width)}px ${b.style} ${b.color}`;
 
-// ---------------------------------------------------------------- gradients
+// Gradients
 
 export interface Gradient {
   angle: number;
@@ -234,7 +234,7 @@ export function urlOf(value: string | undefined): string | null {
   return m ? m[1]! : null;
 }
 
-// ---------------------------------------------------------------- colour
+// Colour
 
 export interface Rgba {
   r: number;

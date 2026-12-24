@@ -177,7 +177,7 @@ export class RpcClient {
     });
   }
 
-  // ------------------------------------------------------------------ connection lifecycle
+  // Connection lifecycle
 
   private async loop(): Promise<void> {
     const initial = this.opts.backoff?.initialMs ?? 1_000;
@@ -372,7 +372,7 @@ export class RpcClient {
     return true;
   }
 
-  // ------------------------------------------------------------------ inbound
+  // Inbound
 
   private onMessage(socket: WebSocket, data: unknown): void {
     if (socket !== this.socket) return;

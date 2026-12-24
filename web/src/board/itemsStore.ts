@@ -1,4 +1,4 @@
-// Board items and the design system, per project slug (docs/plans/design-system-and-menus.md, C5). Items are read by
+// Board items and the design system, per project slug. Items are read by
 // every viewer and refetched on board.items.changed; the design system is the owner's, refetched (debounced) when the
 // board or the main checkout's git state changes. Writes go through the API and land with the event; moves are
 // applied here at once so a dragged item does not jump back while the request runs, and a deleted item stays gone

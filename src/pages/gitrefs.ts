@@ -1,5 +1,5 @@
-// The Git panel's stash, branches and submodules of a page's checkout (docs/plans/git-and-code.md, step A3; decision
-// 8 and "Smaller decisions"). Like gitwork.ts, every function takes the page's checkout (checkout.ts workTree), reads
+// The Git panel's stash, branches and submodules of a page's checkout.
+// Like gitwork.ts, every function takes the page's checkout (checkout.ts workTree), reads
 // run vibeboard's runGit, and writes need a writable checkout, run one at a time per checkout (inCheckout) as the
 // owner's own git (userGit) and answer a GitActionResult with git's output and the fresh status (git's refusals are
 // `ok: false`, never an HTTP error).
@@ -35,7 +35,7 @@ const SHA = /^[0-9a-f]{40,64}$/;
 export type StashAction = "apply" | "pop" | "drop";
 const STASH_ACTIONS: readonly StashAction[] = ["apply", "pop", "drop"];
 
-// ------------------------------------------------------------------ stash
+// Stash
 
 /**
  * The repo's stash entries, newest first (at most 50), each with its files (untracked part included), screens and
@@ -187,7 +187,7 @@ export async function stashAction(ctx: Ctx, project: Project, wc: WorkCheckout, 
   });
 }
 
-// ------------------------------------------------------------------ branches
+// Branches
 
 /** Local and remote-tracking branches (newest first, 300 each), upstream ahead / behind, where each is checked out, HEAD's position against the base. */
 export async function listBranches(_ctx: Ctx, project: Project, wc: WorkCheckout): Promise<BranchList> {
@@ -295,7 +295,7 @@ function refArg(value: unknown, field: string): string {
   return ref;
 }
 
-// ------------------------------------------------------------------ submodules
+// Submodules
 
 /**
  * The checkout's submodules: path, url and branch from .gitmodules, state and checked-out commit from `git submodule

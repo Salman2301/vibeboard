@@ -1,4 +1,4 @@
-// Role variants (docs/plans/screen-flows-and-store.md, decisions 8-10): a screen is captured once per device
+// Role variants: a screen is captured once per device
 // and, on the primary device, once per role ticked for it. A variant is stored under one key in shots.device
 // (and comments.device): `<device>` for the flow's own role, `<device>@<role>` for another role. So every
 // per-device history (versions, current shot, candidates, staleness, comments) is per role too, and a key

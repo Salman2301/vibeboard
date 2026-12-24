@@ -72,7 +72,7 @@ export function usePageTasks(slug: string, page: Page): PageTasks {
   }, [all, page.id, page.taskIds]);
 }
 
-// ---------------------------------------------------------------- git
+// Git
 
 /**
  * The page's git state (PageGitInfo), shared by the branch chip, the Git panel and the banner so one
@@ -139,7 +139,7 @@ const GIT_ACTION_ERROR: Record<PageGitAction, string> = {
   "ff-base": "Couldn't fast-forward",
 };
 
-// ---------------------------------------------------------------- the base board
+// The base board
 
 /**
  * The page a work page's "before" comes from: its base page, else the project's base page. Its board
@@ -167,7 +167,7 @@ export function reloadPages(slug: string): void {
   }
 }
 
-// ---------------------------------------------------------------- open in editor
+// Open in editor
 
 /** T3's "reveal in the file manager" target; listed with the editors when T3 supports it. */
 const FILE_MANAGER = "file-manager";
@@ -239,7 +239,7 @@ export function useEditors(slug: string, page: Page): Editors {
   };
 }
 
-// ---------------------------------------------------------------- text
+// Text
 
 /** A GitHub body as a short plain-text excerpt (never rendered as HTML). */
 export function excerpt(body: string, max = 700): string {

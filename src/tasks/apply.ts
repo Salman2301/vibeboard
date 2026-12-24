@@ -85,7 +85,7 @@ export class Applier {
     this.#core = core;
   }
 
-  // ------------------------------------------------------------ plan (in memory, touches nothing)
+  // Plan (in memory, touches nothing)
 
   async planApply(taskId: Id, n: number): Promise<ApplyPlan> {
     const core = this.#core;
@@ -237,7 +237,7 @@ export class Applier {
     return list.find((w) => w.branch === target || w.branch === `refs/heads/${target}`)?.path ?? null;
   }
 
-  // ------------------------------------------------------------ apply
+  // Apply
 
   async apply(input: { taskId: Id; iteration: number; mode: "merge" | "pr"; push: boolean; files?: string[]; overrideRegressions?: boolean; unsigned?: boolean }, by: Author): Promise<Task> {
     const core = this.#core;
@@ -400,7 +400,7 @@ export class Applier {
     this.#core.emit(j.taskId);
   }
 
-  // ------------------------------------------------------------ steps
+  // Steps
 
   /** Quiesce, build the final tree in a temp index, verify it when it is not exactly the try. */
   async #prepare(row: TaskRow, j: ApplyJournal): Promise<void> {
@@ -634,7 +634,7 @@ export class Applier {
   }
 
   /**
-   * A merge-roles task once its try is applied (decision 12): the board folds the member screens into the merged one,
+   * A merge-roles task once its try is applied: the board folds the member screens into the merged one,
    * each member's versions and comments under its role's variant keys. Once per task once it worked (kv
    * role-merge:<id>; the board's merge is idempotent too); the result is kept with the task, a failure is logged and
    * never fails the apply.
@@ -786,7 +786,7 @@ export class Applier {
     return problems;
   }
 
-  // ------------------------------------------------------------ pull requests
+  // Pull requests
 
   async #openPr(row: TaskRow, j: ApplyJournal): Promise<void> {
     const core = this.#core;
@@ -928,7 +928,7 @@ export class Applier {
     this.#core.update(row.id, { pr: prFromUrl(url) });
   }
 
-  // ------------------------------------------------------------ discard, cleanup, retention
+  // Discard, cleanup, retention
 
   discard(taskId: Id, by: Author): Promise<Task> {
     return this.finish(taskId, "discarded", "Discarded. Try again with another model.", by);
@@ -1138,7 +1138,7 @@ export class Applier {
     this.#timers.clear();
   }
 
-  // ------------------------------------------------------------ rebase and diffs
+  // Rebase and diffs
 
   /** "Ask the agent to rebase": the rebase template on the task's thread. */
   async askRebase(taskId: Id, n: number): Promise<void> {
@@ -1184,7 +1184,7 @@ export class Applier {
   }
 }
 
-// ------------------------------------------------------------ parsing
+// Parsing
 
 function parseNameStatus(out: string): { path: string; kind: FileChangeKind }[] {
   const parts = out.split("\0").filter(Boolean);

@@ -441,7 +441,7 @@ export class PromptVarsBuilder {
   }
 
   /**
-   * Merge role screens into one with role variants (decision 12): the member screens in order (the first is the
+   * Merge role screens into one with role variants: the member screens in order (the first is the
    * base: the new flow signs in as its role), each with the flow that owns it; the one flow to write for `into`
    * (named after it, next to the base member's flow, with that flow's suffix), the roles its `vibeboard-roles`
    * header lists, the base role's env var names, the files the member flows run (the sign-in to reuse), and the

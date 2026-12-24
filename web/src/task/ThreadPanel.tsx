@@ -149,7 +149,7 @@ export function ThreadBlock({ task, compact }: { task: Task; compact?: boolean }
   );
 }
 
-// ---------------------------------------------------------------- header actions
+// Header actions
 
 /**
  * The thread's header actions, one row of 28px icon buttons in a fixed order: Stop (while it works), Retry
@@ -250,7 +250,7 @@ export function ThreadDetails({ task, children }: { task: Task; children?: React
   );
 }
 
-// ---------------------------------------------------------------- banners
+// Banners
 
 /** A task that stopped on an error: failed, or still in review / waiting with the error of its last run. */
 export function needsHealing(task: Task): boolean {

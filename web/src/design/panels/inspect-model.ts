@@ -43,7 +43,7 @@ export function tx(fn: () => void): void {
   }
 }
 
-// ---------------------------------------------------------------- geometry
+// Geometry
 
 export interface Geom {
   x: number;
@@ -93,7 +93,7 @@ export function setGeom(items: Item[], patch: Partial<Record<"x" | "y" | "w" | "
   });
 }
 
-// ---------------------------------------------------------------- sizing in auto layout
+// Sizing in auto layout
 
 export type Sizing = "fixed" | "hug" | "fill";
 
@@ -164,7 +164,7 @@ export function sizingPatch(it: Item, dim: "width" | "height", mode: Sizing, siz
   return patch;
 }
 
-// ---------------------------------------------------------------- auto layout alignment
+// Auto layout alignment
 
 export type Axis3 = "start" | "center" | "end";
 
@@ -194,7 +194,7 @@ export function alignmentPatch(n: DesignNode, x: Axis3, y: Axis3): DesignStyle {
   return { ...(between ? {} : { justifyContent: fromAxis(main) }), alignItems: fromAxis(cross) };
 }
 
-// ---------------------------------------------------------------- padding and radius
+// Padding and radius
 
 export function paddingOf(n: DesignNode): [number, number, number, number] {
   const base = fourSides(n.style.padding) ?? [0, 0, 0, 0];
@@ -217,7 +217,7 @@ export function radiusPatch(v: [number, number, number, number]): DesignStyle {
   return { borderRadius: all ? "" : fourToCss(v), borderTopLeftRadius: "", borderTopRightRadius: "", borderBottomRightRadius: "", borderBottomLeftRadius: "" };
 }
 
-// ---------------------------------------------------------------- fill
+// Fill
 
 export type FillKind = "solid" | "gradient" | "image";
 
@@ -250,7 +250,7 @@ export function fillPatch(fill: Fill | null, n?: DesignNode): DesignStyle {
   return { ...CLEAR_FILL, backgroundImage: fill.value, backgroundSize: n?.style.backgroundSize || "cover", backgroundPosition: n?.style.backgroundPosition || "center", backgroundRepeat: "no-repeat" };
 }
 
-// ---------------------------------------------------------------- stroke
+// Stroke
 
 export type Sides = "all" | "top" | "right" | "bottom" | "left";
 const SIDE_KEY = { top: "borderTop", right: "borderRight", bottom: "borderBottom", left: "borderLeft" } as const;

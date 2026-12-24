@@ -1,4 +1,4 @@
-/* The screen menu (right-click a screen card) and the open-session cards (§9). */
+/* The screen menu (right-click a screen card) and the open-session cards. */
 
 /* The pointer the context menu hangs from. */
 .screen-menu__anchor { position: fixed; width: 0; height: 0; pointer-events: none; }
@@ -14,7 +14,7 @@
 .screen-open-confirm__lead { margin: 0 0 var(--space-2); font-weight: var(--weight-semibold); color: var(--status-needs-fg); }
 .screen-open-confirm__what { margin: 0; color: var(--text-muted); }
 
-/* ---------------------------------------------------------------- open sessions */
+/* Open sessions */
 
 /* Top right of the canvas: the bottom corners and centre hold the zoom, the mode switch and the task bar. */
 .open-sessions {
@@ -64,14 +64,14 @@
 .share-screen .guest-link__url { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: var(--text-sm); }
 .share-screen .muted { color: var(--text-muted); font-size: var(--text-sm); margin: 0; }
 
-/* ---------------------------------------------------------------- Roles… (role variants, decisions 9 and 10) */
+/* Roles… */
 
 .roles-dialog .form-stack { display: flex; flex-direction: column; gap: var(--space-4); }
 .roles-dialog__list { display: flex; flex-direction: column; gap: var(--space-2); }
 .roles-dialog__note { margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
 .roles-dialog__reset { margin-right: auto; }
 
-/* ---------------------------------------------------------------- Merge as role variants (decision 12) */
+/* Merge as role variants */
 
 .role-merge__what { margin: 0; }
 .role-merge__what + .role-merge__list, .role-merge__list + .role-merge__what { margin-top: var(--space-2); }

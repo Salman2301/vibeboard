@@ -43,7 +43,7 @@ function Handles() {
   );
 }
 
-// ---------------------------------------------------------------- screen
+// Screen
 
 const BADGE_ORDER: ScreenBadge[] = ["try-ready", "failing", "unexpected", "uncommitted", "stale", "flaky", "from-base", "proposed", "new"];
 
@@ -341,7 +341,7 @@ function choiceTitle(c: RoleChoice): string {
 }
 
 /**
- * The card's role switcher (decision 9): the ticked roles, primary first, then roles kept for their comments. A
+ * The card's role switcher: the ticked roles, primary first, then roles kept for their comments. A
  * role with no shot on the columns shown is greyed out with the reason; a lock marks a role that cannot reach the
  * screen (no access). A narrow card (a phone frame) has no room for a row of buttons: a menu instead.
  */
@@ -428,7 +428,7 @@ function ShotColumn({ screen, app, col, role, frame, open, side, toggle, multi }
   const commenting = mode === "comment" && ctx.canComment && !ctx.readOnly;
   const selectedPin = pins.find((c) => c.number === selected) ?? null;
   const label = deviceLabel(col.device);
-  // A (role, device) pair with no shot on a card with a role switcher is greyed out with the reason (decision 9).
+  // A (role, device) pair with no shot on a card with a role switcher is greyed out with the reason.
   const switching = hasRoleSwitch(screen.variants);
   const why = !shot && switching && side !== "before" ? missingWhy(col.stored, role, screen.variants) : null;
   const roleTitle = switching && role ? roleName(role, ctx.board.roles) : null;
@@ -656,7 +656,7 @@ export const ScreenNodeComponent = scoped(ScreenNodeView, (ctx, { id, data }) =>
   ...(ctx.pins.get(id) ?? []).flatMap((c) => commentParts(ctx, c)),
 ]);
 
-// ---------------------------------------------------------------- lane
+// Lane
 
 const RUNNER_ICON: Record<string, IconName> = { maestro: "phone", playwright: "globe", custom: "terminal" };
 
@@ -797,7 +797,7 @@ function LaneNodeView({ data }: NodeProps<LaneNodeT>) {
 
 export const LaneNodeComponent = scoped(LaneNodeView, (ctx, { data }) => [ctx.flows, ctx.runsByFlow.get(data.lane.flow.id), data.lane.flow.proposedBy ? ctx.tasks[data.lane.flow.proposedBy] : null]);
 
-// ---------------------------------------------------------------- section band
+// Section band
 
 const PLATFORM_LABEL: Record<string, string> = { ios: "iOS", android: "Android", web: "Web" };
 const PLATFORM_ICON: Record<string, IconName> = { ios: "phone", android: "phone", web: "monitor" };
@@ -856,7 +856,7 @@ function SectionNodeView({ data }: NodeProps<SectionNodeT>) {
 
 export const SectionNodeComponent = scoped(SectionNodeView, () => []);
 
-// ---------------------------------------------------------------- sticky note
+// Sticky note
 
 function NoteNodeView({ id, data }: NodeProps<NoteNodeT>) {
   if (data.draft) return <DraftNote text={data.comment.text} author={data.comment.author.name} />;
@@ -909,7 +909,7 @@ function SavedNote({ id, data }: { id: string; data: NoteNodeT["data"] }) {
 
 export const NoteNodeComponent = scoped(NoteNodeView, (ctx, { data }) => (data.draft ? [] : [...commentParts(ctx, data.comment), ...textParts(ctx, data.comment.text)]));
 
-// ---------------------------------------------------------------- edge
+// Edge
 
 interface Box {
   x: number;

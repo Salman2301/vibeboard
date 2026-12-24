@@ -92,7 +92,7 @@ export function registerBoardRoutes(router: Router, deps: RouteDeps): void {
     return all.map((p) => forViewer(p, viewer));
   };
 
-  // ---------------------------------------------------------------- projects
+  // Projects
 
   router.get(
     "/api/projects",
@@ -225,7 +225,7 @@ export function registerBoardRoutes(router: Router, deps: RouteDeps): void {
     return importFlowBoard({ ctx, images, config: projects.lastGoodConfig(project.id), resolveScreen: (pid, id) => board.resolveScreen(pid, id) }, project, dir);
   });
 
-  // ---------------------------------------------------------------- board, screens, images
+  // Board, screens, images
 
   router.get("/api/p/:project/board", (rc) => {
     const ref = rc.query.get("ref");
@@ -301,7 +301,7 @@ export function registerBoardRoutes(router: Router, deps: RouteDeps): void {
     { access: "viewer" },
   );
 
-  // Role variants (decisions 9-12): the owner's ticks and primary role of a screen, and the screens to merge as variants.
+  // Role variants: the owner's ticks and primary role of a screen, and the screens to merge as variants.
   router.put("/api/p/:project/screens/:screen/roles", async (rc) => {
     const body = await rc.body<{ roles?: unknown; primaryRole?: unknown }>();
     if (!body || typeof body !== "object") throw new HttpError(400, "Send {roles, primaryRole}", "invalid_body");
@@ -351,7 +351,7 @@ export function registerBoardRoutes(router: Router, deps: RouteDeps): void {
     return { shot: board.markIntended(rc.params.shot, body.intended), task };
   });
 
-  // ---------------------------------------------------------------- git and flows
+  // Git and flows
 
   router.get("/api/p/:project/git", async (rc) => {
     const project = rc.project();

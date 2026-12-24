@@ -137,7 +137,7 @@ export function guestMap(map: ElementMap): ElementMap {
   return out;
 }
 
-// ------------------------------------------------------------------ validation and privacy
+// Validation and privacy
 
 type Json = Record<string, unknown>;
 

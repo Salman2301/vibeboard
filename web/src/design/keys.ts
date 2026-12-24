@@ -1,4 +1,4 @@
-// Keyboard shortcuts of the design canvas (docs/plans/design-canvas.md, "Tools", "Editing", "Canvas"). One capture
+// Keyboard shortcuts of the design canvas. One capture
 // listener on window while the design page is mounted: it runs before the app's global shortcuts
 // (web/src/shell/shortcuts.ts) and marks what it handles with preventDefault, so those skip it. Ignored while typing
 // in a field or a text being edited, and while a dialog or menu is open. The shortcuts are also listed in the "?"

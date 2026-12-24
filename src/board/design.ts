@@ -1,4 +1,4 @@
-// The app's design system, read from a checkout's files (docs/plans/design-system-and-menus.md, C1): token files,
+// The app's design system, read from a checkout's files: token files,
 // Tailwind configs, global stylesheets' custom properties, the shared components folder and Storybook, found by
 // heuristics or named in vibeboard.config.json `designSystem`. Pure: the caller lists and reads the files. Tokens are
 // parsed from the text, never evaluated. Which screens use a token or a component comes from element-map fingerprints.
@@ -173,7 +173,7 @@ export function readDesignSystem(scan: DesignScan, read: (path: string) => strin
   return { files: unique, tokens: resolveAliases(tokens), components, truncated };
 }
 
-// ---------------------------------------------------------------- token parsing
+// Token parsing
 
 /** Tokens of one file by its type: CSS/SCSS/Less custom properties and variables, JSON tokens, JS/TS theme objects. */
 export function parseTokens(path: string, text: string): DesignToken[] {
@@ -374,7 +374,7 @@ function resolveAliases(tokens: DesignToken[]): DesignToken[] {
 /** What a token's value is for matching: its resolved alias when it has one. */
 const valueOf = (t: DesignToken): string => (t as DesignToken & { resolved?: string }).resolved ?? t.value;
 
-// ---------------------------------------------------------------- values
+// Values
 
 const NAMED: Record<string, string> = { white: "rgb(255, 255, 255)", black: "rgb(0, 0, 0)", transparent: "rgba(0, 0, 0, 0)" };
 
@@ -433,7 +433,7 @@ export function firstFamily(raw: string): string | null {
   return first;
 }
 
-// ---------------------------------------------------------------- usage on screens
+// Usage on screens
 
 /** What one element map shows: its colours, font sizes and families, and the app components (names and files). */
 export interface MapFingerprint {

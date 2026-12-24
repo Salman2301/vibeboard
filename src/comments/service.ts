@@ -72,7 +72,7 @@ export class CommentsServiceImpl implements CommentsService {
     return this.#ctx.services;
   }
 
-  // ---------------------------------------------------------------- reads
+  // Reads
 
   list(projectId: Id, filter: CommentFilter = {}): Comment[] {
     const project = this.#requireProject(projectId);
@@ -158,7 +158,7 @@ export class CommentsServiceImpl implements CommentsService {
     }
   }
 
-  // ---------------------------------------------------------------- comments
+  // Comments
 
   /**
    * Fills a pin's shotId with the screen's current shot as the board shows it, on a stored device
@@ -267,7 +267,7 @@ export class CommentsServiceImpl implements CommentsService {
     return updated;
   }
 
-  // ---------------------------------------------------------------- replies
+  // Replies
 
   reply(commentId: Id, text: string, author: Author): Reply {
     return this.#addReply(this.get(commentId), text, author, { forward: true });
@@ -369,7 +369,7 @@ export class CommentsServiceImpl implements CommentsService {
     void promise.finally(() => this.#inflight.delete(promise));
   }
 
-  // ---------------------------------------------------------------- attachments
+  // Attachments
 
   async addAttachment(projectId: Id, file: { name: string; mime: string; bytes: Buffer }): Promise<Attachment> {
     const project = this.#requireProject(projectId);
@@ -425,7 +425,7 @@ export class CommentsServiceImpl implements CommentsService {
     return ids;
   }
 
-  // ---------------------------------------------------------------- annotated render
+  // Annotated render
 
   async renderAnnotated(commentId: Id): Promise<string | null> {
     const comment = this.get(commentId);
@@ -465,7 +465,7 @@ export class CommentsServiceImpl implements CommentsService {
     }
   }
 
-  // ---------------------------------------------------------------- helpers
+  // Helpers
 
   #requireProject(projectId: Id): { id: Id; slug: string; name: string } {
     const project = this.#store.project(projectId);

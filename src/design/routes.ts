@@ -1,4 +1,4 @@
-// HTTP routes of the design canvas (docs/plans/design-canvas.md, "HTTP API"; web: web/src/api/client.ts). Reads are
+// HTTP routes of the design canvas. Reads are
 // `viewer` (guests see designs read-only); writes, Generate and Build are owner only (the router's default).
 import type { Ctx, RequestCtx, Router } from "../core/context.ts";
 import { HttpError } from "../core/context.ts";

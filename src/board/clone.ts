@@ -44,7 +44,7 @@ export function defaultCloneParent(roots: string[], dataHome: string, home = hom
   return best ?? join(home, "vibeboard-apps");
 }
 
-// ------------------------------------------------------------------ clones under way
+// Clones under way
 
 interface Clone {
   url: string;
@@ -94,7 +94,7 @@ export function readCloneProgress(text: string): Progress | null {
   return null;
 }
 
-// ------------------------------------------------------------------ cloning
+// Cloning
 
 /** What `input` names and the folder its clone becomes under `parent`. 400 when either makes no sense. */
 function target(input: string, parent: string): { ref: RepoRef; root: string; local: boolean } {
@@ -212,7 +212,7 @@ async function canPush(clone: string, signal: AbortSignal): Promise<boolean> {
   return (await userGit(clone, args, { timeoutMs: PUSH_CHECK_TIMEOUT_MS, signal, env: quiet })).code === 0;
 }
 
-// ------------------------------------------------------------------ refusals
+// Refusals
 
 const taken = (root: string) => new HttpError(409, `${root} already exists. Pick another folder.`, "clone_exists");
 

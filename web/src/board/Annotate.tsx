@@ -69,7 +69,7 @@ export function annotateEscape(): boolean {
 
 const pushStep = (step: Step) => useAnnotate.setState((s) => ({ history: [...s.history.slice(-199), step] }));
 
-// ---------------------------------------------------------------- nodes
+// Nodes
 
 export interface AnnotationData extends Record<string, unknown> {
   item: BoardItem;
@@ -160,7 +160,7 @@ function AnnotationNodeView({ id, data }: NodeProps<AnnotationNode>) {
 
 export const AnnotationNodeComponent = scoped(AnnotationNodeView, () => []);
 
-// ---------------------------------------------------------------- drawing, the toolbar and the keys
+// Drawing, the toolbar and the keys
 
 const TOOLS: { id: AnnotationTool; label: string; key: string }[] = [
   { id: "select", label: "Select, move and delete", key: "v" },

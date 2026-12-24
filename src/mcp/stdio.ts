@@ -98,7 +98,7 @@ class StdioPipe {
     if (this.output.writable) this.output.write(`${JSON.stringify(message)}\n`);
   }
 
-  // ---------------------------------------------------------------- client messages
+  // Client messages
 
   async onLine(line: string): Promise<void> {
     const text = line.trim();
@@ -160,7 +160,7 @@ class StdioPipe {
     }
   }
 
-  // ---------------------------------------------------------------- talking to the daemon
+  // Talking to the daemon
 
   headers(extra: Record<string, string> = {}): Record<string, string> {
     const headers: Record<string, string> = {
@@ -288,7 +288,7 @@ class StdioPipe {
     return this.reconnect(false);
   }
 
-  // ---------------------------------------------------------------- server notifications (GET /mcp)
+  // Server notifications (GET /mcp)
 
   listen(): void {
     this.getAbort?.abort();
@@ -327,7 +327,7 @@ class StdioPipe {
     }
   }
 
-  // ---------------------------------------------------------------- local answers
+  // Local answers
 
   offlineInitializeResult(): Record<string, unknown> {
     return {
@@ -389,7 +389,7 @@ class StdioPipe {
     for (const item of items) if (isRequest(item)) this.send(rpcError(item.id as JsonRpcId, ErrorCode.internal, message));
   }
 
-  // ---------------------------------------------------------------- shutdown
+  // Shutdown
 
   async shutdown(): Promise<void> {
     // Let answers already on their way reach the client (one-shot pipes), but not forever.
