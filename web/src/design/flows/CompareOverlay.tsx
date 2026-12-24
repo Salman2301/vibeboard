@@ -1,4 +1,4 @@
-// Compare (docs/plans/design-canvas.md, "Frame status"): the design next to the screen the build captured, full screen.
+// Compare: the design next to the screen the build captured, full screen.
 // Side by side, as an onion skin (the shot over the design, with an opacity slider), or as a difference (identical
 // pixels go black). The shot is the try of the frame's build while it waits for review, else the board's current shot
 // on the device matching the frame, scaled to the frame's width so the two line up. No shot yet: says how to get one.

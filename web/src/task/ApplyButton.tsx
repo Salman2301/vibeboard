@@ -71,7 +71,7 @@ export function ApplyButton({ task, slug, n, className }: { task: Task; slug: st
   );
 }
 
-// ---------------------------------------------------------------- what happens next
+// What happens next
 
 export function ApplyStatus({ task, slug }: { task: Task; slug: string }) {
   const stop = applyStopOf(task);

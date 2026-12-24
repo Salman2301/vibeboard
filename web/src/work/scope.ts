@@ -97,7 +97,7 @@ export function sameDraft(a: ScopeDraft, b: ScopeDraft): boolean {
   return eq(a.flows, b.flows) && eq(a.screens, b.screens);
 }
 
-// ---------------------------------------------------------------- suggestions
+// Suggestions
 
 export interface Suggestion {
   screenId: string;

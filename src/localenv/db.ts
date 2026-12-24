@@ -173,7 +173,7 @@ export function detectDb(input: DetectInput): { info: DbInfo; conn: DbConn | nul
   return { info: { engine: conn.engine, target: label, container: chosen.container, composeProject: chosen.composeProject, ready: true, reason: null }, conn };
 }
 
-// ------------------------------------------------------------ results
+// Results
 
 /** CSV with quotes ("" inside) and newlines in quoted cells. */
 export function parseCsv(text: string, sep = ","): string[][] {
@@ -292,7 +292,7 @@ function sqliteSession(conn: DbConn): DbSession {
   };
 }
 
-// ------------------------------------------------------------ schema
+// Schema
 
 const PG_SCHEMA = `select json_build_object(
  'tables', (select coalesce(json_agg(json_build_object('schema', n.nspname, 'name', c.relname, 'rows', greatest(c.reltuples, 0)::bigint, 'view', c.relkind in ('v','m'))), '[]'::json) from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind in ('r','p','v','m') and n.nspname not in ('pg_catalog','information_schema','pg_toast')),

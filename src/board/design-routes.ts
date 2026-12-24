@@ -1,4 +1,4 @@
-// GET /api/p/:project/design-system (docs/plans/design-system-and-menus.md, C2): the design system of the project's
+// GET /api/p/:project/design-system: the design system of the project's
 // main checkout (design.ts), which screens use each token and component (their current shots' element maps), and the
 // design-system files changed since those shots with the screens they reach. Owner only (the router's default
 // access): token files and component paths are code. Recapture is the board's capture by screen.

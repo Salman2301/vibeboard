@@ -297,7 +297,7 @@ export function registerTaskMcp(mcp: McpRegistry, tasks: TasksServiceImpl, promp
       }),
   });
 
-  // ---------------------------------------------------------------- prompts as tools
+  // Prompts as tools
 
   const promptArg = (v: unknown): PromptName => {
     const name = str(v);
@@ -361,7 +361,7 @@ export function registerTaskMcp(mcp: McpRegistry, tasks: TasksServiceImpl, promp
       }),
   });
 
-  // ---------------------------------------------------------------- project memory
+  // Project memory
 
   mcp.tool({
     name: "remember",
@@ -404,7 +404,7 @@ export function registerTaskMcp(mcp: McpRegistry, tasks: TasksServiceImpl, promp
       }),
   });
 
-  // ---------------------------------------------------------------- the task resource
+  // The task resource
 
   mcp.resource({
     uri: TASK_RESOURCE,
@@ -427,7 +427,7 @@ export function registerTaskMcp(mcp: McpRegistry, tasks: TasksServiceImpl, promp
     },
   });
 
-  // ---------------------------------------------------------------- templates as MCP prompts
+  // Templates as MCP prompts
 
   const identity = async (project: Project, comment: Comment | null): Promise<TaskIdentity> => {
     const live = comment ? tasks.list(project.id, { commentId: comment.id }).find((t) => !isFinal(t.state)) : null;

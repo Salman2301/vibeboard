@@ -122,7 +122,7 @@ export function createMcpServer(ctx: Ctx, options: McpServerOptions = {}): McpSe
   let listChangedTimer: NodeJS.Timeout | null = null;
   let updatesTimer: NodeJS.Timeout | null = null;
 
-  // ---------------------------------------------------------------- delivery
+  // Delivery
 
   function write(res: ServerResponse, text: string): void {
     if (!res.writableEnded && !res.destroyed) res.write(text);
@@ -169,7 +169,7 @@ export function createMcpServer(ctx: Ctx, options: McpServerOptions = {}): McpSe
     }, 20);
   }
 
-  // ---------------------------------------------------------------- resource subscriptions
+  // Resource subscriptions
 
   /** vibeboard://p/<slug>/… and vibeboard://p/<id>/… name the same resource. */
   function canonicalUri(uri: string): string {
@@ -230,7 +230,7 @@ export function createMcpServer(ctx: Ctx, options: McpServerOptions = {}): McpSe
       for (const s of sessions.values()) if (s.listedUnmanaged) deliver(s, notification("notifications/tools/list_changed"));
   });
 
-  // ---------------------------------------------------------------- registry
+  // Registry
 
   const registry: McpRegistry = {
     tool(def) {
@@ -253,7 +253,7 @@ export function createMcpServer(ctx: Ctx, options: McpServerOptions = {}): McpSe
     },
   };
 
-  // ---------------------------------------------------------------- project / task context
+  // Project / task context
 
   function projectForCwd(cwd: string | null): Project | null {
     return cwd ? safe(() => ctx.services.projects.byPath(cwd)) : null;
@@ -349,7 +349,7 @@ export function createMcpServer(ctx: Ctx, options: McpServerOptions = {}): McpSe
     return mc;
   }
 
-  // ---------------------------------------------------------------- shaping for older protocol versions
+  // Shaping for older protocol versions
 
   function downgradeContent(content: McpContent): McpContent {
     if (content.type !== "resource_link") return content;
@@ -390,7 +390,7 @@ export function createMcpServer(ctx: Ctx, options: McpServerOptions = {}): McpSe
 
   const toolError = (text: string): McpToolResult => ({ content: [{ type: "text", text }], isError: true });
 
-  // ---------------------------------------------------------------- resources
+  // Resources
 
   function findResource(uri: string): { entry: ResourceEntry; params: Record<string, string> } | null {
     const fixed = resources.get(uri);
@@ -410,7 +410,7 @@ export function createMcpServer(ctx: Ctx, options: McpServerOptions = {}): McpSe
     return out;
   }
 
-  // ---------------------------------------------------------------- completion
+  // Completion
 
   function screenIds(project: Project): string[] {
     const flows = safe(() => ctx.services.board.flows(project.id)) ?? [];
@@ -429,7 +429,7 @@ export function createMcpServer(ctx: Ctx, options: McpServerOptions = {}): McpSe
     return [];
   }
 
-  // ---------------------------------------------------------------- methods
+  // Methods
 
   const methods: Record<string, (call: Call) => unknown> = {
     ping: () => ({}),
@@ -561,7 +561,7 @@ export function createMcpServer(ctx: Ctx, options: McpServerOptions = {}): McpSe
     },
   };
 
-  // ---------------------------------------------------------------- request execution
+  // Request execution
 
   function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
     if (signal.aborted) return Promise.reject(signal.reason);
@@ -615,7 +615,7 @@ export function createMcpServer(ctx: Ctx, options: McpServerOptions = {}): McpSe
     }
   }
 
-  // ---------------------------------------------------------------- HTTP
+  // HTTP
 
   function header(req: IncomingMessage, name: string): string | null {
     const value = req.headers[name];

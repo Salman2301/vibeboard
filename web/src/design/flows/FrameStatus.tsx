@@ -1,4 +1,4 @@
-// A frame's build status on the canvas (docs/plans/design-canvas.md, "Frame status"): the chip in each frame label
+// A frame's build status on the canvas: the chip in each frame label
 // (Designing, Building #n, Needs you, Try ready, Built, Build failed; nothing for a draft, to keep the canvas calm),
 // and FrameStatusCard, the fuller version with the thread's live line and its next step (Review, Compare, Open
 // thread) for a panel. A click on the chip does the obvious next thing: Try ready opens the review on the board,

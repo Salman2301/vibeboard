@@ -1,4 +1,4 @@
-// Git recovery on the page's checkout (docs/plans/core-flow-redesign.md, decisions 26 to 28): finish or abandon a
+// Git recovery on the page's checkout: finish or abandon a
 // stopped merge, rebase, cherry-pick or revert (continue, skip, abort), settle one conflicted file by taking a side,
 // track an upstream, and Fix with AI (a thread in the page's own checkout, never a new worktree). Pull and its
 // classification are in gitwork.ts. Like every Git panel write these run in the checkout's queue as the owner's git,
@@ -16,7 +16,7 @@ const OPERATION_ACTIONS: readonly OperationAction[] = ["continue", "abort", "ski
 /** Git's output in a Fix with AI prompt: its end, where the refusal is. */
 export const FIX_OUTPUT_BYTES = 8 * 1024;
 
-// ------------------------------------------------------------------ continue, skip, abort
+// Continue, skip, abort
 
 /**
  * `<operation> --continue | --skip | --abort` of the merge, rebase, cherry-pick or revert stopped in this checkout.
@@ -42,7 +42,7 @@ export async function operate(ctx: Ctx, project: Project, wc: WorkCheckout, inpu
   });
 }
 
-// ------------------------------------------------------------------ one conflicted file
+// One conflicted file
 
 /** Which sides lack the file, by the conflict's XY letters (X is ours, Y is theirs): `deleted by us` is DU. */
 const MISSING: Record<string, { ours: boolean; theirs: boolean }> = {
@@ -74,7 +74,7 @@ export async function resolveConflict(ctx: Ctx, project: Project, wc: WorkChecko
   });
 }
 
-// ------------------------------------------------------------------ upstream
+// Upstream
 
 /** `git branch --set-upstream-to=<upstream>` for the current branch: the upstream must be a remote-tracking branch that exists. */
 export async function setUpstream(ctx: Ctx, project: Project, wc: WorkCheckout, input: { upstream: string }): Promise<GitActionResult> {
@@ -89,7 +89,7 @@ export async function setUpstream(ctx: Ctx, project: Project, wc: WorkCheckout, 
   });
 }
 
-// ------------------------------------------------------------------ Fix with AI
+// Fix with AI
 
 const WHAT: Record<string, string> = {
   "local-changes": "A pull was refused because it would overwrite uncommitted edits.",

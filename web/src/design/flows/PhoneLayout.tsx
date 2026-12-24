@@ -1,4 +1,4 @@
-// The design page on a phone (docs/plans/design-canvas.md, "Layout", Phone): the canvas takes the whole screen; the top
+// The design page on a phone: the canvas takes the whole screen; the top
 // bar keeps Play and Build; a bottom strip holds the tools (select, hand, frame, text, shape), the AI bar's toggle,
 // and Layers and Inspect, which open the left panel and the inspector as bottom sheets. Guests get select, hand,
 // Layers and Inspect. Touch gestures are the canvas's own (one finger pans empty canvas, two fingers pinch).

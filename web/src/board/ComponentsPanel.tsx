@@ -41,7 +41,7 @@ export function ComponentsPanel({ map, element, onHighlight, onComment }: Compon
   return <Tree map={map} element={element} onHighlight={onHighlight} onComment={onComment} />;
 }
 
-// ---------------------------------------------------------------- the tree (maps with a component table)
+// The tree (maps with a component table)
 
 function Tree({ map, element, onHighlight, onComment }: ComponentsPanelProps) {
   const roots = useMemo(() => componentTree(map), [map]);
@@ -204,7 +204,7 @@ function Site({ label, site, approx, name, trail }: { label: string; site: strin
   );
 }
 
-// ---------------------------------------------------------------- older maps: names only
+// Older maps: names only
 
 function NamesOnly({ map, element, onHighlight, onComment }: ComponentsPanelProps) {
   const el = element !== null ? (map.elements[element] ?? null) : null;

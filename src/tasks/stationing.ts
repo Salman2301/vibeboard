@@ -83,7 +83,7 @@ export class Stationing {
     return wait ? { n: 0, state: "waiting", step: null } : null;
   }
 
-  // ---------------------------------------------------------------- launch
+  // Launch
 
   /**
    * A station for a thread about to launch, with its dependencies installed. null: stations are off (the thread
@@ -165,7 +165,7 @@ export class Stationing {
     return !thread?.activeRunId && thread?.state !== "working" && thread?.state !== "needs";
   }
 
-  // ---------------------------------------------------------------- park and resume
+  // Park and resume
 
   /** The owner parks a thread: its station is free for another one, its work is kept. */
   async park(taskId: Id): Promise<void> {
@@ -216,7 +216,7 @@ export class Stationing {
     core.emit(taskId);
   }
 
-  // ---------------------------------------------------------------- end
+  // End
 
   /** The thread ended (applied, discarded, or failed before it had a T3 thread): its station is free. `saved`: its working tree is kept already. */
   async release(row: TaskRow, opts: { saved?: boolean } = {}): Promise<void> {
@@ -250,7 +250,7 @@ export class Stationing {
     await this.drain();
   }
 
-  // ---------------------------------------------------------------- a station came free
+  // A station came free
 
   /**
    * A station may be free for a waiting thread now (one was released or parked, a capture let go of a folder, or a
@@ -291,7 +291,7 @@ export class Stationing {
     }
   }
 
-  // ---------------------------------------------------------------- the guard
+  // The guard
 
   /**
    * A parked thread's turn started (the owner wrote to it in T3, not on the board): its agent is in a folder that is

@@ -276,7 +276,7 @@ function BoardInner({ slug, route }: { slug: string; route: { kind: PageKind; sl
   const design = useDesignSystem(slug, owner && !readOnly && !!board && (!board.page || board.page.base));
   const designChanged = useMemo(() => new Set(design.data?.changes.screens ?? []), [design.data]);
 
-  // ---------------------------------------------------------------- derived data
+  // Derived data
 
   const screens = useMemo(() => screenIndex(board ?? null), [board]);
   const offPage = useMemo(() => {
@@ -391,7 +391,7 @@ function BoardInner({ slug, route }: { slug: string; route: { kind: PageKind; sl
   const screenIds = useMemo(() => (board?.screens ?? []).map((s) => s.id).join(","), [board]);
   const merges = useRoleMerges(slug, owner && !readOnly && !work && isBase, screenIds);
 
-  // ---------------------------------------------------------------- nodes (with local drag overrides)
+  // Nodes (with local drag overrides)
 
   const [nodes, setNodes] = useState<BoardNode[]>([]);
   const overrides = useRef<Record<string, XY>>({});
@@ -424,7 +424,7 @@ function BoardInner({ slug, route }: { slug: string; route: { kind: PageKind; sl
     return [...base, { id: "note:draft", type: "note", position: { x: draftNote.x, y: draftNote.y }, data: { comment: ghost, draft: true }, draggable: false, selectable: false, zIndex: 3, initialWidth: 220, initialHeight: 90 }];
   }, [nodes, draftNote, viewer, boardItems, noItems]);
 
-  // ---------------------------------------------------------------- camera
+  // Camera
 
   const canvasRef = useRef<HTMLDivElement>(null);
   const size = () => ({ w: canvasRef.current?.clientWidth ?? 1000, h: canvasRef.current?.clientHeight ?? 700 });
@@ -526,7 +526,7 @@ function BoardInner({ slug, route }: { slug: string; route: { kind: PageKind; sl
     return () => cancelAnimationFrame(t);
   });
 
-  // ---------------------------------------------------------------- viewport persistence + initial view
+  // Viewport persistence + initial view
 
   const viewKey = `${boardLocalKey(uiKey, "view")}${phone ? ":phone" : ""}`;
   const saved = useMemo(() => readLocal<Viewport | null>(viewKey, null), [viewKey]);
@@ -555,7 +555,7 @@ function BoardInner({ slug, route }: { slug: string; route: { kind: PageKind; sl
     if (!readOnly) writeLocal(viewKey, { x: Math.round(v.x), y: Math.round(v.y), zoom: Math.round(v.zoom * 1000) / 1000 });
   };
 
-  // ---------------------------------------------------------------- query-driven navigation
+  // Query-driven navigation
 
   // A work page opens on the newest thread that worked on it (desktop, when nothing else is asked for).
   const shownWork = useRef<string | null>(null);
@@ -653,7 +653,7 @@ function BoardInner({ slug, route }: { slug: string; route: { kind: PageKind; sl
   // Desktop: a task opens in the side panel on this board, with its comments and screens; phones get the task page.
   const openTask = (n: number) => (phone ? navigate(paths.task(slug, n)) : setQuery({ task: n, panel: "tasks", comment: null }, { replace: false }));
 
-  // ---------------------------------------------------------------- comment mode
+  // Comment mode
 
   const flyDraft = useRef(false);
   const startPin: BoardCtx["startPin"] = (s, x, y, opts = {}) => {
@@ -717,7 +717,7 @@ function BoardInner({ slug, route }: { slug: string; route: { kind: PageKind; sl
     else void action(() => api.savePositions(slug, { [id]: { x: pos.x, y: pos.y - (layout?.screens.get(id)?.dy ?? 0) } }), { error: "Couldn't save the position" });
   };
 
-  // ---------------------------------------------------------------- owner actions
+  // Owner actions
 
   const recapture = (input: { screenIds?: string[]; flowIds?: string[]; app?: string }) => {
     if (board) void capturePage({ slug, page, board }, input, "Capture queued");
@@ -756,7 +756,7 @@ function BoardInner({ slug, route }: { slug: string; route: { kind: PageKind; sl
     if (r) toast.success(intended ? "Marked as intended: it is the new baseline" : `Sent to T3 as a regression${r.task ? `: thread #${r.task.number}` : ""}`);
   };
 
-  // ---------------------------------------------------------------- keyboard
+  // Keyboard
 
   const orderedOpen = useMemo(() => {
     const order = new Map((board?.screens ?? []).map((s, i) => [s.id, i]));
@@ -820,7 +820,7 @@ function BoardInner({ slug, route }: { slug: string; route: { kind: PageKind; sl
     return () => document.removeEventListener("paste", onPaste);
   }, [owner, readOnly, work, board, compareRefs, slug, rf]);
 
-  // ---------------------------------------------------------------- sidebar / sheets
+  // Sidebar / sheets
 
   // Files and Git are the owner's, on a board that is a page.
   const ownerTabs = owner && !!page;

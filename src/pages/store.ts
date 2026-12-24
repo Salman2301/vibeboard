@@ -151,7 +151,7 @@ export class PageStore {
     this.db = db;
   }
 
-  // ------------------------------------------------------------ pages
+  // Pages
 
   page(id: Id): StoredPage | null {
     const r = this.db.prepare("SELECT * FROM pages WHERE id = ?").get(id) as PageRow | undefined;
@@ -247,7 +247,7 @@ export class PageStore {
     }
   }
 
-  // ------------------------------------------------------------ frontier
+  // Frontier
 
   items(pageId: Id): FrontierItem[] {
     return (this.db.prepare("SELECT * FROM frontier WHERE page_id = ? ORDER BY priority DESC, created_at, id").all(pageId) as unknown as FrontierRow[]).map(toItem);
@@ -297,7 +297,7 @@ export class PageStore {
     return pages.map((p) => ({ projectId: p.project_id, pageId: p.page_id }));
   }
 
-  // ------------------------------------------------------------ the board's rows (read only)
+  // The board's rows (read only)
 
   /** Screens of a project (not removed): id, app, home flow, route and old ids. */
   screens(projectId: Id): { id: string; app: string; flowId: string; route: string | null; aliases: string[] }[] {
@@ -379,7 +379,7 @@ export class PageStore {
     return new Map(rows.map((r) => [r.screen_id as string, r.n as number]));
   }
 
-  // ------------------------------------------------------------ kv
+  // Kv
 
   /** Tasks whose automatic work page the owner removed: never paged again. */
   isUnpaged(taskId: Id): boolean {

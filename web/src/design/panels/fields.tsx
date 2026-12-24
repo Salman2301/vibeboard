@@ -19,7 +19,7 @@ export function common<T, E = undefined>(items: readonly unknown[], get: (item: 
   return first;
 }
 
-// ---------------------------------------------------------------- layout
+// Layout
 
 export function Section({ title, actions, children, className }: { title: ReactNode; actions?: ReactNode; children?: ReactNode; className?: string }) {
   return (
@@ -42,7 +42,7 @@ export function Row({ children, className, label }: { children: ReactNode; class
   );
 }
 
-// ---------------------------------------------------------------- number field
+// Number field
 
 export interface NumFieldProps {
   /** Short label or glyph: drag it to scrub. */
@@ -165,7 +165,7 @@ export function NumField({ label, title, value, onChange, emptyText, onRaw, min,
   );
 }
 
-// ---------------------------------------------------------------- text field
+// Text field
 
 export function TextInput({
   value,
@@ -243,7 +243,7 @@ export function TextInput({
   );
 }
 
-// ---------------------------------------------------------------- select and toggles
+// Select and toggles
 
 export interface Opt<T extends string> {
   value: T;
@@ -289,7 +289,7 @@ export function IconToggle({ on, onClick, title, children, className, disabled }
   );
 }
 
-// ---------------------------------------------------------------- glyphs
+// Glyphs
 
 const GLYPHS: Record<string, ReactNode> = {
   "align-left": <><path d="M2.5 2v12" /><rect x="5" y="4" width="8" height="3" rx="1" /><rect x="5" y="9" width="5" height="3" rx="1" /></>,

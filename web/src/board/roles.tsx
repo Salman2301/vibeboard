@@ -58,7 +58,7 @@ export function boardBands(board: Board): BoardBands {
   return { all, rank, used, banded: used.some((r) => !r.public) };
 }
 
-// ---------------------------------------------------------------- band header node
+// Band header node
 
 export interface BandData extends Record<string, unknown> {
   app: AppInfo;
@@ -97,7 +97,7 @@ function BandNodeView({ data }: NodeProps<BandNode>) {
 
 export const BandNodeComponent = scoped(BandNodeView, () => []);
 
-// ---------------------------------------------------------------- role filter (top bar)
+// Role filter (top bar)
 
 /**
  * Chips that narrow the board to one role band (?role=): pressing the pressed chip again shows every

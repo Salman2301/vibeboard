@@ -247,7 +247,7 @@ function GitTree({ slug, page }: { slug: string; page: Page }) {
   );
 }
 
-// ---------------------------------------------------------------- graph
+// Graph
 
 /**
  * One row's slice of the graph. A line entering from above either converges into this commit's dot (its own
@@ -346,7 +346,7 @@ function NoCommits() {
 
 const LETTER: Record<ChangedFile["kind"], string> = { added: "A", modified: "M", deleted: "D", renamed: "R", untracked: "?" };
 
-// ---------------------------------------------------------------- an open commit
+// An open commit
 
 function CommitDetail({ slug, page, sha, width, rail }: { slug: string; page: Page; sha: string; width: number; rail: number[] }) {
   const res = useFetch(() => api.pageCommit(slug, page.id, sha), [slug, page.id, sha]);
@@ -430,7 +430,7 @@ function CommitDiff({ slug, page, sha, path }: { slug: string; page: Page; sha: 
   return <DiffTable file={parsed} label={`Changes in ${path}`} numbers="one" className="gtree-diff" onLine={(line) => openCode({ path, line })} lineLabel={(n) => `Open the current file at line ${n}`} />;
 }
 
-// ---------------------------------------------------------------- files
+// Files
 
 /**
  * The Files tab: what the page's change touches and the code at its head (FilesBody, the work page's Files

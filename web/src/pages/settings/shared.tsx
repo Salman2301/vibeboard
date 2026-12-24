@@ -5,7 +5,7 @@ import { api, errorMessage } from "../../api";
 import { getState, useAppStore } from "../../state";
 import { Icon, Spinner, cx, toast } from "../../ui";
 
-// ---------------------------------------------------------------- save status
+// Save status
 
 type SaveStatus = { status: "idle" | "saving" | "saved" | "error"; at: number };
 let save: SaveStatus = { status: "idle", at: 0 };
@@ -84,7 +84,7 @@ export function SavedIndicator() {
   );
 }
 
-// ---------------------------------------------------------------- layout
+// Layout
 
 export function SetCard({ title, description, actions, children, className, id }: { title?: ReactNode; description?: ReactNode; actions?: ReactNode; children?: ReactNode; className?: string; id?: string }) {
   return (

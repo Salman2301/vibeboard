@@ -73,7 +73,7 @@ function CommentItem({ c, selected, onOpen }: { c: Comment; selected: boolean; o
 }
 
 
-// ---------------------------------------------------------------- threads
+// Threads
 
 const TASK_GROUPS: { id: string; title: string; match: (t: Task) => boolean }[] = [
   { id: "you", title: "Needs you", match: (t) => t.state === "needs-you" || t.state === "push-failed" || t.state === "failed" },

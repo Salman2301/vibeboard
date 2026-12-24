@@ -108,7 +108,7 @@ export class T3ServiceImpl implements T3Service {
     this.shell = this.newShell();
   }
 
-  // ------------------------------------------------------------------ lifecycle
+  // Lifecycle
 
   /** Connect with stored credentials, if any. Never throws: problems show up in status(). */
   start(): void {
@@ -163,7 +163,7 @@ export class T3ServiceImpl implements T3Service {
     return this.status();
   }
 
-  // ------------------------------------------------------------------ state
+  // State
 
   status(): T3Status {
     const connected = this.rpc?.connected === true;
@@ -224,7 +224,7 @@ export class T3ServiceImpl implements T3Service {
     return () => this.statusListeners.delete(listener);
   }
 
-  // ------------------------------------------------------------------ projects and threads
+  // Projects and threads
 
   async ensureProject(root: string, title: string): Promise<string> {
     await this.whenSynced();
@@ -395,7 +395,7 @@ export class T3ServiceImpl implements T3Service {
     return pullRequestFromGitEvents(events);
   }
 
-  // ------------------------------------------------------------------ editors, refs and pull requests
+  // Editors, refs and pull requests
 
   editors(): string[] {
     return (this.config?.availableEditors ?? []).filter((e): e is string => typeof e === "string");
@@ -462,7 +462,7 @@ export class T3ServiceImpl implements T3Service {
     return repositoryName(this.shell.projects.get(t3ProjectId)?.repositoryIdentity);
   }
 
-  // ------------------------------------------------------------------ connection
+  // Connection
 
   private startClient(): void {
     this.closeStreams();
@@ -631,7 +631,7 @@ export class T3ServiceImpl implements T3Service {
     }
   }
 
-  // ------------------------------------------------------------------ shell events
+  // Shell events
 
   private newShell(): ShellState {
     return new ShellState(
@@ -718,7 +718,7 @@ export class T3ServiceImpl implements T3Service {
     }
   }
 
-  // ------------------------------------------------------------------ helpers
+  // Helpers
 
   private client(): RpcClient {
     if (!this.rpc) throw new T3Error("t3_offline", this.problem());

@@ -34,7 +34,7 @@ export class TasksServiceImpl implements TasksService {
     core.stationing.deliver = (taskId) => this.launcher.deliver(taskId);
   }
 
-  // ------------------------------------------------------------ stations
+  // Stations
 
   /** The owner parks a thread: its station is free for another one, its work is kept. */
   async parkStation(taskId: Id): Promise<Task> {
@@ -50,7 +50,7 @@ export class TasksServiceImpl implements TasksService {
     return this.core.task(taskId);
   }
 
-  // ------------------------------------------------------------ the loop
+  // The loop
 
   sendComment(commentId: Id, target: SendTarget, by: Author): Promise<Task> {
     return this.launcher.sendComment(commentId, target, by);
@@ -135,7 +135,7 @@ export class TasksServiceImpl implements TasksService {
     }
   }
 
-  // ------------------------------------------------------------ reads
+  // Reads
 
   list(projectId: Id | null, filter: { state?: TaskState[]; commentId?: Id } = {}): Task[] {
     const rows = this.core.store.tasks(projectId, { states: filter.state, commentId: filter.commentId });
@@ -180,7 +180,7 @@ export class TasksServiceImpl implements TasksService {
     return this.core.services.t3.transcript(row.threadId);
   }
 
-  // ------------------------------------------------------------ superset actions on the thread
+  // Superset actions on the thread
 
   async say(taskId: Id, text: string, by: Author): Promise<void> {
     const row = this.core.row(taskId);
@@ -243,7 +243,7 @@ export class TasksServiceImpl implements TasksService {
     this.core.emit(row.id);
   }
 
-  // ------------------------------------------------------------ events from T3
+  // Events from T3
 
   onThread(thread: ThreadInfo, previous: ThreadInfo | null): void {
     this.turns.onThread(thread, previous);
@@ -262,7 +262,7 @@ export class TasksServiceImpl implements TasksService {
     this.turns.onRunEnded(threadId, runId);
   }
 
-  // ------------------------------------------------------------ guests
+  // Guests
 
   /** A guest sees a task only through their own comments: its state and its tries' screenshots. */
   forViewer(task: Task, viewer: Viewer): Task | null {

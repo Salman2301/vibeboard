@@ -1,7 +1,7 @@
 /*
  * The design canvas editor (web/src/design). Class prefix dz-. vibeboard tokens (styles/tokens.css), light and dark.
  * Selection and handles use the indigo brand family; smart guides are red like other design tools. The frame
- * content reset (.dz-frame) is the one the HTML export uses (docs/plans/design-canvas.md, "The CSS reset"), so the
+ * content reset (.dz-frame) is the one the HTML export uses, so the
  * canvas shows what Build receives.
  */
 

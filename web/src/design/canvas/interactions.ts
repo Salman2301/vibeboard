@@ -1,5 +1,5 @@
-// The design canvas's pointer state machine (docs/plans/design-canvas.md, "Selecting", "Moving and resizing",
-// "Tools"): one pointer gesture at a time is idle → pending → one of pan, marquee, move, reorder, resize, draw or pinch.
+// The design canvas's pointer state machine:
+// one pointer gesture at a time is idle → pending → one of pan, marquee, move, reorder, resize, draw or pinch.
 // Canvas.tsx feeds it native pointer events; it reads hits from the DOM, writes the document through ops.ts (a whole
 // drag is one undo step), and paints marquee, smart guides, insertion line and previews through store.transient.
 //
@@ -75,7 +75,7 @@ let pinch: { d0: number; z0: number; mid0: { x: number; y: number }; vx: number;
 
 const zoom = () => getDesign().viewport.zoom;
 
-// ---------------------------------------------------------------- hits
+// Hits
 
 /** The node a click picks at this element, per the scope rules (selection first, then its siblings, then frame children). */
 export function resolveHit(target: EventTarget | null, deep: boolean): string | null {
@@ -122,7 +122,7 @@ function boxAt(cx: number, cy: number, exclude: string | null = null): string | 
   return null;
 }
 
-// ---------------------------------------------------------------- pointer events
+// Pointer events
 
 const isDrawTool = (t: Tool) => t === "frame" || t === "rect" || t === "ellipse" || t === "line" || t === "text";
 
@@ -315,7 +315,7 @@ function hoverAt(e: PointerEvent): void {
   if (hit !== s.hover) setDesign({ hover: hit });
 }
 
-// ---------------------------------------------------------------- click, double-click, menu
+// Click, double-click, menu
 
 function clickAt(p: Extract<Gesture, { kind: "pending" }>, e: PointerEvent): void {
   const s = getDesign();
@@ -394,7 +394,7 @@ export function onContextMenu(e: MouseEvent): void {
   openMenu(e.clientX, e.clientY);
 }
 
-// ---------------------------------------------------------------- pan, marquee
+// Pan, marquee
 
 function startPan(b: Base): void {
   const v = getDesign().viewport;
@@ -417,7 +417,7 @@ function rectFrom(a: { x: number; y: number }, b: { x: number; y: number }): Rec
   return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) };
 }
 
-// ---------------------------------------------------------------- move
+// Move
 
 /** Rects to snap to: siblings and parent of the moving nodes (or the other frames). */
 function snapTargets(ids: string[]): Rect[] {
@@ -534,7 +534,7 @@ function finishMove(m: Extract<Gesture, { kind: "move" }>, e: PointerEvent): voi
   endTx();
 }
 
-// ---------------------------------------------------------------- reorder (flow children)
+// Reorder (flow children)
 
 function dragReorder(r: Extract<Gesture, { kind: "reorder" }>, e: PointerEvent): void {
   const world = clientToWorld(e.clientX, e.clientY);
@@ -612,7 +612,7 @@ function finishReorder(r: Extract<Gesture, { kind: "reorder" }>): void {
   }
 }
 
-// ---------------------------------------------------------------- resize
+// Resize
 
 function startResize(b: Base, handle: Handle): void {
   const s = getDesign();
@@ -717,7 +717,7 @@ function dragResize(r: Extract<Gesture, { kind: "resize" }>, world: { x: number;
   setTransient({ guides, sizeLabel: `${box.w} × ${box.h}` });
 }
 
-// ---------------------------------------------------------------- draw
+// Draw
 
 function drawRect(d: Extract<Gesture, { kind: "draw" }>, world: { x: number; y: number }, shift: boolean, alt: boolean): Rect & { tool: Tool; line?: { x1: number; y1: number; x2: number; y2: number } } {
   const a = d.startWorld;

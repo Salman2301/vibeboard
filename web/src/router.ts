@@ -11,7 +11,7 @@
 import { createElement, useSyncExternalStore, type AnchorHTMLAttributes, type MouseEvent, type ReactNode } from "react";
 import type { PageKind } from "../../src/shared/types";
 
-// ---------------------------------------------------------------- routes
+// Routes
 
 export type SettingsSection = "overview" | "tables" | "prompts" | "runs" | "models" | "sharing" | "git" | "notifications" | "mcp";
 
@@ -41,7 +41,7 @@ export type Route =
   | { name: "task"; project: string; number: number }
   | { name: "projectRuns"; project: string }
   | { name: "mine"; project: string }
-  /** The design canvas (docs/plans/design-canvas.md): /p/:slug/design. */
+  /** The design canvas: /p/:slug/design. */
   | { name: "design"; project: string }
   | { name: "tables" }
   | { name: "runs" }
@@ -86,7 +86,7 @@ export function matchRoute(pathname: string): Route {
   return { name: "notFound", path };
 }
 
-// ---------------------------------------------------------------- path builders
+// Path builders
 
 const enc = encodeURIComponent;
 
@@ -179,7 +179,7 @@ export function routeShowsPage(route: Route, page: { kind: PageKind; slug: strin
   return route.pageKind === page.kind && route.page === page.slug;
 }
 
-// ---------------------------------------------------------------- location store
+// Location store
 
 interface Loc {
   pathname: string;
@@ -284,7 +284,7 @@ export function setQuery(patch: QueryPatch, opts: NavigateOptions = { replace: t
   navigate(current.pathname + (s ? `?${s}` : "") + current.hash, { replace: opts.replace ?? true, state: opts.state });
 }
 
-// ---------------------------------------------------------------- hooks
+// Hooks
 
 let routeCachePath = "";
 let routeCache: Route = matchRoute(current.pathname);
@@ -356,7 +356,7 @@ export function useBoardQuery(): Required<BoardQuery> {
   };
 }
 
-// ---------------------------------------------------------------- <Link>
+// <Link>
 
 export interface LinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> {
   to: string;

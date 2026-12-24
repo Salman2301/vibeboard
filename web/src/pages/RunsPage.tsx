@@ -342,7 +342,7 @@ export function RunsPage(props: { project?: string }) {
   );
 }
 
-// ---------------------------------------------------------------- active run
+// Active run
 
 function ActiveRun({ r, title, queuePos, table, task, project, onOpen, index }: { r: Run; title: string; queuePos: number; table: string | null; task: Task | null; project: { name: string; color: string; slug: string } | null; onOpen: () => void; index: number }) {
   const [cancelling, setCancelling] = useState(false);
@@ -411,7 +411,7 @@ function ActiveRun({ r, title, queuePos, table, task, project, onOpen, index }: 
   );
 }
 
-// ---------------------------------------------------------------- run drawer
+// Run drawer
 
 function RunDrawer({ run, title, flows, table, task, projectSlug, onClose }: { run: Run | null; title: string; flows: Record<string, Flow>; table: string | null; task: Task | null; projectSlug: string | null; onClose: () => void }) {
   const shots = useShotLookup();
@@ -585,7 +585,7 @@ function LogView({ run, active }: { run: Run; active: boolean }) {
   );
 }
 
-// ---------------------------------------------------------------- flow health
+// Flow health
 
 function FlowHealth({ slug, flows, runs, showProject, projectName }: { slug: string; flows: Flow[] | null; runs: Run[]; showProject: boolean; projectName: string }) {
   const [local, setLocal] = useState<Record<string, boolean>>({});

@@ -1,8 +1,8 @@
 // The top bar actions of a work page (TopBar's `actions` slot): Issue, PR, branch + Git, Files, and the
 // page's thread (opens in the side panel, Open in T3) or Work on this in T3. Edit scope is the board's own Scope
-// button (BoardPage), which opens the same ScopeEditor. Under the bar, the page's status banner
-// (§8.14). Phones, and desktops where the bar doesn't fit next to the title, get one "Change" sheet
-// with the same parts plus Edit scope (§8.15). Files opens the board side panel's Files tab
+// button (BoardPage), which opens the same ScopeEditor. Under the bar, the page's status banner.
+// Phones, and desktops where the bar doesn't fit next to the title, get one "Change" sheet
+// with the same parts plus Edit scope. Files opens the board side panel's Files tab
 // (?panel=files). It also renders the scope editor and the files panel once, for whatever opens them
 // (openScope, openFiles).
 import { settlePage } from "../shell/ProjectNav";
@@ -151,7 +151,7 @@ function GuestLinks({ page }: { page: Page }) {
   );
 }
 
-// ---------------------------------------------------------------- T3
+// T3
 
 /** The thread in the side panel (closing the phone sheet it may be opened from). */
 function openTask(n: number): void {
@@ -241,7 +241,7 @@ function WorkOnThis({ slug, page }: { slug: string; page: Page }) {
   );
 }
 
-// ---------------------------------------------------------------- status banner
+// Status banner
 
 /** The newest task that ended the way the page did (applied / discarded). */
 function endedTask(tasks: Task[], state: Task["state"]): Task | null {
@@ -250,7 +250,7 @@ function endedTask(tasks: Task[], state: Task["state"]): Task | null {
 
 /**
  * Under the top bar, for pages that are done: applied or merged (the commit and the base page),
- * discarded (the last try, read-only), closed. A merged PR also offers Fast-forward <base> (§8.7).
+ * discarded (the last try, read-only), closed. A merged PR also offers Fast-forward <base>.
  */
 function WorkBanner({ slug, page, tasks, git }: { slug: string; page: Page; tasks: PageTasks; git: PageGit }) {
   const [busy, setBusy] = useState(false);
@@ -371,7 +371,7 @@ function WorkBanner({ slug, page, tasks, git }: { slug: string; page: Page; task
   );
 }
 
-// ---------------------------------------------------------------- phone
+// Phone
 
 type ChangeTab = "issue" | "pr" | "git" | "files" | "t3";
 

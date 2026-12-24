@@ -26,7 +26,7 @@ const HIDDEN_SECTION_H = 96;
 const BAND_HEAD_H = 64;
 const MIN_COLS = 4;
 
-// ---------------------------------------------------------------- node data
+// Node data
 
 export interface SectionData extends Record<string, unknown> {
   app: AppInfo;

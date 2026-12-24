@@ -161,7 +161,7 @@ export class TaskStore {
     }
   }
 
-  // ------------------------------------------------------------ tasks
+  // Tasks
 
   /** The next task number of a project (projects.task_seq holds the last one given). */
   nextNumber(projectId: Id): number {
@@ -227,7 +227,7 @@ export class TaskStore {
     return (this.db.prepare("SELECT * FROM tasks WHERE thread_id = ? ORDER BY created_at DESC").all(threadId) as Row[]).map(taskFromDb);
   }
 
-  // ------------------------------------------------------------ task comments
+  // Task comments
 
   commentIds(taskId: Id): Id[] {
     return (this.db.prepare("SELECT comment_id FROM task_comments WHERE task_id = ? ORDER BY added_at, rowid").all(taskId) as Row[]).map((r) => r.comment_id as string);
@@ -237,7 +237,7 @@ export class TaskStore {
     this.db.prepare("INSERT OR IGNORE INTO task_comments (task_id, comment_id, added_at) VALUES (?, ?, ?)").run(taskId, commentId, now());
   }
 
-  // ------------------------------------------------------------ iterations
+  // Iterations
 
   iterations(taskId: Id): Iteration[] {
     return (this.db.prepare("SELECT * FROM iterations WHERE task_id = ? ORDER BY n").all(taskId) as Row[]).map(iterationFromDb);
@@ -286,7 +286,7 @@ export class TaskStore {
     return Number(r.changes) > 0;
   }
 
-  // ------------------------------------------------------------ apply journal
+  // Apply journal
 
   insertJournal(j: ApplyJournal): void {
     this.db
@@ -328,7 +328,7 @@ export class TaskStore {
     return (this.db.prepare("SELECT * FROM apply_journal WHERE step NOT IN ('cleaned', 'failed') ORDER BY created_at").all() as Row[]).map(journalFromDb);
   }
 
-  // ------------------------------------------------------------ kv (this module's keys only)
+  // Kv (this module's keys only)
 
   kvGet<T>(key: string, fallback: T): T {
     const r = this.db.prepare("SELECT value FROM kv WHERE key = ?").get(key) as Row | undefined;

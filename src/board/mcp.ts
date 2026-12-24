@@ -302,7 +302,7 @@ export function registerBoardMcp(mcp: McpRegistry, deps: McpDeps): void {
   const deviceArg = { type: "string", description: "A device of the screen's app (desktop, tablet, mobile or a custom one; board_overview lists an app's devices). Default: the app's first device." };
   const pageArg = { type: "string", description: "A page of the project (list_boards): its slug (\"staging\", \"pr-2035\") or \"<kind>:<slug>\". Default: the base page (the main checkout)." };
 
-  // ---------------------------------------------------------------- projects
+  // Projects
 
   mcp.tool({
     name: "list_projects",
@@ -374,7 +374,7 @@ export function registerBoardMcp(mcp: McpRegistry, deps: McpDeps): void {
     }),
   });
 
-  // ---------------------------------------------------------------- board
+  // Board
 
   mcp.tool({
     name: "board_overview",
@@ -539,7 +539,7 @@ export function registerBoardMcp(mcp: McpRegistry, deps: McpDeps): void {
     }),
   });
 
-  // ---------------------------------------------------------------- flows
+  // Flows
 
   mcp.tool({
     name: "list_flows",
@@ -620,7 +620,7 @@ export function registerBoardMcp(mcp: McpRegistry, deps: McpDeps): void {
     }),
   });
 
-  // ---------------------------------------------------------------- resources
+  // Resources
 
   mcp.resource({
     uri: PROJECTS_URI,

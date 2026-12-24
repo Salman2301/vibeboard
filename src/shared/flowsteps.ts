@@ -1,4 +1,4 @@
-// A flow's steps read against the board (docs/plans/screen-flows-and-store.md, "Screens and their flows" 2-4): the
+// A flow's steps read against the board: the
 // steps that lead to a screen, the board screen a goto lands on, and what a split of a journey flow writes. The
 // server (arrows, get_screen, the split task) and the web (the version viewer, the lane menu) read them the same way.
 // Pure (no node imports): the web imports it too.

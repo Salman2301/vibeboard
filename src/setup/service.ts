@@ -203,7 +203,7 @@ export class SetupServiceImpl implements SetupService {
     return this.#write(project, { ...current, onboarding: change({ ...(current.onboarding ?? {}) }) });
   }
 
-  // ------------------------------------------------------------ the file
+  // The file
 
   #read(project: Project): ProjectSetup | null {
     try {
@@ -284,7 +284,7 @@ export class SetupServiceImpl implements SetupService {
     }
   }
 
-  // ------------------------------------------------------------ confirm's steps (each one best effort)
+  // Confirm's steps (each one best effort)
 
   /** New signed-in roles get an account entry without credentials; roles that have one already are left as they are. */
   #saveRoles(project: Project, roles: SetupRole[], trouble: string[]): void {

@@ -1,4 +1,4 @@
-// The screen menu (§9, and docs/plans/design-system-and-menus.md decision 6): right-click a screen card, or "…" in
+// The screen menu: right-click a screen card, or "…" in
 // the screen viewer, to open the screen to test it (vibeboard replays a flow up to it on a test browser or simulator
 // and hands it over), open its URL in your own browser, copy its route, share it (a guest link that lands on it),
 // copy its link or image, open it full size, comment on it or compare it, open the code of the element under the
@@ -135,7 +135,7 @@ function ContextMenu({ menu, owner }: { menu: OpenMenu; owner: boolean }) {
   );
 }
 
-// ---------------------------------------------------------------- the menu
+// The menu
 
 function ScreenMenuBody({ target, point, inViewer = false, close }: { target: ScreenMenuTarget; point: OpenMenu["point"]; inViewer?: boolean; close: () => void }) {
   const [view, setView] = useState<"main" | "flows">("main");
@@ -457,7 +457,7 @@ function useWebService(slug: string, app: string | null): string | null {
   return service;
 }
 
-// ---------------------------------------------------------------- production data
+// Production data
 
 function OpenConfirm() {
   const confirm = useScreenMenu((s) => s.confirm);
@@ -499,7 +499,7 @@ function OpenConfirm() {
   );
 }
 
-// ---------------------------------------------------------------- share this screen
+// Share this screen
 
 /**
  * Share this screen: a guest link of the project (named, comment or view, with an expiry, as Settings → Sharing makes

@@ -1,4 +1,4 @@
-// The Assets tab of the design page's left panel (docs/plans/design-canvas.md, "Left panel"): screen templates, the UI
+// The Assets tab of the design page's left panel: screen templates, the UI
 // kit (Common, Web, iOS, Android), the project's own design system (colour tokens fill the selection, type and radius
 // tokens apply, components insert a named placeholder), the icon set and image upload. Click inserts into the
 // selected frame (or a new one); drag drops at the pointer. One search filters every section.
@@ -117,7 +117,7 @@ export function Assets({ query }: { query: string }) {
   );
 }
 
-// ---------------------------------------------------------------- tiles
+// Tiles
 
 const templateNodes = new Map<string, DesignNode[]>();
 function nodesOfTemplate(t: TemplateItem): DesignNode[] {
@@ -172,7 +172,7 @@ function KitTile({ item }: { item: KitItem }) {
   );
 }
 
-// ---------------------------------------------------------------- project design system
+// Project design system
 
 function ProjectSection({ q, open, onToggle }: { q: string; open: boolean; onToggle: (id: SectionId) => void }) {
   const { data, loading, error, reload } = useProjectDesign();

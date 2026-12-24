@@ -172,7 +172,7 @@ export function GitHead({ work, refreshing, onRefresh }: { work: GitWork; refres
   );
 }
 
-// ---------------------------------------------------------------- branch switcher
+// Branch switcher
 
 function BranchSwitcher({ work, label }: { work: GitWork; label: string }) {
   const [open, setOpen] = useState(false);

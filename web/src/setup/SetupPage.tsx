@@ -384,7 +384,7 @@ function SetupCard({ id, title, description, actions, children, className }: { i
   );
 }
 
-// ---------------------------------------------------------------- initialize
+// Initialize
 
 function InitializeCard({ slug, project, setup, onByHand }: { slug: string; project: ProjectSummary; setup: ProjectSetup; onByHand: () => void }) {
   const catalog = useCatalog();
@@ -592,7 +592,7 @@ function ProposalCard({ proposal }: { proposal: SetupProposal }) {
   );
 }
 
-// ---------------------------------------------------------------- environments and roles
+// Environments and roles
 
 function EnvironmentRow({ slug, env, base, errors, onChange, onRemove }: { slug: string; env: SetupEnvironment; base: boolean; errors?: Problems["env"][number]; onChange: (patch: Partial<SetupEnvironment>) => void; onRemove: () => void }) {
   return (
@@ -697,7 +697,7 @@ function RoleRow({
   );
 }
 
-// ---------------------------------------------------------------- confirm
+// Confirm
 
 function ConfirmCard({ slug, baseBranch, setup, draft, problems, onSaved }: { slug: string; baseBranch: string; setup: ProjectSetup; draft: Draft; problems: string[]; onSaved: () => void }) {
   const proposal = setup.state === "proposed" ? setup.proposal : null;

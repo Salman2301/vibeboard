@@ -1,4 +1,4 @@
-// HTML ↔ design nodes for the design canvas (docs/plans/design-canvas.md, "HTML ↔ nodes"). parseDesignHtml and
+// HTML ↔ design nodes for the design canvas. parseDesignHtml and
 // parseFrameHtml turn real-world HTML (what an AI designer writes, a paste, a UI-kit snippet) into sanitized node
 // trees with their own small tokenizer (no DOMParser, no dependencies: it runs in Node and in browsers). frameToHtml
 // and nodeToHtml write a tree back as HTML with inline styles and the design meta as data-* attributes, so an export
@@ -41,7 +41,7 @@ import {
 
 export { camelToCss, cssToCamel, decodeEntities, escapeAttr, escapeHtml, parseCssDeclarations, styleFromCss, styleToCss } from "./design-validate.ts";
 
-// ---------------------------------------------------------------- the CSS reset
+// The CSS reset
 
 // Every value here is either a browser default made explicit or a common reset rule, so the canvas (where the app's
 // own stylesheet also applies: heading spacing, code chips, image max-width, font features) and a bare exported page
@@ -76,7 +76,7 @@ export function designResetCss(scope: string): string {
 /** The reset for a standalone page (export, the HTML route, Play): the rules on every element, the font on body. */
 export const DESIGN_RESET_CSS: string = [...RESET_RULES.map(([sel, body]) => `${sel} { ${body}; }`), `body { margin: 0; ${RESET_ROOT}; }`].join("\n");
 
-// ---------------------------------------------------------------- fonts
+// Fonts
 
 /** Google Fonts families the export links, with the weights each one has. */
 const GOOGLE_FONTS: Record<string, string> = {
@@ -116,7 +116,7 @@ export function googleFontsHref(families: readonly string[]): string | null {
   return `https://fonts.googleapis.com/css2?${known.map((f) => `family=${f.replace(/ /g, "+")}:wght@${GOOGLE_FONTS[f]}`).join("&")}&display=swap`;
 }
 
-// ---------------------------------------------------------------- the element tree
+// The element tree
 
 interface El {
   tag: string;
@@ -211,7 +211,7 @@ function buildTree(src: string): El {
   return root;
 }
 
-// ---------------------------------------------------------------- HTML → nodes
+// HTML → nodes
 
 /** Elements dropped with their content. */
 const DROPPED = new Set(["script", "style", "iframe", "object", "embed", "link", "meta", "template", "noscript", "canvas", "video", "audio", "head", "title", "base", "source", "track", "param", "map", "area", "frame", "frameset", "applet", "dialog", "math", "slot", "portal", "datalist"]);
@@ -599,8 +599,8 @@ export interface ParsedHtml {
 }
 
 /**
- * An HTML fragment (or a whole document: its body) as sanitized design nodes, following the rules of
- * docs/plans/design-canvas.md: img → image, svg[data-icon] → icon, other svg → sanitized svg, inputs → input, text-only
+ * An HTML fragment (or a whole document: its body) as sanitized design nodes, following these rules:
+ * img → image, svg[data-icon] → icon, other svg → sanitized svg, inputs → input, text-only
  * elements → text (inline formatting → spans), everything else → boxes. data-id is kept when valid and not taken.
  * Throws DesignValidationError when the HTML is too large or the tree breaks a limit.
  */
@@ -709,7 +709,7 @@ export function parseFrameHtml(html: string, opts: ParseHtmlOptions = {}): Parse
   return { style, children: sanitizeAll(children, { ...opts, depth: 1 }), meta, warnings: [...conv.warnings] };
 }
 
-// ---------------------------------------------------------------- nodes → HTML
+// Nodes → HTML
 
 export interface NodeHtmlOptions {
   /** Write data-id on every element (a round trip keeps node ids). */

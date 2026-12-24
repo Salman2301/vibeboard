@@ -90,7 +90,7 @@ export function prInfo(detail: PrDetail): PullRequestInfo {
   return { url: detail.url, number: detail.number, state: detail.state, checks: items.length ? `${passing}/${items.length} checks passing` : null };
 }
 
-// ------------------------------------------------------------------ T3
+// T3
 
 /** T3's project id and "owner/name" for this project, when T3 is connected and knows both. */
 function t3Pulls(ctx: Ctx, project: Project): { t3ProjectId: string; repository: string } | null {
@@ -110,7 +110,7 @@ function canonical(path: string): string {
   }
 }
 
-// ------------------------------------------------------------------ references
+// References
 
 /**
  * The number in "123", "#123" or a GitHub URL (…/pull/123, …/issues/123). A URL of another repository than the
@@ -153,7 +153,7 @@ export function githubRepository(remoteUrl: string): string | null {
   return m ? `${m[1]}/${m[2]}` : null;
 }
 
-// ------------------------------------------------------------------ gh
+// Gh
 
 interface GhCheck {
   __typename?: string;

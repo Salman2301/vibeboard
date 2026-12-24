@@ -94,7 +94,7 @@ export class Stations {
     for (const rec of this.all()) if (rec.state === "attached") deps.warm.hold(rec.path);
   }
 
-  // ---------------------------------------------------------------- records
+  // Records
 
   record(taskId: Id): StationRecord | null {
     const row = this.#deps.db.prepare("SELECT value FROM kv WHERE key = ?").get(`${KV_PREFIX}${taskId}`) as { value: string } | undefined;
@@ -128,7 +128,7 @@ export class Stations {
     this.#deps.db.prepare("DELETE FROM kv WHERE key = ?").run(`${KV_PREFIX}${taskId}`);
   }
 
-  // ---------------------------------------------------------------- claim
+  // Claim
 
   /**
    * Move a thread into a station, on `branch` at `sha`. The station, in this order: a free one already at that
@@ -211,7 +211,7 @@ export class Stations {
     return false;
   }
 
-  // ---------------------------------------------------------------- park, resume, release
+  // Park, resume, release
 
   /** Move a thread that is not running out of its station, keeping its work. Throws StationBusyError while a capture runs there. */
   async park(taskId: Id): Promise<StationRecord> {
@@ -372,7 +372,7 @@ export class Stations {
     });
   }
 
-  // ---------------------------------------------------------------- git
+  // Git
 
   /** Keep what the folder holds that nobody claimed, as a commit under the station's stray refs (the newest few). */
   async #rescue(projectId: Id, slot: number, path: string): Promise<void> {
@@ -426,7 +426,7 @@ export class Stations {
     return res.stdout;
   }
 
-  // ---------------------------------------------------------------- plumbing
+  // Plumbing
 
   #begin(projectId: Id, path: string, label: string): () => void {
     this.#steps.set(path, label);

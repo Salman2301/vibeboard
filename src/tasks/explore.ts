@@ -1,4 +1,4 @@
-// Budgeted exploring (DESIGN-pages §2, §8.3): an explore task runs on the base page only, may capture
+// Budgeted exploring: an explore task runs on the base page only, may capture
 // `budget` new screens (screens with no version when it launched) and takes frontier items to capture
 // first, which turn queued while it works and open again when it fails or is discarded.
 import { HttpError } from "../core/context.ts";

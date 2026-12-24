@@ -1,4 +1,4 @@
-// The station: one live line per thread (decision 4 of docs/plans/core-flow-redesign.md). computeStation() is pure
+// The station: one live line per thread. computeStation() is pure
 // (the task row's state, its T3 thread, the runner's runs and queue, the warm slot, the local stack) so every phase
 // and its sentence can be tested; TaskCore.station() gathers the inputs.
 import type { TaskStation } from "../shared/station.ts";

@@ -1,4 +1,4 @@
-// Board items (docs/plans/design-system-and-menus.md, C3): images, text blocks, stickies and labels the owner puts on
+// Board items: images, text blocks, stickies and labels the owner puts on
 // the whiteboard, in board px, project-wide like board notes. Owner-created, moved, edited and deleted; every viewer of
 // the project reads them (guests get copies without the author). No HTML or CSS from the client: text is text, colours
 // come from a palette, images are attachments of the project (uploaded like comment attachments, type sniffed from the

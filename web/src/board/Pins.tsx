@@ -5,7 +5,7 @@ import { PathLoader, cx } from "../ui";
 import { commentStrokeScale, constrainPercent, type CommentMark, type Pt } from "./annotations";
 import { PIN_STATE_LABEL, clamp, truncate, type PinState } from "./model";
 
-// ---------------------------------------------------------------- pin
+// Pin
 
 export interface PinProps {
   comment: Pick<Comment, "id" | "number" | "x" | "y" | "text">;
@@ -48,7 +48,7 @@ export function Pin({ comment, state, selected, old, unread, draft, onClick, sty
   );
 }
 
-// ---------------------------------------------------------------- annotations
+// Annotations
 
 function toPx(p: [number, number], w: number, h: number): [number, number] {
   return [(p[0] / 100) * w, (p[1] / 100) * h];
@@ -103,7 +103,7 @@ export function Annotations({ items, w, h, dim, className }: { items: Annotation
   );
 }
 
-// ---------------------------------------------------------------- annotate surface (drawing on a shot)
+// Annotate surface (drawing on a shot)
 
 let seq = 0;
 

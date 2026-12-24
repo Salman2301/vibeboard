@@ -120,7 +120,7 @@ export function hideTarget(map: ElementMap, index: number): { element: MapElemen
   return null;
 }
 
-// ---------------------------------------------------------------- breadcrumbs (the composer's target)
+// Breadcrumbs (the composer's target)
 
 /** Page roots a crumb never names (every element is inside them). */
 const isRoot = (el: Pick<MapElement, "tag">): boolean => el.tag === "html" || el.tag === "body";

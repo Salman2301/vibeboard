@@ -144,7 +144,7 @@ export function parseUnifiedDiff(diff: string): DiffFile[] {
   return files.filter((x) => x.path || x.lines.length);
 }
 
-// ---------------------------------------------------------------- hunks
+// Hunks
 
 /** One hunk of a parsed file: its "@@" line and its body, with the daemon's id once matched. */
 export interface DiffHunkLines {

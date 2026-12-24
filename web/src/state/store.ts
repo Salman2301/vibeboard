@@ -113,7 +113,7 @@ export const useAppStore = create<AppState>()(() => initialState());
 export const getState = useAppStore.getState;
 export const setState = useAppStore.setState;
 
-// ---------------------------------------------------------------- keys
+// Keys
 
 export const keys = {
   viewer: "viewer",
@@ -150,7 +150,7 @@ export function getLoad(key: string): LoadState {
   return getState().loads[key] ?? IDLE;
 }
 
-// ---------------------------------------------------------------- project ids ↔ slugs
+// Project ids ↔ slugs
 
 /** Any loaded board of a project: its working board, else one of its page boards. */
 export function anyBoardOf(s: AppState, slug: string): Board | null {

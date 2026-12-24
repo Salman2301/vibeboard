@@ -89,7 +89,7 @@ export function matchesFilter(f: CommentFilterId, c: Comment, task: Task | null,
   }
 }
 
-// ---------------------------------------------------------------- screens
+// Screens
 
 /** Screen lookup by id or alias. */
 export function screenIndex(board: Board | null): Map<string, BoardScreen> {
@@ -130,7 +130,7 @@ export function shotGitLabel(s: Pick<Shot, "git">): string {
   return (s.git.committedAs ?? s.git.head ?? "").slice(0, 7) || "unknown";
 }
 
-// ---------------------------------------------------------------- mentions
+// Mentions
 
 export type MentionToken =
   | { kind: "text"; text: string }
@@ -159,7 +159,7 @@ export function tokenize(text: string): MentionToken[] {
   return out;
 }
 
-// ---------------------------------------------------------------- misc
+// Misc
 
 export function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));

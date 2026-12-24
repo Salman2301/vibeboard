@@ -1,4 +1,4 @@
-// Play (docs/plans/design-canvas.md, "Play"): the frames as a clickable prototype, full screen on a device bezel (an
+// Play: the frames as a clickable prototype, full screen on a device bezel (an
 // iPhone with its island, an Android phone with its camera dot, a tablet, or browser chrome for the web). It starts at
 // the frame it was opened on; tapping an element with a prototype link goes to that frame with the link's transition
 // (push, modal, fade, none) and "back" links return. A tap elsewhere flashes the tappable areas. ← → step through

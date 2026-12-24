@@ -3,7 +3,7 @@ import type { Author, ModelCatalog, ModelSelection } from "../../../src/shared/t
 import { Icon } from "./icons";
 import { cx } from "./util";
 
-// ---------------------------------------------------------------- colours
+// Colours
 
 /** Readable text colour (ink or white) on a hex background. */
 export function onColor(hex: string): string {
@@ -36,7 +36,7 @@ export function initials(name: string, max = 2): string {
   return w[0].toUpperCase();
 }
 
-// ---------------------------------------------------------------- Avatar
+// Avatar
 
 export interface AvatarProps {
   author: Pick<Author, "kind" | "name">;
@@ -71,7 +71,7 @@ export function Avatar({ author, size = 24, className, titled = true }: AvatarPr
   );
 }
 
-// ---------------------------------------------------------------- Monogram
+// Monogram
 
 export interface MonogramProps {
   name: string;
@@ -97,7 +97,7 @@ export function Monogram({ name, color, size = 32, src, className }: MonogramPro
   );
 }
 
-// ---------------------------------------------------------------- providers and models
+// Providers and models
 
 /** A small glyph per provider driver (Claude, Codex, OpenCode, Cursor…). */
 export function ProviderGlyph({ driver, size = 14, className }: { driver: string | null | undefined; size?: number; className?: string }) {

@@ -43,7 +43,7 @@ export class OnboardingService {
     this.#seed = seed;
   }
 
-  // ------------------------------------------------------------ reading
+  // Reading
 
   async get(projectId: Id): Promise<Onboarding> {
     const project = this.#ctx.services.projects.get(projectId);
@@ -195,7 +195,7 @@ export class OnboardingService {
     }
   }
 
-  // ------------------------------------------------------------ acting
+  // Acting
 
   async skip(projectId: Id, step: unknown, skip = true): Promise<Onboarding> {
     if (!ONBOARDING_STEPS.includes(step as OnboardingStepId)) throw new HttpError(400, `step must be one of ${ONBOARDING_STEPS.join(", ")}`, "invalid_body");

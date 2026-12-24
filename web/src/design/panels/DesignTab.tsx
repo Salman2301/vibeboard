@@ -1,4 +1,4 @@
-// The inspector's Design tab (docs/plans/design-canvas.md, "Inspector"): align and distribute, the frame's settings,
+// The inspector's Design tab: align and distribute, the frame's settings,
 // position and size (lock ratio, sizing in auto layout), auto layout, appearance (opacity, blend, radius, clip), fill,
 // stroke, effects, typography, icon, image, input, the HTML tag and export. Multi-selections show "Mixed" and write
 // to every item. Every control edits through ops.ts (inspect-model.ts).
@@ -82,7 +82,7 @@ export function DesignTab({ items }: { items: Item[] }) {
   );
 }
 
-// ---------------------------------------------------------------- align
+// Align
 
 function AlignRow({ items }: { items: Item[] }) {
   const list = ids(items);
@@ -110,7 +110,7 @@ function AlignRow({ items }: { items: Item[] }) {
   );
 }
 
-// ---------------------------------------------------------------- frame
+// Frame
 
 const PLATFORM_LABEL: Record<DesignPlatform, string> = { ios: "iOS", android: "Android", web: "Web" };
 const DEVICE_OPTIONS: Opt<string>[] = [
@@ -203,7 +203,7 @@ function FrameSection({ frame }: { frame: DesignFrame }) {
   );
 }
 
-// ---------------------------------------------------------------- position and size
+// Position and size
 
 const SIZING_OPTIONS: Opt<Sizing>[] = [
   { value: "fixed", label: "Fixed" },
@@ -244,7 +244,7 @@ function LayoutSection({ items }: { items: Item[] }) {
   );
 }
 
-// ---------------------------------------------------------------- auto layout
+// Auto layout
 
 function AutoLayoutSection({ items }: { items: Item[] }) {
   const on = items.every((i) => isAutoLayout(i.node));
@@ -360,7 +360,7 @@ function AutoLayoutSection({ items }: { items: Item[] }) {
   );
 }
 
-// ---------------------------------------------------------------- appearance
+// Appearance
 
 const BLENDS: Opt<string>[] = ["normal", "multiply", "screen", "overlay", "darken", "lighten", "color-dodge", "color-burn", "hard-light", "soft-light", "difference", "exclusion", "hue", "saturation", "color", "luminosity"].map((b) => ({
   value: b,
@@ -416,7 +416,7 @@ function AppearanceSection({ items }: { items: Item[] }) {
   );
 }
 
-// ---------------------------------------------------------------- fill
+// Fill
 
 function FillSection({ items }: { items: Item[] }) {
   const tokens = useProjectColors();
@@ -573,7 +573,7 @@ function GradientEditor({ value, onChange }: { value: string; onChange: (css: st
   );
 }
 
-// ---------------------------------------------------------------- stroke
+// Stroke
 
 function StrokeSection({ items }: { items: Item[] }) {
   const strokes = items.map((i) => strokeOf(i.node));
@@ -630,7 +630,7 @@ function StrokeSection({ items }: { items: Item[] }) {
   );
 }
 
-// ---------------------------------------------------------------- effects
+// Effects
 
 type EffectKind = "drop" | "inner" | "blur" | "bg-blur";
 interface Effect {
@@ -725,7 +725,7 @@ function EffectsSection({ items }: { items: Item[] }) {
   );
 }
 
-// ---------------------------------------------------------------- typography
+// Typography
 
 export const FONTS: { family: string; kind: "sans" | "serif" | "mono" }[] = [
   { family: "Inter", kind: "sans" }, { family: "Roboto", kind: "sans" }, { family: "Geist", kind: "sans" }, { family: "DM Sans", kind: "sans" },
@@ -852,7 +852,7 @@ function TypographySection({ items, optional }: { items: Item[]; optional?: bool
   );
 }
 
-// ---------------------------------------------------------------- icon, image, input
+// Icon, image, input
 
 function IconSection({ items }: { items: Item[] }) {
   const name = common(items, (i: Item) => i.node.icon ?? "");
@@ -964,7 +964,7 @@ function InputSection({ items }: { items: Item[] }) {
   );
 }
 
-// ---------------------------------------------------------------- tag, export
+// Tag, export
 
 function TagSection({ items, type }: { items: Item[]; type: DesignNode["type"] }) {
   const tags = DESIGN_TAGS_BY_TYPE[type] ?? [];

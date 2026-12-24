@@ -1,7 +1,7 @@
 /* The board. Node chrome sizes are fixed px and must match board/layout.ts:
    header 58, shot padding 10, phone bezel 7, browser chrome 24 (+1px borders). */
 
-/* ---------------------------------------------------------------- page frame */
+/* Page frame */
 
 .board-page { position: relative; display: flex; flex: 1; min-height: 0; min-width: 0; }
 .board-page__main { position: relative; flex: 1; min-width: 0; overflow: hidden; background: var(--board-bg); display: flex; flex-direction: column; }
@@ -32,13 +32,13 @@
 }
 @keyframes board-side-in { from { opacity: 0; transform: translateX(16px); } }
 
-/* ---------------------------------------------------------------- top bar */
+/* Top bar */
 
 /* The board's top bar is busy: let the section tabs take what is left instead of the exact centre. */
 .topbar.board-topbar:has(.topbar__center) { grid-template-columns: auto minmax(0, 1fr) auto; }
 .board-topbar .topbar__center { justify-content: center; }
 
-/* ---------------------------------------------------------------- section tabs (top bar) */
+/* Section tabs (top bar) */
 
 .section-tabs { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: var(--radius-md); background: var(--surface-3); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .section-tabs::-webkit-scrollbar { display: none; }
@@ -100,7 +100,7 @@
 .device-filter .role-filter__chip:disabled { cursor: default; }
 .role-filter__chip.is-partial { box-shadow: inset 0 0 0 1px var(--border); background: transparent; }
 
-/* ---------------------------------------------------------------- canvas */
+/* Canvas */
 
 .board-canvas {
   position: relative; flex: 1; min-height: 0;
@@ -122,7 +122,7 @@
 .board-canvas .react-flow__attribution a { color: var(--text-faint); }
 body.is-dragging-node, body.is-dragging-node * { cursor: grabbing !important; user-select: none; }
 
-/* ---------------------------------------------------------------- section band */
+/* Section band */
 
 .section-band {
   position: relative; height: 100%; display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-6);
@@ -136,7 +136,7 @@ body.is-dragging-node, body.is-dragging-node * { cursor: grabbing !important; us
 .section-band--hidden .section-band__title { font-size: var(--text-3xl); color: var(--text-muted); margin-top: 4px; }
 .section-band--hidden .section-band__sub { margin-top: 4px; }
 
-/* ---------------------------------------------------------------- role band (header above its lanes; height = layout.ts BAND_HEAD_H) */
+/* Role band (header above its lanes; height = layout.ts BAND_HEAD_H) */
 
 .role-band { position: relative; height: 100%; box-sizing: border-box; display: flex; align-items: center; gap: var(--space-3); padding: 14px var(--space-6) 0 0; border-top: 1px dashed var(--border-strong); }
 .role-band__tag {
@@ -150,7 +150,7 @@ body.is-dragging-node, body.is-dragging-node * { cursor: grabbing !important; us
 .board-canvas[data-tier="far"] .role-band__title { font-size: calc(var(--text-2xl) * 1.8); }
 .board-canvas[data-tier="far"] .role-band__sub, .board-canvas[data-tier="far"] .role-band__actions { visibility: hidden; }
 
-/* ---------------------------------------------------------------- lane */
+/* Lane */
 
 /* A flow is a tray: its name at the left, its screens lying in it. */
 .lane { position: relative; height: 100%; box-sizing: border-box; }
@@ -185,7 +185,7 @@ body.is-dragging-node, body.is-dragging-node * { cursor: grabbing !important; us
 .board-canvas[data-tier="far"] .section-band :is(.section-band__sub, .section-band__actions) { visibility: hidden; }
 .board-canvas[data-tier="far"] .lane__eyebrow, .board-canvas[data-tier="far"] .lane__failure, .board-canvas[data-tier="far"] .lane__actions { visibility: hidden; }
 
-/* ---------------------------------------------------------------- frontier lane (height = frontier.tsx FRONTIER_LANE_H) */
+/* Frontier lane (height = frontier.tsx FRONTIER_LANE_H) */
 
 .frontier-lane { position: relative; height: 100%; box-sizing: border-box; border: 2px dashed var(--border-strong); border-radius: var(--radius-xl); background: color-mix(in srgb, var(--surface-2) 55%, transparent); }
 .frontier-lane__head { position: relative; width: 300px; padding: var(--space-6) var(--space-4) 0 var(--space-4); box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-2); }
@@ -222,7 +222,7 @@ body.is-dragging-node, body.is-dragging-node * { cursor: grabbing !important; us
 .board-canvas[data-tier="far"] .frontier-lane__title { font-size: calc(var(--text-3xl) * 1.6); }
 .board-canvas[data-tier="far"] .frontier-lane__actions, .board-canvas[data-tier="far"] .frontier-card__reason, .board-canvas[data-tier="far"] .frontier-card__meta { visibility: hidden; }
 
-/* ---------------------------------------------------------------- screen node */
+/* Screen node */
 
 .screen-node {
   position: relative; box-sizing: border-box;
@@ -250,7 +250,7 @@ body.is-dragging-node, body.is-dragging-node * { cursor: grabbing !important; us
 .screen-node__title { flex: 1; min-width: 0; font-size: var(--text-lg); letter-spacing: var(--tracking-tight); font-weight: var(--weight-bold); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .screen-node__meta { gap: 4px; overflow: hidden; }
 .screen-node__meta .badge { flex: none; }
-/* role variants: the card's role switcher (decision 9); a role with no shot on the columns shown is greyed out */
+/* role variants: the card's role switcher; a role with no shot on the columns shown is greyed out */
 /* It may shrink (it scrolls sideways) so the badges beside it never push its last roles out of reach. */
 .role-seg { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 1px; padding: 1px; border-radius: var(--radius-pill); background: var(--surface-3); overflow-x: auto; scrollbar-width: none; }
 .role-seg::-webkit-scrollbar { display: none; }
@@ -378,7 +378,7 @@ body.is-dragging-node, body.is-dragging-node * { cursor: grabbing !important; us
 .shot-chip { position: absolute; z-index: 4; top: 8px; right: 8px; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: var(--radius-pill); background: rgb(22 22 26 / 0.82); color: var(--brand-white); font: var(--weight-semibold) var(--text-2xs) / 1 var(--font-sans); }
 /* work pages: below Before | After and Compare */
 .shot-chip--low { top: 42px; }
-/* a role variant that cannot reach the screen: the shot is what that role sees instead (decision 10) */
+/* a role variant that cannot reach the screen: the shot is what that role sees instead */
 .shot-chip--access { right: auto; left: 8px; }
 .board-canvas[data-tier="far"] .shot-fold, .board-canvas[data-tier="far"] .shot-chip, .board-canvas[data-tier="far"] .shot-mark span { display: none; }
 .shot-frame__missing { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: var(--surface-2); color: var(--text-muted); font-size: var(--text-sm); }
@@ -425,7 +425,7 @@ body.is-dragging-node, body.is-dragging-node * { cursor: grabbing !important; us
 .annotations__halo { opacity: 0.6; }
 .annotate-surface { position: absolute; inset: 0; z-index: 5; cursor: crosshair; touch-action: none; border-radius: inherit; outline: 2px dashed color-mix(in srgb, var(--accent) 80%, transparent); outline-offset: -2px; }
 
-/* ---------------------------------------------------------------- pins */
+/* Pins */
 
 .pin {
   position: absolute; z-index: 3; width: var(--pin-size); height: var(--pin-size); margin: 0; padding: 0; border: 0; background: none; cursor: pointer;
@@ -464,7 +464,7 @@ body.is-dragging-node, body.is-dragging-node * { cursor: grabbing !important; us
   100% { box-shadow: 0 0 0 12px color-mix(in srgb, var(--status-needs-solid) 0%, transparent); }
 }
 
-/* ---------------------------------------------------------------- sticky notes */
+/* Sticky notes */
 
 .note {
   width: 220px; min-height: 90px; box-sizing: border-box; padding: 12px 14px 10px; border-radius: var(--note-radius);
@@ -484,7 +484,7 @@ body.is-dragging-node, body.is-dragging-node * { cursor: grabbing !important; us
 .note--working { outline: 2px solid var(--status-agent-solid); outline-offset: 2px; }
 .note--try { outline: 2px solid var(--status-iteration-solid); outline-offset: 2px; }
 
-/* ---------------------------------------------------------------- edges */
+/* Edges */
 
 .step-edge__path { stroke: var(--board-arrow); stroke-width: var(--board-arrow-width); }
 .step-edge__head { fill: var(--board-arrow); }
@@ -496,7 +496,7 @@ body.is-dragging-node, body.is-dragging-node * { cursor: grabbing !important; us
 }
 .board-canvas[data-tier="far"] .step-edge__label { display: none; }
 
-/* ---------------------------------------------------------------- floating tools */
+/* Floating tools */
 
 .board-zoom, .board-mode {
   position: absolute; z-index: var(--z-tools); display: flex; align-items: center; gap: 2px;
@@ -548,7 +548,7 @@ body.is-dragging-node, body.is-dragging-node * { cursor: grabbing !important; us
 .board-banner--narrow { background: var(--status-uncommitted-bg); color: var(--status-uncommitted-fg); border-color: var(--status-uncommitted-border); }
 .board-banner--repin { background: var(--status-needs-bg); color: var(--status-needs-fg); border-color: var(--status-needs-border); }
 .board-banner--task { background: var(--status-iteration-bg); color: var(--status-iteration-fg); border-color: var(--status-iteration-border); }
-/* a merge suggestion (role variants, decision 12): calm, it is a hint */
+/* a merge suggestion: calm, it is a hint */
 .board-banner__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .board-banner__more { color: var(--text-muted); font-weight: var(--weight-regular); }
 @keyframes board-drop { from { opacity: 0; transform: translate(-50%, -6px); } }
@@ -582,7 +582,7 @@ body.is-dragging-node, body.is-dragging-node * { cursor: grabbing !important; us
 .tt-banner__back:hover { filter: brightness(1.08); }
 .tt-banner__back:focus-visible { outline: none; box-shadow: var(--focus-ring-shadow); }
 
-/* ---------------------------------------------------------------- floating panel (composer / thread) */
+/* Floating panel (composer / thread) */
 
 .float-panel {
   position: absolute; z-index: var(--z-popover); display: flex; flex-direction: column; overflow: hidden;
@@ -657,7 +657,7 @@ body.is-dragging-node, body.is-dragging-node * { cursor: grabbing !important; us
 .board-link:hover { color: var(--link-hover); text-decoration: underline; }
 .board-link:focus-visible { outline: none; box-shadow: var(--focus-ring-shadow); border-radius: 4px; }
 
-/* ---------------------------------------------------------------- thread */
+/* Thread */
 
 .thread { display: flex; flex-direction: column; min-height: 0; max-height: inherit; }
 .float-panel .thread { max-height: inherit; }
@@ -739,7 +739,7 @@ body.is-dragging-node, body.is-dragging-node * { cursor: grabbing !important; us
 .lightbox__img { display: block; max-width: 100%; max-height: 72vh; margin: 0 auto; border-radius: 8px; }
 .lightbox__frame .annotations { position: absolute; inset: 0; width: 100%; height: 100%; }
 
-/* ---------------------------------------------------------------- side panels */
+/* Side panels */
 
 .side-panel { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 .side-panel__head { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); padding: var(--space-3) var(--space-4) var(--space-2); }
@@ -810,7 +810,7 @@ body.is-dragging-node, body.is-dragging-node * { cursor: grabbing !important; us
 .t-item__meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--text-xs); color: var(--text-muted); }
 .t-item__time { margin-left: auto; }
 
-/* ---------------------------------------------------------------- branch panel */
+/* Branch panel */
 
 .branch-panel { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3) var(--space-4) var(--space-4); }
 .branch-panel__head { display: flex; align-items: center; gap: 8px; }
@@ -840,7 +840,7 @@ body.is-dragging-node, body.is-dragging-node * { cursor: grabbing !important; us
 .mini-screen__img img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
 .mini-screen__title { font-size: var(--text-xs); font-weight: var(--weight-semibold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
 
-/* ---------------------------------------------------------------- time travel panel */
+/* Time travel panel */
 
 .tt-panel { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); }
 .tt-panel__custom { display: flex; gap: 6px; align-items: flex-end; }
@@ -868,7 +868,7 @@ body.is-dragging-node, body.is-dragging-node * { cursor: grabbing !important; us
 .new-flow__model { display: flex; align-items: center; gap: var(--space-2); }
 .new-flow__label { font-size: var(--text-sm); color: var(--text-muted); font-weight: var(--weight-medium); }
 
-/* ---------------------------------------------------------------- version viewer */
+/* Version viewer */
 
 .vv-scrim { position: fixed; inset: 0; z-index: var(--z-viewer); background: var(--scrim-strong); animation: board-fade var(--duration-base) var(--ease-out); }
 .vv {
@@ -954,7 +954,7 @@ body.is-dragging-node, body.is-dragging-node * { cursor: grabbing !important; us
 .vv--phone .vv__strips { padding: var(--space-2) var(--space-3) calc(var(--space-3) + env(safe-area-inset-bottom)); }
 @keyframes board-sheet-in { from { transform: translateY(100%); } }
 
-/* ---------------------------------------------------------------- compare refs */
+/* Compare refs */
 
 .cmp { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .cmp__bar { flex: none; display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; padding: 8px var(--space-4); background: var(--status-agent-bg); color: var(--status-agent-fg); border-bottom: 1px solid var(--status-agent-border); font-size: var(--text-md); }
@@ -982,13 +982,13 @@ body.is-dragging-node, body.is-dragging-node * { cursor: grabbing !important; us
 .cmp-thumb__none { font-size: var(--text-xs); color: var(--text-faint); }
 .cmp-thumb figcaption { font: var(--weight-medium) var(--text-xs) / 1.2 var(--font-mono); color: var(--text-muted); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* ---------------------------------------------------------------- loading */
+/* Loading */
 
 .board-skeleton { padding: var(--space-8) var(--space-6); display: flex; flex-direction: column; gap: var(--space-3); overflow: hidden; }
 .board-skeleton__lane { display: flex; gap: var(--space-8); margin-top: var(--space-8); }
 .board-skeleton__head { width: 240px; flex: none; display: flex; flex-direction: column; gap: var(--space-2); }
 
-/* ---------------------------------------------------------------- phone */
+/* Phone */
 
 @media (max-width: 760px) {
   .board-zoom, .board-mode { display: none; }
@@ -1013,7 +1013,7 @@ body.is-dragging-node, body.is-dragging-node * { cursor: grabbing !important; us
   .pin--needs::after, .c-item--working::before, .shot-frame__viewport.is-loading .shot-frame__clip, .screen-node__arrive { animation: none; }
 }
 
-/* ---------------------------------------------------------------- phone top bar (icon buttons) */
+/* Phone top bar (icon buttons) */
 
 .branch-btn--icon { position: relative; width: var(--control-h-sm); padding: 0; justify-content: center; }
 .branch-btn__dot { position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: var(--radius-pill); background: var(--status-uncommitted-border); box-shadow: 0 0 0 2px var(--surface); }
@@ -1080,7 +1080,7 @@ body.is-dragging-node, body.is-dragging-node * { cursor: grabbing !important; us
 .memory__new { padding: var(--space-3); border: 1px dashed var(--border); border-radius: var(--radius-md); }
 .memory__actions { display: flex; gap: var(--space-2); align-items: center; }
 
-/* ---------------------------------------------------------------- task bar (Ask T3) */
+/* Task bar (Ask T3) */
 
 /* The dock takes the bottom centre; the move / comment toggle moves to the bottom left. */
 /* With the task bar, the mode switch moves to the left corner and drops its hint, so the pill fits
@@ -1221,7 +1221,7 @@ body.is-dragging-node, body.is-dragging-node * { cursor: grabbing !important; us
 .heal-chip { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: var(--radius-pill); font: var(--weight-semibold) var(--text-2xs) / 1 var(--font-sans); background: var(--status-agent-bg); color: var(--status-agent-fg); border: 1px solid var(--status-agent-border); }
 .heal-chip--off { background: var(--status-error-bg); color: var(--status-error-fg); border-color: var(--status-error-border); }
 
-/* ---------------------------------------------------------------- View popover (top bar) */
+/* View popover (top bar) */
 
 .view-menu { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-2); }
 .view-menu__group { display: flex; flex-direction: column; gap: 4px; min-width: 0; }

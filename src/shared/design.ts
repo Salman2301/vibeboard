@@ -1,10 +1,10 @@
-// The design canvas's document model (docs/plans/design-canvas.md): frames (artboards for web and mobile screens) that
+// The design canvas's document model: frames (artboards for web and mobile screens) that
 // hold a tree of nodes, each node an HTML element with a whitelisted inline style. The canvas renders the tree as real
 // DOM, the AI designer writes it as HTML (src/shared/design-html.ts parses that), and Build hands the exported HTML to
 // a coding agent. Shared by the daemon and the web app: pure, no Node imports, only erasable TypeScript.
 import type { Id, ISODate, ModelSelection, RuntimeMode } from "./types.ts";
 
-// ---------------------------------------------------------------- devices
+// Devices
 
 /** What a frame is designed for. Web frames build into a Playwright app, ios/android frames into a Maestro app. */
 export type DesignPlatform = "web" | "ios" | "android";
@@ -54,7 +54,7 @@ export function defaultDevice(platform: DesignPlatform): DesignDevice {
   return DESIGN_DEVICES.find((d) => d.platform === platform) as DesignDevice;
 }
 
-// ---------------------------------------------------------------- nodes
+// Nodes
 
 /**
  * box: a container (div, section, button, nav…), also rectangles and ellipses drawn with the shape tools.
@@ -176,7 +176,7 @@ export interface DesignNode {
   component?: string | null;
 }
 
-// ---------------------------------------------------------------- frames
+// Frames
 
 /** screen: a screen of an app (Build builds these). component: a reusable piece. note: a canvas-only board (not built). */
 export type DesignFrameKind = "screen" | "component" | "note";
@@ -233,7 +233,7 @@ export interface DesignFrame {
 /** What a client sends to create or replace a frame: the daemon owns version, timestamps, updatedBy and build. */
 export type DesignFrameInput = Omit<DesignFrame, "id" | "version" | "createdAt" | "updatedAt" | "updatedBy" | "build"> & { id?: string };
 
-// ---------------------------------------------------------------- API
+// API
 
 /** GET /api/p/:project/design (viewer). */
 export interface DesignDoc {
@@ -333,7 +333,7 @@ export interface DesignFrameExport {
   version: number;
 }
 
-// ---------------------------------------------------------------- limits
+// Limits
 
 export const MAX_FRAMES = 300;
 export const MAX_NODES_PER_FRAME = 5000;
@@ -353,7 +353,7 @@ export const MAX_FRAME_SIZE = 20_000;
 /** Canvas coordinates stay within this many px of the origin. */
 export const MAX_CANVAS_COORD = 1_000_000;
 
-// ---------------------------------------------------------------- ids and names
+// Ids and names
 
 export const FRAME_ID_PATTERN = /^frm_[a-z0-9]{8,24}$/;
 export const NODE_ID_PATTERN = /^(n|frm)_[a-z0-9]{8,24}$/;
@@ -394,7 +394,7 @@ export function uniqueScreenId(base: string, taken: ReadonlySet<string>): string
   }
 }
 
-// ---------------------------------------------------------------- tree helpers
+// Tree helpers
 
 /** Every node of the tree, depth first, parents before children, with its parent (null for the root). */
 export function* walkNodes(root: DesignNode, parent: DesignNode | null = null): Generator<{ node: DesignNode; parent: DesignNode | null; depth: number }> {

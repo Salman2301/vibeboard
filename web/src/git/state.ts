@@ -165,7 +165,7 @@ async function undoDiscard(slug: string, pageId: string, undo: DiscardUndo): Pro
   else toast.success(lastLine(r.output) || "Put back");
 }
 
-// ---------------------------------------------------------------- the hook
+// The hook
 
 export interface GitWork {
   slug: string;

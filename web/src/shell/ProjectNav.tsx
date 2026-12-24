@@ -380,7 +380,7 @@ function WorkItem({ slug, page, task, active, owner, tree }: { slug: string; pag
   );
 }
 
-// ---------------------------------------------------------------- footer
+// Footer
 
 function setupLink(setup: ProjectSetup | null): { label: string; badge: ReactNode } {
   if (!setup) return { label: "Setup", badge: null };

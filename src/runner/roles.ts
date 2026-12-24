@@ -1,4 +1,4 @@
-// Role variants in a run (docs/plans/screen-flows-and-store.md, decisions 9-10). A flow that signs in as exactly
+// Role variants in a run. A flow that signs in as exactly
 // one role (its base) can run as another role R without an edit: R's email and password go under the base's
 // <BASE>_EMAIL / <BASE>_PASSWORD names, with VIBEBOARD_ROLE=R. A run is a series of passes:
 //   main     the flows as their screens' primary role, on every capture device (these feed flow health)
@@ -87,7 +87,7 @@ export function passEnv(env: Record<string, string>, pass: RolePass): Record<str
 export type VariantResult = "ok" | "no-access" | "broken" | "not-run";
 
 /**
- * Decide a failed variant run (decision 10). It is "no access" when the flow's expectAccess() fired (the outcome's
+ * Decide a failed variant run. It is "no access" when the flow's expectAccess() fired (the outcome's
  * access, from the "vibeboard-access" annotation), or, for a flow that never calls expectAccess, when its primary
  * run passed in this capture and the failure left a screenshot. Then the failure screenshot becomes the target
  * screen's shot with access "none" and the outcome counts as passed. A flow that calls expectAccess but failed

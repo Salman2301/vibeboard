@@ -98,7 +98,7 @@ export const PROVIDERS: Record<ActiveProvider, ProviderSpec> = {
 const UNKNOWN_FLAG = /unknown flag|flag provided but not defined|unknown shorthand flag/i;
 const OUTPUT_LINES_KEPT = 60;
 
-// ------------------------------------------------------------------ URL parsing
+// URL parsing
 
 /** https://<words>.trycloudflare.com from cloudflared's banner (never its API host). */
 export function parseCloudflaredUrl(output: string): string | null {
@@ -194,7 +194,7 @@ function zrokShares(json: string): ZrokShare[] {
   }
 }
 
-// ------------------------------------------------------------------ the process
+// The process
 
 /** off → starting → up | failed; stop() always returns to off. */
 export class TunnelManager {

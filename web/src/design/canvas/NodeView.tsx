@@ -1,4 +1,4 @@
-// Renders a design node tree as real DOM (decision 1 of docs/plans/design-canvas.md: flexbox is auto layout, what you
+// Renders a design node tree as real DOM (flexbox is auto layout, what you
 // see is what the HTML export shows). One memoized component per node: thanks to structural sharing in the store,
 // an edit re-renders only the path from the frame's root to the changed node. Every element carries data-nid (hit
 // testing and measuring) and is inert: no focus, no links, no form submits. Hidden nodes are not drawn; locked nodes

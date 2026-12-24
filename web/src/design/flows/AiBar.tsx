@@ -1,4 +1,4 @@
-// The AI designer bar (docs/plans/design-canvas.md, "AI bar"), floating at the bottom centre of the canvas: a prompt,
+// The AI designer bar, floating at the bottom centre of the canvas: a prompt,
 // the platform (iOS, Android, Web) and device, the model, and frames attached to rework (the selection, or "Ask AI to
 // change this" from the context menu). Generate starts a `design` thread; the bar then follows it: its live line, its
 // last message, how long it has run, and Open thread. While T3 is not connected the thread waits in the outbox and the

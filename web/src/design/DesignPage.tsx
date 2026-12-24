@@ -1,4 +1,4 @@
-// The design canvas page (/p/:slug/design, docs/plans/design-canvas.md "The editor"): the shell's 44px top bar with
+// The design canvas page (/p/:slug/design): the shell's 44px top bar with
 // the tools in the middle and zoom, save state, Play and Build on the right; a resizable left panel (layers), the
 // canvas, a resizable right panel (inspector), the floating AI bar, the context menu and the flows' overlays.
 // Loading, error and empty states live here. Phones (flows/PhoneLayout.tsx) get the canvas full screen, Play and
@@ -64,7 +64,7 @@ function useViewportPersistence(slug: string): void {
   }, [slug]);
 }
 
-// ---------------------------------------------------------------- resizable side panels
+// Resizable side panels
 
 function useSideWidth(key: string, def: number, min: number, max: number): [number, (w: number, persist?: boolean) => void] {
   const storage = `vibeboard:design:${key}-w`;
@@ -125,7 +125,7 @@ function SideHandle({ side, width, onWidth, label }: { side: "left" | "right"; w
   );
 }
 
-// ---------------------------------------------------------------- empty state
+// Empty state
 
 const PRESETS: { label: string; device: string; icon: IconName }[] = [
   { label: "iPhone", device: "iphone-16-pro", icon: "phone" },
@@ -164,7 +164,7 @@ function EmptyCanvas() {
   );
 }
 
-// ---------------------------------------------------------------- page
+// Page
 
 export function DesignPage({ project }: { project: string }) {
   const viewer = useViewer();

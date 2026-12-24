@@ -138,7 +138,7 @@ export function framesInOrder(s: Pick<DesignState, "frames" | "order"> = getDesi
   return out;
 }
 
-// ---------------------------------------------------------------- doc listeners (sync)
+// Doc listeners (sync)
 
 /** Called after every local doc change with the frames that changed and the ones that were deleted. */
 type DocListener = (changed: string[], deleted: string[]) => void;
@@ -155,7 +155,7 @@ function diffDocs(a: Doc, b: Doc): { changed: string[]; deleted: string[] } {
   return { changed, deleted };
 }
 
-// ---------------------------------------------------------------- history
+// History
 
 interface Snapshot extends Doc {
   selection: string[];

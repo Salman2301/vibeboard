@@ -1,5 +1,5 @@
 // A page's git panel. The checkout its actions run in is the newest live task's worktree (work pages), else
-// the page's own vibeboard worktree. Actions (DESIGN-pages §8.1, §8.4, §8.7): fetch (remote-tracking refs only),
+// the page's own vibeboard worktree. Actions: fetch (remote-tracking refs only),
 // update (page worktree → pageCheckout, task → the rebase prompt), a vibeboard stash of a task worktree at
 // refs/vibeboard/pages/<page>/stash/<n> (never `git stash`: refs/stash is shared by every worktree), unstash, and
 // ff-base after a merge on GitHub. Plus the read-only file explorer: changed files, diffs, tree and file
@@ -44,7 +44,7 @@ function setHeld(ctx: Ctx, taskId: Id, held: boolean): void {
   else ctx.db.prepare("DELETE FROM kv WHERE key = ?").run(heldKey(taskId));
 }
 
-// ------------------------------------------------------------------ where a page's git lives
+// Where a page's git lives
 
 /** Where a page's git lives: what where() answers (checkout.ts workTree() builds on it). */
 export interface PageWhere {
@@ -110,7 +110,7 @@ export function stashRefusal(project: Project, task: Task): string | null {
   return null;
 }
 
-// ------------------------------------------------------------------ info
+// Info
 
 export async function pageGitInfo(ctx: Ctx, project: Project, page: Page): Promise<PageGitInfo> {
   const w = await where(ctx, project, page);
@@ -173,7 +173,7 @@ async function listStashes(root: string, pageId: Id): Promise<PageGitInfo["stash
     .sort((a, b) => Number(b.ref.slice(prefix.length)) - Number(a.ref.slice(prefix.length)));
 }
 
-// ------------------------------------------------------------------ actions
+// Actions
 
 const queues = new Map<string, Promise<unknown>>();
 
@@ -204,7 +204,7 @@ export async function pageGitAction(ctx: Ctx, project: Project, page: Page, acti
       await serial(page.id, async () => unstash(ctx, project, page, await where(ctx, project, page)));
       break;
     case "ff-base":
-      // Only to bring in this page's own merge (§8.7); otherwise it would move a base branch the page never changed.
+      // Only to bring in this page's own merge; otherwise it would move a base branch the page never changed.
       if (page.pr?.state !== "merged" && page.status !== "merged") {
         throw new HttpError(409, "Fast-forward is for after this page's pull request merged on GitHub.", "not_merged");
       }
@@ -374,7 +374,7 @@ async function ffBase(ctx: Ctx, project: Project, w: PageWhere): Promise<void> {
   ctx.log.info("pages: fast-forwarded the base branch", { projectId: project.id, base, from: local, to: remote, via: checkout ? "ff-only" : "update-ref" });
 }
 
-// ------------------------------------------------------------------ files
+// Files
 
 interface PageHead {
   w: PageWhere;
@@ -557,7 +557,7 @@ export async function pageFile(ctx: Ctx, project: Project, page: Page, path: str
   return { path: rel, content: binary ? "" : bytes.toString("utf8"), binary, truncated: size > MAX_FILE_BYTES };
 }
 
-// ------------------------------------------------------------------ commit graph
+// Commit graph
 
 const GRAPH_LIMIT = 80;
 const GRAPH_MAX = 300;
@@ -768,7 +768,7 @@ async function commitSha(cwd: string, sha: string): Promise<string> {
   return full;
 }
 
-// ------------------------------------------------------------------ editor and refs
+// Editor and refs
 
 /**
  * Open a file (or folder) through T3's shell.openInEditor. A relative path is taken from the page's checkout
@@ -816,7 +816,7 @@ export async function gitRefs(ctx: Ctx, project: Project, query?: string | null)
   return refs;
 }
 
-// ------------------------------------------------------------------ helpers
+// Helpers
 
 /**
  * True for a path part that is, or that a file system may fold onto, `.git`: any case, Unicode-compatible forms,

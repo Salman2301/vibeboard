@@ -1,4 +1,4 @@
-// Git recovery shapes (docs/plans/core-flow-redesign.md, decisions 25 to 28): why a pull failed, how it may be retried,
+// Git recovery shapes: why a pull failed, how it may be retried,
 // how far a merge or rebase has come, which side is which, and what Fix with AI is asked to fix.
 
 /** Why a pull failed, decided from the repository's state first and from git's English text only for auth and network. */

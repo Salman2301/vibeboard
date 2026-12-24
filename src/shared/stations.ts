@@ -55,8 +55,10 @@ export interface StationView {
 
 /** The project's local stack (Docker), as every station of the project sees it. */
 export interface StationStack {
-  /** off: the project has no stack, or captures do not use it. */
-  /** unknown: Docker runs but does not answer, so whether the stack is up cannot be told (no Start: it would hang too). */
+  /**
+   * off: the project has no stack, or captures do not use it. unknown: Docker runs but does not answer, so whether the
+   * stack is up cannot be told (no Start: it would hang too).
+   */
   state: "up" | "partial" | "down" | "starting" | "off" | "no-docker" | "unknown";
   text: string;
   services: { name: string; state: string; port: number | null }[];
@@ -90,7 +92,7 @@ export interface TaskDesk {
 /** "Station 2". */
 export const stationName = (n: number): string => `Station ${n}`;
 
-// ------------------------------------------------------------ the daemon's side (src/runner/stations.ts)
+// The daemon's side (src/runner/stations.ts)
 
 /** Where a thread is: in a station, or parked from it. Kept in kv `station:<taskId>`. */
 export interface StationRecord {

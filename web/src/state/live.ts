@@ -11,7 +11,7 @@ import { applyTheme } from "./theme";
 import { refreshBoardItemsOf, refreshDesignOf } from "../board/itemsStore";
 import { designChanged } from "../design/sync";
 
-// ---------------------------------------------------------------- debounce per key
+// Debounce per key
 
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 function debounce(key: string, ms: number, fn: () => void): void {
@@ -70,7 +70,7 @@ function refreshPages(projectId: Id): void {
   });
 }
 
-// ---------------------------------------------------------------- notifications
+// Notifications
 
 const KIND_TONE: Record<AppNotification["kind"], ToastTone> = {
   iteration: "try",
@@ -101,7 +101,7 @@ function showNotification(n: AppNotification): void {
   }
 }
 
-// ---------------------------------------------------------------- the reducer
+// The reducer
 
 /** For guests, drop comments they may not see (defensive: the server filters too). */
 function visibleToViewer(c: Comment): boolean {
@@ -253,7 +253,7 @@ export function applyEvent(e: VibeBoardEvent): void {
   }
 }
 
-// ---------------------------------------------------------------- connection
+// Connection
 
 let stopFn: (() => void) | null = null;
 

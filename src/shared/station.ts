@@ -1,6 +1,6 @@
 /**
- * The station: the one live line a thread shows (decision 4 of docs/plans/core-flow-redesign.md), and the warm
- * checkouts' readiness (decision 38). Computed by the daemon (src/tasks/station.ts, src/runner/prewarm.ts).
+ * The station: the one live line a thread shows, and the warm
+ * checkouts' readiness. Computed by the daemon (src/tasks/station.ts, src/runner/prewarm.ts).
  */
 import type { TaskDesk } from "./stations.ts";
 import type { Platform } from "./types.ts";

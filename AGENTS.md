@@ -7,10 +7,10 @@ should start with [README.md](README.md) and [CONTRIBUTING.md](CONTRIBUTING.md);
 ## What vibeboard is
 
 A local daemon plus a React web app. For each registered git repository ("project") it runs the project's e2e
-flows (Playwright for web, Maestro for iOS), lays every screenshot out as a board of user flows, and ties each
-screenshot to the git state it was taken at. A comment pinned on a screen becomes a [T3 Code](https://t3.codes)
-thread; when the thread's turn ends, the flows run again from its checkout and the result shows as a *try* next
-to the screen. Everything the app can do is also exposed over MCP.
+flows (Playwright for web, Maestro for iOS and Android), lays every screenshot out as a board of user flows, and
+ties each screenshot to the git state it was taken at. A comment pinned on a screen becomes a
+[T3 Code](https://t3.codes) thread; when the thread's turn ends, the flows run again from its checkout and the
+result shows as a *try* next to the screen. Everything the app can do is also exposed over MCP.
 
 Words used throughout the code (see the Nouns table in `docs/DESIGN.md`): project, app, flow, screen, shot,
 version, run, station, table, try, guest.
@@ -25,6 +25,7 @@ version, run, station, table, try, guest.
 | `src/board/` | Projects, git state, the board (lanes, screens, versions), board items, design tab, element maps |
 | `src/runner/` | Runs flows: queue, tables, dev servers, Playwright and Maestro runners, stations and warm sessions, log redaction |
 | `src/tasks/`, `src/t3/` | Comment → T3 thread → try → apply; the T3 Code client (RPC, wire types) |
+| `src/design/` | The design canvas: frames on disk, the AI designer and build threads |
 | `src/comments/` | Comments, pins, mentions, attachments, visibility |
 | `src/pages/` | Branch/page lenses, the Git panel, code view, worktrees |
 | `src/setup/`, `src/localenv/` | Project setup and onboarding; local databases and services (Docker) |
@@ -61,7 +62,6 @@ pnpm test:e2e       # vibeboard's own flows against a seeded, isolated instance 
 
 - One test file: `node --test test/unit/runner/redact.test.ts`. Filter by name with `--test-name-pattern`.
 - There is no build step for the daemon: Node runs the `.ts` sources directly with type stripping.
-- `pnpm test:integration` exists but there is no `test/integration/` folder yet.
 - CI (`.github/workflows/ci.yml`) runs install, typecheck, build and the unit tests on Ubuntu for every PR.
   Run the same before you push.
 - To run the app without touching real data, set `VIBEBOARD_HOME` to a temporary folder. The default home is
@@ -73,8 +73,10 @@ pnpm test:e2e       # vibeboard's own flows against a seeded, isolated instance 
   properties. Imports use the `.ts` extension and `import type` for types (`verbatimModuleSyntax`).
 - **ESM only**, Node built-ins with the `node:` prefix. Prefer the standard library over new dependencies;
   the daemon's runtime dependencies are few on purpose.
-- **A header comment on every file** says what it is for, in plain sentences. Doc comments on exported
-  functions say what they return or guarantee, not how.
+- **Comments say what the code cannot.** A short header says what a file is for; doc comments on exported
+  functions say what they return or guarantee, not how. Comment invariants and non-obvious reasons. Do not
+  restate a name or a signature, list a file's functions, cite plan steps or decision numbers, or draw banner
+  lines. If a comment only explains a name, rename instead.
 - **Tests** use `node:test` and `node:assert/strict`. Test names are sentences describing the behaviour. Use
   `createTestCtx()` / `createTempRepo()` from `test/helpers/ctx.ts` and `isolateGit()` from
   `test/helpers/git.ts`; never touch the real `~/.vibeboard` or a real repo. Add or update a test with every
@@ -101,6 +103,12 @@ pnpm test:e2e       # vibeboard's own flows against a seeded, isolated instance 
   `web/` or `src/`, stop it before the next capture.
 - `vibeboard.config.json` at the root is vibeboard's own project config (its e2e flows), not an example.
 - Captured screenshots must stay deterministic: e2e flows paint over SHAs, paths and times before a `shot()`.
+- The CSP in `src/daemon/static.ts` allows the inline theme script in `web/index.html` by its SHA-256 hash. Change
+  the script and you must update the hash.
+- Guests see projections of tasks, runs and comments (`forViewer`, `runForGuest`). A new field must be projected
+  in the REST routes and in the SSE stream (`src/daemon/sse.ts`) alike, or it leaks to guests.
+- `src/board/pixels.wasm` is built from `native/pixels/`. Change the Rust only with the `wasm32-unknown-unknown`
+  target installed, and commit the rebuilt `.wasm` with it.
 
 ## Pull requests
 

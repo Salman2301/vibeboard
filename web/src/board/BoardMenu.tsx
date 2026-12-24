@@ -1,4 +1,4 @@
-// The board menu (docs/plans/design-system-and-menus.md, decision 7): right-click the empty whiteboard (or a lane's
+// The board menu: right-click the empty whiteboard (or a lane's
 // background) to add an image, a text block, a sticky or a label where you clicked, paste, annotate (draw), write a board note,
 // recapture everything or fit the board. What is offered comes from menus.ts boardActions; guests get Comment here
 // (when their link may comment) and Fit. Rendered once per board by BoardMenuHost, at the pointer.

@@ -1,4 +1,4 @@
-// HTTP routes of git recovery (docs/plans/core-flow-redesign.md, API): continue, skip or abort a stopped operation, take
+// HTTP routes of git recovery: continue, skip or abort a stopped operation, take
 // a side of one conflicted file, track an upstream, and Fix with AI. All owner-only (the router's default access), on
 // the page's checkout (the client names the page, never a path). Registered from the pages module.
 import type { Ctx, Router } from "../core/context.ts";

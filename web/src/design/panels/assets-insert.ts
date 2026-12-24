@@ -1,4 +1,4 @@
-// Putting assets on the canvas (docs/plans/design-canvas.md, "Left panel"): UI kit pieces, templates, icons,
+// Putting assets on the canvas: UI kit pieces, templates, icons,
 // project components and project tokens. A click inserts into the selected frame or box (centred), else the frame at
 // the canvas centre, else a new frame sized for the piece; a drag from the Assets panel drops at the pointer
 // (useAssetDrop). Bars stretch to the box's width and dock to its top or bottom edge. One undo step each.

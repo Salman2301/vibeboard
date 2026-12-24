@@ -91,7 +91,7 @@ export function frontierNodes(board: Board, place: (app: string, role: string) =
   return nodes;
 }
 
-// ---------------------------------------------------------------- view
+// View
 
 const SOURCE_LABEL: Record<FrontierItem["source"], string> = { init: "From setup", agent: "Found by T3", link: "Linked", owner: "Added by you" };
 

@@ -1,4 +1,4 @@
-// Open a screen to test it (docs/DESIGN-pages.md §9): a run with trigger "open" replays one flow up to
+// Open a screen to test it: a run with trigger "open" replays one flow up to
 // one screen, then holds its table, its dev servers and the app for the owner until Done testing, the
 // browser window closing, or idle. Nothing it does reaches the board: no shots, no flow health, no requeue.
 //   Web: Playwright headed with VIBEBOARD_OPEN_AT; the shot runtime holds the test at that screenshot and
@@ -32,7 +32,7 @@ const STOP_GRACE_MS = 4000;
 /** The replay is bounded by the run's timeout; a held session only by idle (and this, for setTimeout's sake). */
 export const OPEN_MAX_MS = 24 * 60 * 60_000;
 
-// ------------------------------------------------------------------ what to open
+// What to open
 
 /** Which copy of a screen to open: the page the card is on, the side of a work page, or a given flow. */
 export interface OpenScreenInput {
@@ -86,7 +86,7 @@ export function openTarget(db: DatabaseSync, runId: Id): OpenTarget | null {
   return { screenId: target.screenId, shot: target.shot, ...(typeof target.device === "string" && target.device ? { device: target.device } : {}), ...role, ...title, ...warm };
 }
 
-// ------------------------------------------------------------------ scoped captures: stop after the asked screens
+// Scoped captures: stop after the asked screens
 
 const stopKey = (runId: Id): string => `run-stop:${runId}`;
 
@@ -125,7 +125,7 @@ export function cutForStop(jobs: FlowJob[], names: Map<string, string[]>, dir: s
   });
 }
 
-// ------------------------------------------------------------------ Maestro: the flow cut at the screenshot
+// Maestro: the flow cut at the screenshot
 
 export interface CutFlow {
   /** The copy: the header (appId, env, onFlowStart) and the steps up to the screenshot, paths made absolute. */
@@ -237,7 +237,7 @@ function describeStep(command: Command): string {
   return key === "runFlow" ? "an inline runFlow block" : `a ${key} block`;
 }
 
-// ------------------------------------------------------------------ the hold
+// The hold
 
 /**
  * A held session's state: whether the app is at the screen, when the owner last used it, and how it
@@ -319,7 +319,7 @@ export function idleCheckEvery(idleMs: number): number {
 
 const ENDED: Record<OpenEnd, string> = { done: "done testing", closed: "the browser was closed", idle: "idle" };
 
-// ------------------------------------------------------------------ the session
+// The session
 
 export interface OpenSessionInput {
   state: ActiveRun;

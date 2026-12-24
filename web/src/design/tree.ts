@@ -1,4 +1,4 @@
-// Pure helpers on the canvas document (docs/plans/design-canvas.md, "The editor"): find a node and its parent in a
+// Pure helpers on the canvas document: find a node and its parent in a
 // frame through a per-root index (cached by object identity, so it is rebuilt only for frames that changed), and edit
 // trees with structural sharing (only the path from the root to an edited node is copied; untouched subtrees keep
 // their identity, which is what lets the canvas skip re-rendering them).

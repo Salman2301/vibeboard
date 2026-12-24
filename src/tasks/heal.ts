@@ -74,7 +74,7 @@ export class Healer {
     };
   }
 
-  // ------------------------------------------------------------ automatic
+  // Automatic
 
   /** A task turned failed (or its thread errored after a try): schedule a heal when allowed. */
   onFailed(row: TaskRow): void {
@@ -147,7 +147,7 @@ export class Healer {
     this.#timers.delete(taskId);
   }
 
-  // ------------------------------------------------------------ by hand
+  // By hand
 
   async heal(taskId: Id, input: { request?: string | null }, by: Author): Promise<Task> {
     const core = this.#core;

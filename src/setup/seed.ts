@@ -292,7 +292,7 @@ export class SeedService {
   }
 }
 
-// ------------------------------------------------------------ HTTP (owner only)
+// HTTP (owner only)
 
 async function jsonBody(rc: RequestCtx): Promise<Record<string, unknown>> {
   const body = await rc.body<unknown>();
@@ -318,7 +318,7 @@ export function registerSeedRoutes(router: Router, seed: SeedService): void {
   });
 }
 
-// ------------------------------------------------------------ MCP
+// MCP
 
 export function registerSeedMcp(mcp: McpRegistry, seed: SeedService): void {
   mcp.tool({

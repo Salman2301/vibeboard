@@ -1,4 +1,4 @@
-// HTTP routes of the code viewer (docs/plans/git-and-code.md, API; step B2): read a file of the page's checkout, save
+// HTTP routes of the code viewer: read a file of the page's checkout, save
 // it (PUT, compare-and-swap; 409 file_changed carries `details: CodeConflict`), find a component's definitions and
 // refine an element map's site for opening (code.ts). All owner-only (the router's default access): they read and
 // write code and paths. The client names the page, never a checkout path; the PUT is CSRF-checked by the daemon like

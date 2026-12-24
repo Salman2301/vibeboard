@@ -62,7 +62,7 @@ export function useProjectId(slug: string | null | undefined): Id | null {
   return useAppStore((s) => (slug ? (s.projects?.find((p) => p.slug === slug)?.id ?? anyBoardOf(s, slug)?.project.id ?? null) : null));
 }
 
-// ---------------------------------------------------------------- global
+// Global
 
 export function useViewer(): Viewer | null {
   return useAppStore((s) => s.viewer);
@@ -128,7 +128,7 @@ export function useShare(): Resource<ShareStatus> {
   return resource(data, useLoadState(keys.share), loadShare);
 }
 
-// ---------------------------------------------------------------- per project
+// Per project
 
 /** The board of a project: the working tree, or a ref (time travel). */
 export function useBoard(slug: string | null | undefined, ref?: string | null): Resource<Board> {

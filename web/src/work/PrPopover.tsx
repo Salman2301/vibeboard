@@ -1,7 +1,7 @@
 // The PR chip of a work page and what it opens: state, checks, review, mergeability, +/-, and the
 // GitHub actions (T3's PR service, else gh): Merge PR on GitHub (confirmed, with a merge method),
-// Mark ready, Update branch. After a merge, the local base branch is behind origin: Fast-forward it
-// (§8.7). "Apply locally" is the task's Apply, in the task drawer.
+// Mark ready, Update branch. After a merge, the local base branch is behind origin: Fast-forward it.
+// "Apply locally" is the task's Apply, in the task drawer.
 import { useState } from "react";
 import type { Page, PrAction, PrDetail } from "../../../src/shared/types";
 import { api } from "../api";

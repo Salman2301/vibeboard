@@ -161,7 +161,7 @@ export class BoardServiceImpl implements BoardService {
     return this.deps.ctx.db;
   }
 
-  // ------------------------------------------------------------ board and screens
+  // Board and screens
 
   /**
    * The working board as the web app reads it: the last one until the database, the checkout's git state, the config or
@@ -299,7 +299,7 @@ export class BoardServiceImpl implements BoardService {
     return [id, ...parseJson<string[]>(row?.aliases, [])];
   }
 
-  // ------------------------------------------------------------ flows
+  // Flows
 
   async syncFlows(projectId: Id, flows: DiscoveredFlow[], proposed?: { taskId: Id; flowIds: string[] }): Promise<Flow[]> {
     const project = this.deps.projects.get(projectId);
@@ -366,7 +366,7 @@ export class BoardServiceImpl implements BoardService {
     this.deps.changed(project, "proposed");
   }
 
-  // ------------------------------------------------------------ role variants (roles.ts, role-merge.ts)
+  // Role variants (roles.ts, role-merge.ts)
 
   rolePlan(projectId: Id, flowIds: string[]): Map<string, FlowRolePlan> {
     const project = this.deps.projects.get(projectId);
@@ -451,7 +451,7 @@ export class BoardServiceImpl implements BoardService {
     return outcome;
   }
 
-  // ------------------------------------------------------------ shots
+  // Shots
 
   private shotRow(shotId: Id): ShotRow {
     const row = get<ShotRow>(this.db, "SELECT * FROM shots WHERE id = ?", shotId);
@@ -576,7 +576,7 @@ export class BoardServiceImpl implements BoardService {
     if (moved.length > 0) this.deps.changed(project, "positions");
   }
 
-  // ------------------------------------------------------------ ingest
+  // Ingest
 
   ingest(input: IngestInput): Promise<IngestResult> {
     // One ingest at a time per project: version numbers and "current" are read then written.
@@ -786,8 +786,8 @@ export class BoardServiceImpl implements BoardService {
   }
 
   /**
-   * Whether the running flow records its shot of an existing screen (ownership: docs/plans/screen-flows-and-store.md,
-   * decision 3). The screen's owner always does, and so does any flow while the owner does not capture the screen:
+   * Whether the running flow records its shot of an existing screen.
+   * The screen's owner always does, and so does any flow while the owner does not capture the screen:
    * it is gone (removed, or never known), quarantined (captures of the screen run another flow that takes it, see
    * flowForScreen) or an imported lane (no file to run). A flow that targets the screen without owning it (a proposed
    * flow, a duplicate target) records only shots that never become the board's (`versioned` false: tries and other
@@ -841,7 +841,7 @@ export class BoardServiceImpl implements BoardService {
     return id;
   }
 
-  // ------------------------------------------------------------ element maps
+  // Element maps
 
   /** What storing a project's maps needs: the sign-in passwords to redact and whether its data is production data. */
   private mapOptions(project: Project, config: VibeBoardConfig | null): { secrets: string[]; productionData: boolean } {
@@ -1068,7 +1068,7 @@ export class BoardServiceImpl implements BoardService {
     };
   }
 
-  // ------------------------------------------------------------ helpers for the git service and the watcher
+  // Helpers for the git service and the watcher
 
   /**
    * Screens whose app inputs or flow watch globs cover any of `files`, and the screens a flow owns when its file or a

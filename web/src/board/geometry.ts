@@ -8,7 +8,7 @@ import { deviceOf, variantKey } from "../../../src/shared/variants.ts";
 import type { AppInfo, BoardScreen, Platform, ShotRef } from "../../../src/shared/types.ts";
 import type { DeviceColumn } from "./devices.ts";
 
-// ---------------------------------------------------------------- node chrome (keep in sync with board.css)
+// Node chrome (keep in sync with board.css)
 
 export const HEADER_H = 58;
 export const SHOT_PAD = 10;
@@ -171,7 +171,7 @@ type GeoScreen = Pick<BoardScreen, "current" | "devices"> & Partial<Pick<BoardSc
 
 /**
  * The shot a device column is sized by: the shot of the role the card shows on that device (its switcher, default
- * the primary role: decision 9), else the primary role's (a pair never captured keeps its column's size), else the
+ * the primary role), else the primary role's (a pair never captured keeps its column's size), else the
  * flow's own role's.
  */
 function sizingShot(s: GeoScreen, stored: string, role: string | null | undefined): ShotRef | null {

@@ -1,4 +1,4 @@
-// The Build dialog (docs/plans/design-canvas.md, "Build dialog"): which screen frames to build (the selected ones,
+// The Build dialog: which screen frames to build (the selected ones,
 // else all of them), each with its screen id and the project app it builds into; UI only or Full stack; notes for the
 // builder; the build annotations found on the frames; the model. Build saves pending edits, renders each frame to a
 // PNG (stored as its snapshot too), uploads the PNGs as attachments and starts the `build` thread. The frames then

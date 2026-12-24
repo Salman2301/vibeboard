@@ -26,7 +26,7 @@ const logo = (size = 56) =>
 
 const TABS: [string, string][] = [["home", "Home"], ["search", "Explore"], ["bell", "Activity"], ["user", "Profile"]];
 
-// ---------------------------------------------------------------- sign in, sign up, onboarding
+// Sign in, sign up, onboarding
 
 const signIn = root(
   "#ffffff",
@@ -100,7 +100,7 @@ const onboarding = root(
   "Onboarding",
 );
 
-// ---------------------------------------------------------------- feed, profile, settings
+// Feed, profile, settings
 
 const post = (initials: string, name: string, meta: string, text: string, from: string, to: string, icon: string, likes: string, comments: string) => `<article data-name="Post" style="display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:20px;background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,0.04)">
   <div style="display:flex;align-items:center;gap:10px">${avatar(initials, 36)}<div style="flex:1;display:flex;flex-direction:column"><p style="font-size:15px;font-weight:600;letter-spacing:-0.2px">${name}</p><p style="font-size:13px;color:${I.secondary}">${meta}</p></div>${ic("more-horizontal", 20, I.gray, 2)}</div>
@@ -184,7 +184,7 @@ const settings = root(
   "Settings",
 );
 
-// ---------------------------------------------------------------- checkout, chat, dashboard, empty
+// Checkout, chat, dashboard, empty
 
 const lineItem = (name: string, meta: string, price: string, from: string, to: string, icon: string) => `<div data-name="${name}" style="display:flex;align-items:center;gap:14px">
   ${picture("64px", "64px", from, to, icon, 14)}

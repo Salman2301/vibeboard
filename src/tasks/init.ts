@@ -1,4 +1,4 @@
-// The init task (project setup, DESIGN-pages §4 and §8.10): read-only, in the main checkout (root mode),
+// The init task (project setup): read-only, in the main checkout (root mode),
 // so its turn end captures nothing. With a setup proposal from the agent it goes to review and the setup to
 // "proposed"; without one to no-changes, and the setup back to "new". So does a failed or discarded init.
 import type { TaskCore } from "./core.ts";

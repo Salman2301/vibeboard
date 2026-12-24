@@ -3,7 +3,7 @@ import type { DatabaseSync, SQLInputValue } from "node:sqlite";
 import { bool, newId, now, parseJson, toJson } from "../core/util.ts";
 import type { Author, GitState, Id, Lease, LeaseHolder, Platform, Run, RunProgress } from "../shared/types.ts";
 
-// ------------------------------------------------------------------ runs
+// Runs
 
 interface RunRow {
   id: string;
@@ -177,7 +177,7 @@ export function queryRuns(db: DatabaseSync, q: RunQuery): { run: Run; t3RunId: s
   return rows.map((r) => ({ run: rowToRun(r), t3RunId: r.t3_run_id }));
 }
 
-// ------------------------------------------------------------------ device tables
+// Device tables
 
 export interface TableRow {
   id: string;
@@ -243,7 +243,7 @@ export function deleteTable(db: DatabaseSync, id: Id): void {
   db.prepare("DELETE FROM device_tables WHERE id = ?").run(id);
 }
 
-// ------------------------------------------------------------------ leases
+// Leases
 
 interface LeaseRow {
   id: string;

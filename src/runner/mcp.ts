@@ -38,7 +38,7 @@ function json(data: Record<string, unknown>, text: string, extra: McpContent[] =
   return { content: [{ type: "text", text }, ...extra], structuredContent: data };
 }
 
-// ---------------------------------------------------------------- explore budget
+// Explore budget
 
 /** kv: the new screens a budgeted explore task's proposed lanes have captured (the tasks module shows it as Task.budgetUsed). */
 export const budgetUsedKey = (taskId: Id): string => `task-budget-used:${taskId}`;

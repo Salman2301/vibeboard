@@ -105,7 +105,7 @@ export function firstLine(text: string): string {
   return line.replace(/(?:[A-Za-z]:)?(?:[\\/][^\\/\s:'"`()]+){2,}/g, (path) => path.split(/[\\/]/).pop() ?? "").slice(0, 300);
 }
 
-// ------------------------------------------------------------------ the stream
+// The stream
 
 export interface EventStreamDeps {
   bus: ReplayBus;

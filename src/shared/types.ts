@@ -26,7 +26,7 @@ export interface AppInfo {
   devices?: string[];
 }
 
-// ---------------------------------------------------------------- projects
+// Projects
 
 export interface Project {
   id: Id;
@@ -65,7 +65,7 @@ export interface ProjectSummary extends Project {
   latestShots: ShotRef[];
 }
 
-// ---------------------------------------------------------------- git
+// Git
 
 export interface GitState {
   /** Absolute path of the checkout (main checkout or a worktree). */
@@ -423,7 +423,7 @@ export interface SubmoduleEntry {
   apps: string[];
 }
 
-// ---------------------------------------------------------------- flows, screens, versions
+// Flows, screens, versions
 
 export interface FlowHealth {
   lastRunId: Id | null;
@@ -465,7 +465,7 @@ export interface Flow {
   roles: string[];
   /**
    * The screen this flow is for: the screen of its last screenshot (null when it takes none). A flow per screen
-   * (docs/plans/screen-flows-and-store.md) targets one screen; a journey flow targets its last one.
+   * targets one screen; a journey flow targets its last one.
    */
   targetScreen: string | null;
   /** Another flow targets the same screen and was registered first: the id of that flow (this one owns nothing). */
@@ -561,11 +561,11 @@ export interface Screen {
   order: number;
   route: string | null;
   /**
-   * The roles the owner ticked for this screen's variants (decision 10); null = never edited, follow the owner
+   * The roles the owner ticked for this screen's variants; null = never edited, follow the owner
    * flow's `variantRoles`. Includes the base role when it is ticked.
    */
   roles: string[] | null;
-  /** The role shown by default and opened (decision 9); null = the flow's own (base) role. */
+  /** The role shown by default and opened; null = the flow's own (base) role. */
   primaryRole: string | null;
   /** Manual position on the board (board px); null = auto layout. */
   position: { x: number; y: number } | null;
@@ -707,7 +707,7 @@ export interface BoardScreen extends Screen {
 }
 
 /**
- * The role variants of a screen (decisions 8-10). Variant shots live in `devices` under keys `@<role>` (primary
+ * The role variants of a screen. Variant shots live in `devices` under keys `@<role>` (primary
  * device) and `<device>@<role>` (src/shared/variants.ts).
  */
 export interface ScreenRoles {
@@ -727,7 +727,7 @@ export interface ScreenRoles {
 }
 
 /**
- * How a flow's role variants run (decision 9): the flow as `primary` on every capture device, then as each of
+ * How a flow's role variants run: the flow as `primary` on every capture device, then as each of
  * `others` on the primary device only. Each run passes that role's credentials under the flow's own
  * <BASE>_EMAIL / <BASE>_PASSWORD names and VIBEBOARD_ROLE=<role>.
  */
@@ -738,7 +738,7 @@ export interface FlowRolePlan {
   others: string[];
 }
 
-/** Screens that differ only by a role prefix, offered as one screen with role variants (decision 12). */
+/** Screens that differ only by a role prefix, offered as one screen with role variants. */
 export interface RoleMerge {
   /** The merged screen's id (the shared part: "dashboard" for owner-dashboard and member-dashboard). */
   into: string;
@@ -800,14 +800,14 @@ export interface Board {
   roles?: SetupRole[];
 }
 
-// ---------------------------------------------------------------- runs
+// Runs
 
 export type RunStatus = "queued" | "leasing" | "preparing" | "running" | "passed" | "failed" | "cancelled";
 export const ACTIVE_RUN_STATUSES: readonly RunStatus[] = ["queued", "leasing", "preparing", "running"];
 
 /**
  * explore: "Capture all" (every flow; the stored name stays) · page: a capture on an explore page's worktree ·
- * open: an open session (§9): replay a flow up to one screen and hold the app for the owner to test by hand · edit: the
+ * open: an open session: replay a flow up to one screen and hold the app for the owner to test by hand · edit: the
  * screens a file saved in the code editor touches (settings git.recaptureOnSave; manual priority, never "unexpected") ·
  * warm: a warm-up's device held at a warm screen (headless, never queued, ends at once for any run that needs the
  * table; not "work going on": no shots, no health, no notices).
@@ -865,7 +865,7 @@ export interface Run {
   finishedAt: ISODate | null;
 }
 
-// ---------------------------------------------------------------- tables (devices) and dev servers
+// Tables (devices) and dev servers
 
 export type DeviceState = "booted" | "booting" | "shutdown" | "missing" | "unknown";
 
@@ -946,7 +946,7 @@ export interface TablesView {
   devServers: DevServer[];
 }
 
-// ---------------------------------------------------------------- comments
+// Comments
 
 export type Approval = "approved" | "pending" | "rejected";
 
@@ -1021,7 +1021,7 @@ export interface Comment {
   resolvedBy: Author | null;
 }
 
-// ---------------------------------------------------------------- T3 and tasks
+// T3 and tasks
 
 export interface ModelOptionValue {
   id: string;
@@ -1307,7 +1307,7 @@ export interface ThreadMessage {
   streaming: boolean;
 }
 
-// ---------------------------------------------------------------- pages (the boards in the project nav)
+// Pages (the boards in the project nav)
 
 /** explore: one board per environment branch (the base page is the project's base branch) · work: one per issue, PR or task. */
 export type PageKind = "explore" | "work";
@@ -1456,7 +1456,7 @@ export interface FrontierInput {
   screen?: string;
 }
 
-// ---------------------------------------------------------------- project setup
+// Project setup
 
 export interface SetupRole {
   /** ACCOUNT_ID, or "public" for signed-out. */
@@ -1559,7 +1559,7 @@ export interface SetupConfirm {
   explore?: boolean;
 }
 
-// ---------------------------------------------------------------- element maps (web shots)
+// Element maps (web shots)
 
 /** One element of a shot's element map (document CSS px). */
 export interface MapElement {
@@ -1694,7 +1694,7 @@ export interface ComponentTarget {
   scope: ComponentScope;
 }
 
-// ---------------------------------------------------------------- design system and board items (Part C)
+// Design system and board items
 
 /** How a file takes part in the design system. */
 export type DesignFileKind = "tokens" | "tailwind" | "css" | "components" | "storybook";
@@ -1789,7 +1789,7 @@ export interface BoardItem {
   updatedAt: ISODate;
 }
 
-// ---------------------------------------------------------------- work pages: PR, issue, git, files
+// Work pages: PR, issue, git, files
 
 export type PrAction = "merge" | "ready" | "update-branch" | "close";
 
@@ -2032,7 +2032,7 @@ export interface GitRefInfo {
   isRemote: boolean;
 }
 
-// ---------------------------------------------------------------- prompts
+// Prompts
 
 export type PromptName = "comment" | "reply" | "ask" | "explore" | "new-flow" | "split-flow" | "merge-roles" | "fix-flow" | "regression" | "rebase" | "capture-failed" | "heal" | "init" | "seed" | "question" | "design" | "build";
 export const PROMPT_NAMES: readonly PromptName[] = ["comment", "reply", "ask", "explore", "new-flow", "split-flow", "merge-roles", "fix-flow", "regression", "rebase", "capture-failed", "heal", "init", "seed", "question", "design", "build"];
@@ -2062,7 +2062,7 @@ export interface PromptTemplate {
   updatedAt: ISODate | null;
 }
 
-// ---------------------------------------------------------------- sharing
+// Sharing
 
 export interface GuestLink {
   id: Id;
@@ -2088,7 +2088,7 @@ export interface ShareStatus {
 
 export type TunnelProvider = "zrok" | "cloudflared" | "tailscale" | "none";
 
-// ---------------------------------------------------------------- settings, viewer, notifications
+// Settings, viewer, notifications
 
 export type RuntimeMode = "approval-required" | "auto-accept-edits" | "auto" | "full-access";
 
@@ -2130,7 +2130,7 @@ export interface Settings {
   notifications: { browser: boolean; macos: boolean };
   share: { tunnel: TunnelProvider; zrokShareName: string | null; autoSendApproved: boolean };
   ui: { theme: "light" | "dark" | "system" };
-  /** Open sessions (§9): minutes without activity before a held session ends on its own. */
+  /** Open sessions: minutes without activity before a held session ends on its own. */
   open: { idleMinutes: number };
   /**
    * Stations (src/shared/stations.ts): threads work in a project's warm checkouts instead of in a fresh worktree each.
@@ -2172,7 +2172,7 @@ export interface AppNotification {
   readAt: ISODate | null;
 }
 
-// ---------------------------------------------------------------- live events (SSE /api/events)
+// Live events (SSE /api/events)
 
 export type VibeBoardEvent =
   | { type: "hello"; viewer: Viewer; seq: number; resumed?: boolean }

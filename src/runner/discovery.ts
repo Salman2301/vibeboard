@@ -55,8 +55,7 @@ const ROLES_COMMENT = /^\s*(?:#|\/\/)\s*vibeboard-roles:\s*(.+?)\s*$/m;
 
 /**
  * The header comments vibeboard reads from a flow: `vibeboard: <title>`, `vibeboard-watch: <globs>` and
- * `vibeboard-roles: member, admin` (the roles its screens are proposed to be captured as, decision 10 of
- * docs/plans/screen-flows-and-store.md). Role entries are lower-cased and deduped; anything that is not a role id
+ * `vibeboard-roles: member, admin` (the roles its screens are proposed to be captured as). Role entries are lower-cased and deduped; anything that is not a role id
  * is dropped, so a typo never reaches the runner as an env name.
  */
 export function headerComments(text: string): { title: string | null; watch: string[]; variantRoles: string[] } {
@@ -70,7 +69,7 @@ export function headerComments(text: string): { title: string | null; watch: str
   return { title, watch: list(WATCH_COMMENT), variantRoles };
 }
 
-// ------------------------------------------------------------------ Maestro
+// Maestro
 
 export interface MaestroParseOptions {
   /** Absolute path of the flow file (resolves runFlow file references). */
@@ -365,7 +364,7 @@ function readOrNull(path: string): string | null {
   }
 }
 
-// ------------------------------------------------------------------ Playwright
+// Playwright
 
 const IDENT = String.raw`[A-Za-z_$][\w$.]*`;
 const SHOT_RE = new RegExp(String.raw`\bshot\s*\(\s*${IDENT}\s*,\s*(?:${IDENT}\s*,\s*)?${STR}`, "g");
@@ -424,7 +423,7 @@ export function scanPlaywrightSpec(text: string, reader: HelperReader | null = n
   };
 }
 
-// ------------------------------------------------------------------ apps
+// Apps
 
 const MAESTRO_INCLUDE = ["**/*.yaml", "**/*.yml"];
 const SPEC_INCLUDE = ["**/*.spec.ts", "**/*.spec.tsx", "**/*.spec.js", "**/*.spec.mjs"];

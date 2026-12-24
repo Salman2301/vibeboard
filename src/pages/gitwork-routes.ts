@@ -1,10 +1,10 @@
-// HTTP routes of the Git panel's working tree (docs/plans/git-and-code.md, API): status, diffs, stage, unstage, hunks,
+// HTTP routes of the Git panel's working tree: status, diffs, stage, unstage, hunks,
 // discard and its undo, ignore, the commit message suggestion, commit, push and pull, on the page's checkout (workTree; the
 // client never sends a checkout path). All owner-only (the router's default access): they read code and paths and
 // write to the owner's checkouts. Reads are GET, every write a POST. Registered from the pages module beside
 // registerPageGitRoutes, whose `POST …/git/:action` (fetch, update, stash, unstash, ff-base) these static paths outrank.
-// registerGitRefRoutes (step A3): stash, branches and submodules of the page's checkout, and the project's worktrees
-// (project level: `/api/p/:project/git/worktrees…`), owner-only the same way. registerCheckoutGitRoutes (step A4): the
+// registerGitRefRoutes: stash, branches and submodules of the page's checkout, and the project's worktrees
+// (project level: `/api/p/:project/git/worktrees…`), owner-only the same way. registerCheckoutGitRoutes: the
 // status and submodules of a checkout the CLI names by path (`?checkout=`, checked to be one of the project's; default
 // the main checkout), read-only and owner-only.
 import { HttpError, type Ctx, type RequestCtx, type Router } from "../core/context.ts";

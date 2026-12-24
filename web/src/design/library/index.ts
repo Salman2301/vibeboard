@@ -1,4 +1,4 @@
-// The design library the Assets panel offers (docs/plans/design-canvas.md, "Left panel"): the UI kit (Common, Web,
+// The design library the Assets panel offers: the UI kit (Common, Web,
 // iOS, Android pieces) and full-screen templates. Each entry is HTML in the dialect parseDesignHtml reads, parsed on
 // first use and cached; inserting clones the nodes with fresh ids (ops.insertNodes, ops.addFrames).
 //
