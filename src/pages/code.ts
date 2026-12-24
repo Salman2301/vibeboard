@@ -22,7 +22,7 @@ import { flowForScreen, screenOwners } from "../board/owners.ts";
 import { sourceFile } from "../board/scope.ts";
 import type { Author, CodeConflict, CodeFile, CodeHit, CodeLanguage, CodeLocation, CodePrecision, CodeSaved, Id, Page, Project, Run, RunStatus, Task, WorkCheckout } from "../shared/types.ts";
 import { inCheckout, requireWritable, workTree } from "./checkout.ts";
-import { BINARY_SNIFF_BYTES, insideOrThrow, MAX_FILE_BYTES, readCapped, safePath, where } from "./gitpanel.ts";
+import { BINARY_SNIFF_BYTES, insideOrThrow, isGitName, MAX_FILE_BYTES, readCapped, safePath, where } from "./gitpanel.ts";
 import { gitSettings, lastLine } from "./gitwork.ts";
 
 /** Definitions find answers at most. */
@@ -528,18 +528,7 @@ export function languageOf(path: string): CodeLanguage {
   return LANGUAGES[extname(name).toLowerCase()] ?? "plain";
 }
 
-/**
- * True for a path part that is, or that a file system may fold onto, `.git`: any case, Unicode-compatible forms,
- * ignorable code points (HFS+), trailing dots and spaces, and the 8.3 name `git~1` (NTFS), as git itself refuses.
- */
-export function isGitName(part: string): boolean {
-  const folded = part
-    .normalize("NFKC")
-    .replace(/\p{Default_Ignorable_Code_Point}/gu, "")
-    .toLowerCase()
-    .replace(/[. ]+$/, "");
-  return folded === ".git" || folded === "git~1";
-}
+export { isGitName };
 
 /** safePath, and nothing named like .git anywhere on the path (400 invalid_path). */
 export function codePath(input: unknown): string {

@@ -129,6 +129,7 @@ export async function executeRun(deps: ExecDeps, state: ActiveRun): Promise<RunE
   const fromCheckout = !!own && own !== config;
   if (own) config = own;
   const redactor = new Redactor(config?.redact ?? []);
+  redactor.addEnv(process.env as Record<string, string | undefined>);
   const log = new RunLog(join(runDir, "run.log"), redactor, () => deps.update(state));
   state.log = log;
   const say = (line: string) => log.line(line);
@@ -251,14 +252,15 @@ export async function executeRun(deps: ExecDeps, state: ActiveRun): Promise<RunE
       await ctx.services.runner.stations.ensureStack(project.id);
       checkAbort(state);
     }
+    // The local environment (src/localenv), while it is in use: its env reaches the flows too.
+    const localEnvRaw = localEnvForCapture(ctx, project.id, config);
+    redactor.addEnv(localEnvRaw);
     const servers = await startServers(deps, state, project, config, app, uses, step, say);
     checkAbort(state);
 
-    // The local environment (src/localenv), while it is in use: its env reaches the flows too.
-    const localEnv = Object.fromEntries(Object.entries(localEnvForCapture(ctx, project.id, config)).map(([k, v]) => [k, fillTemplate(v, servers.vars)]));
+    const localEnv = Object.fromEntries(Object.entries(localEnvRaw).map(([k, v]) => [k, fillTemplate(v, servers.vars)]));
     const env = { ...flowEnv(app, run, servers), ...localEnv, ...accounts.env, ...signUpEnv(ctx, project.id, run.id, say), ...productionDataEnv(ctx, project.id) };
     redactor.addEnv(env);
-    redactor.addEnv(process.env as Record<string, string | undefined>);
 
     await deps.tables.prepare({
       row: state.table,
@@ -381,10 +383,11 @@ export async function executeRun(deps: ExecDeps, state: ActiveRun): Promise<RunE
   } catch (err) {
     const reason = state.stopReason;
     run.status = reason?.status ?? "failed";
-    run.error = reason?.message ?? firstLine((err as Error).message);
+    const safeError = redactor.redact(firstLine((err as Error).message));
+    run.error = reason?.message ? redactor.redact(reason.message) : safeError;
     say(`${run.status}: ${reason?.message ?? (err as Error).message}`);
     const deviceTable = state.table.platform === "ios" || state.table.platform === "android";
-    if (deviceTable && !reason && /simulator|emulator|xcrun|adb|avd|boot|device/i.test((err as Error).message)) deps.tables.setHealth(state.table.id, "unhealthy", firstLine((err as Error).message));
+    if (deviceTable && !reason && /simulator|emulator|xcrun|adb|avd|boot|device/i.test((err as Error).message)) deps.tables.setHealth(state.table.id, "unhealthy", safeError);
   } finally {
     clearTimeout(timer);
     warm?.release();

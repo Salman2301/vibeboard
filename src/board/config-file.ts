@@ -89,6 +89,11 @@ function checkDesignSystem(ds: unknown, errors: string[]): void {
   for (const key of Object.keys(ds)) if (!["tokens", "components", "storybook"].includes(key)) errors.push(`designSystem: unknown key "${key}" (designSystem has tokens, components, storybook)`);
 }
 
+function isSafeRelativePath(value: string): boolean {
+  if (!value || value.startsWith("/") || value.startsWith("\\") || /^[A-Za-z]:/.test(value) || value.includes("\0")) return false;
+  return !value.split(/[\\/]/).includes("..");
+}
+
 function checkProcess(path: string, value: unknown, errors: string[]): void {
   if (!isObject(value)) {
     errors.push(`${path} must be an object`);
@@ -96,7 +101,12 @@ function checkProcess(path: string, value: unknown, errors: string[]): void {
   }
   if (typeof value.start !== "string" || value.start.trim() === "") errors.push(`${path}.start must be a shell command`);
   checkPort(`${path}.port`, value.port, errors);
-  if (value.cwd !== undefined && typeof value.cwd !== "string") errors.push(`${path}.cwd must be a path relative to the repo`);
+  if (value.cwd !== undefined && (typeof value.cwd !== "string" || (value.cwd !== "" && !isSafeRelativePath(value.cwd)))) {
+    errors.push(`${path}.cwd must be a relative path inside the repo`);
+  }
+  if (value.envFile !== undefined && (typeof value.envFile !== "string" || !isSafeRelativePath(value.envFile))) {
+    errors.push(`${path}.envFile must be a relative path inside the repo`);
+  }
   if (value.env !== undefined && !isObject(value.env)) errors.push(`${path}.env must be an object of strings`);
   if (value.ready !== undefined && (!isObject(value.ready) || typeof value.ready.url !== "string")) errors.push(`${path}.ready.url must be a URL`);
 }
@@ -136,7 +146,11 @@ export function validateConfig(value: unknown): string[] {
   if (value.localEnv !== undefined) checkLocalEnv(value.localEnv, errors);
   if (value.services !== undefined) {
     if (!isObject(value.services)) errors.push(`"services" must be an object`);
-    else for (const [name, svc] of Object.entries(value.services)) checkProcess(`services.${name}`, svc, errors);
+    else
+      for (const [name, svc] of Object.entries(value.services)) {
+        if (!/^[a-z0-9][a-z0-9_-]*$/i.test(name)) errors.push(`services.${name}: service names may only contain letters, digits, "-" and "_"`);
+        checkProcess(`services.${name}`, svc, errors);
+      }
   }
   if (value.baseBranch !== undefined && typeof value.baseBranch !== "string") errors.push(`"baseBranch" must be a branch name`);
   if (value.diff !== undefined) {
@@ -175,7 +189,10 @@ export function validateConfig(value: unknown): string[] {
   if (value.worktree !== undefined && isObject(value.worktree)) {
     const w = value.worktree;
     if (w.install !== undefined && typeof w.install !== "string") errors.push(`worktree.install must be a shell command`);
-    if (w.copyFiles !== undefined && !isStringArray(w.copyFiles)) errors.push(`worktree.copyFiles must be a list of paths`);
+    if (w.copyFiles !== undefined) {
+      if (!isStringArray(w.copyFiles)) errors.push(`worktree.copyFiles must be a list of paths`);
+      else if (w.copyFiles.some((p) => !isSafeRelativePath(p))) errors.push(`worktree.copyFiles paths must be relative paths inside the repo`);
+    }
     if (w.node !== undefined && (typeof w.node !== "string" || !/^\d+$/.test(w.node))) errors.push(`worktree.node must be a Node major version, e.g. "22"`);
     if (w.stations !== undefined && w.stations !== false && !(typeof w.stations === "number" && Number.isInteger(w.stations) && w.stations >= 1 && w.stations <= 6)) errors.push(`worktree.stations must be a number from 1 to 6, or false`);
   }

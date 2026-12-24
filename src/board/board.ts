@@ -40,6 +40,17 @@ const DEFAULT_DIFF = { threshold: 0.1, minChangedPercent: 0.1 };
 /** Element maps whose source files are kept in memory for scopeFor (maps never change). */
 const SOURCE_CACHE = 500;
 
+const objectKeys = new WeakMap<object, number>();
+let nextObjectKey = 1;
+function objectKey(value: object): number {
+  let k = objectKeys.get(value);
+  if (k === undefined) {
+    k = nextObjectKey++;
+    objectKeys.set(value, k);
+  }
+  return k;
+}
+
 type ScopePrecision = ReturnType<BoardService["scopeFor"]>["precision"];
 /** Scope levels from the most precise; a file counts at the first level that finds screens for it. */
 const SCOPE_LEVELS: readonly ScopePrecision[] = ["component", "route", "flow"];
@@ -163,7 +174,9 @@ export class BoardServiceImpl implements BoardService {
     try {
       accounts = statSync(accountsFile(this.deps.ctx.home, project.id)).mtimeMs;
     } catch {}
-    return this.memo.get(`${project.id} ${viewer.role === "owner" ? "" : JSON.stringify(viewer)}`, [state, this.deps.projects.lastGoodConfig(project.id), accounts], BOARD_KEPT_MS, () => this.boardFor(project.id, {}, viewer));
+    const cfg = this.deps.projects.lastGoodConfig(project.id);
+    const keyParts = [state?.at ?? null, state?.tree ?? null, state?.dirty ?? null, state?.quality ?? null, state ? state.inputs : null, cfg ? objectKey(cfg) : null, accounts];
+    return this.memo.get(`${project.id} ${viewer.role === "owner" ? "" : JSON.stringify(viewer)}`, keyParts, BOARD_KEPT_MS, () => this.boardFor(project.id, {}, viewer));
   }
 
   board(projectId: Id, lens: { ref?: string; pageId?: Id; guest?: boolean } = {}): Promise<Board> {

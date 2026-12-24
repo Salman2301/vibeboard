@@ -44,11 +44,13 @@ const STASH_ACTIONS: readonly StashAction[] = ["apply", "pop", "drop"];
 export async function listStashes(ctx: Ctx, project: Project, wc: WorkCheckout): Promise<StashEntry[]> {
   const root = readablePath(wc);
   const [entries, own] = await Promise.all([stashList(root), stashOwner(root)]);
-  const out: StashEntry[] = [];
-  for (const stash of entries.slice(0, MAX_STASHES)) {
-    const all = await stashFiles(root, stash);
+  const capped = entries.slice(0, MAX_STASHES);
+  const fileLists = await mapLimit(capped, 8, (stash) => stashFiles(root, stash));
+  const screensByStash = screensEachOf(ctx, project, fileLists.map((list) => list.map((f) => f.path)));
+  return capped.map((stash, i) => {
+    const all = fileLists[i];
     const files = all.slice(0, MAX_STASH_FILES);
-    out.push({
+    return {
       sha: stash.sha,
       index: stash.index,
       message: stash.message,
@@ -57,10 +59,44 @@ export async function listStashes(ctx: Ctx, project: Project, wc: WorkCheckout):
       mine: own.mine(stash),
       files,
       omittedFiles: all.length - files.length,
-      screens: screensOf(ctx, project, all.map((f) => f.path)),
-    });
-  }
+      screens: screensByStash[i],
+    };
+  });
+}
+
+async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
   return out;
+}
+
+/** Screens touched by each path list, using one batched affectedScreensEach call when available. */
+function screensEachOf(ctx: Ctx, project: Project, groups: string[][]): string[][] {
+  if (!ctx.services.board || !groups.length) return groups.map(() => []);
+  const board = ctx.services.board;
+  if (!board.affectedScreensEach) return groups.map((paths) => screensOf(ctx, project, paths));
+  try {
+    const unique = [...new Set(groups.flat())];
+    if (!unique.length) return groups.map(() => []);
+    const each = board.affectedScreensEach(project.id, unique);
+    const byPath = new Map<string, string[]>();
+    for (let i = 0; i < unique.length; i++) byPath.set(unique[i], each[i] ?? []);
+    return groups.map((paths) => {
+      const hit = new Set<string>();
+      for (const p of paths) for (const s of byPath.get(p) ?? []) hit.add(s);
+      return [...hit];
+    });
+  } catch (error) {
+    ctx.log.debug("gitrefs: could not tell which screens stashes touch", { error: (error as Error).message });
+    return groups.map(() => []);
+  }
 }
 
 /**

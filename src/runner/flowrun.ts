@@ -148,3 +148,63 @@ export function skippedOutcome(job: FlowJob, status: "skipped" | "cancelled"): F
 export function shellQuote(s: string): string {
   return /^[A-Za-z0-9_./:=@%+-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`;
 }
+
+/**
+ * Fill `${name}` / `${a.b}` placeholders for a POSIX shell command, quoting each value for the quote context it sits
+ * in: bare values use `shellQuote`, values inside `"..."` escape `\"$`\`, values inside `'...'` escape `'`.
+ * Keys in `rawKeys` are inserted verbatim (e.g. `flows`, which is already shell-quoted word by word).
+ */
+export function fillShellTemplate(template: string, vars: Record<string, unknown>, rawKeys: ReadonlySet<string> = new Set()): string {
+  let out = "";
+  let quote: "'" | '"' | null = null;
+  let i = 0;
+  while (i < template.length) {
+    const ch = template[i];
+    if (ch === "\\" && quote !== "'" && i + 1 < template.length) {
+      out += ch + template[i + 1];
+      i += 2;
+      continue;
+    }
+    if (ch === "'" && quote !== '"') {
+      quote = quote === "'" ? null : "'";
+      out += ch;
+      i += 1;
+      continue;
+    }
+    if (ch === '"' && quote !== "'") {
+      quote = quote === '"' ? null : '"';
+      out += ch;
+      i += 1;
+      continue;
+    }
+    if (ch === "$" && template[i + 1] === "{") {
+      const end = template.indexOf("}", i + 2);
+      if (end > i + 2) {
+        const path = template.slice(i + 2, end);
+        if (/^[a-zA-Z0-9_.]+$/.test(path)) {
+          let value: unknown = vars;
+          let found = true;
+          for (const key of path.split(".")) {
+            if (value && typeof value === "object" && key in (value as Record<string, unknown>)) value = (value as Record<string, unknown>)[key];
+            else {
+              found = false;
+              break;
+            }
+          }
+          if (found && value != null) {
+            const text = String(value);
+            if (rawKeys.has(path)) out += text;
+            else if (quote === '"') out += text.replace(/([\\"$`])/g, "\\$1");
+            else if (quote === "'") out += text.replace(/'/g, `'\\''`);
+            else out += shellQuote(text);
+            i = end + 1;
+            continue;
+          }
+        }
+      }
+    }
+    out += ch;
+    i += 1;
+  }
+  return out;
+}

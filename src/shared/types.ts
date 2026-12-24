@@ -2175,7 +2175,7 @@ export interface AppNotification {
 // ---------------------------------------------------------------- live events (SSE /api/events)
 
 export type VibeBoardEvent =
-  | { type: "hello"; viewer: Viewer; seq: number }
+  | { type: "hello"; viewer: Viewer; seq: number; resumed?: boolean }
   | { type: "projects.changed" }
   | { type: "board.changed"; projectId: Id; reason: string }
   | { type: "comment.updated"; projectId: Id; comment: Comment }

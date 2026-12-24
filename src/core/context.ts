@@ -637,6 +637,8 @@ export interface TasksService {
   launch(projectId: Id, kind: Exclude<TaskKind, "comment">, args: LaunchArgs, by: Author): Promise<Task>;
   /** Settle a task without a try (setup confirmed, init dropped): archive its thread and clean up. */
   finish(taskId: Id, outcome: "applied" | "discarded", note: string, by: Author): Promise<Task>;
+  /** Projects a task for `viewer` (returns null when a guest may not see it). */
+  forViewer?(task: Task, viewer: Viewer): Task | null;
   /** Self-heal by hand: the `heal` prompt to a failed task's thread, or a relaunch of a refused launch. */
   heal(taskId: Id, input: { text?: string | null }, by: Author): Promise<Task>;
   /** Forward an owner (or approved guest) reply to the comment's live task thread. */

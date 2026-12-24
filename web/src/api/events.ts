@@ -48,7 +48,7 @@ function connectSse({ onEvent, onState }: EventHandlers): () => void {
         return;
       }
       const seq = msg.lastEventId ? Number(msg.lastEventId) : event.type === "hello" ? event.seq : null;
-      onEvent(event, Number.isFinite(seq) ? seq : null);
+      onEvent(event, seq !== null && Number.isFinite(seq) ? seq : null);
     };
     es.onerror = () => {
       if (closed || !es) return;

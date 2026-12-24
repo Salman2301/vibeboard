@@ -3,14 +3,46 @@
 // fixture hook declared secret.
 import { globToRegExp } from "./glob.ts";
 
-const DEFAULT_SECRET_NAMES = ["*PASSWORD*", "*PASSWD*", "*SECRET*", "*TOKEN*", "*API_KEY*", "*APIKEY*", "*PRIVATE_KEY*", "*CREDENTIAL*", "DATABASE_URL", "*_DSN"];
+const DEFAULT_SECRET_NAMES = [
+  "*PASSWORD*",
+  "*PASSWD*",
+  "*SECRET*",
+  "*TOKEN*",
+  "*API_KEY*",
+  "*APIKEY*",
+  "*PRIVATE_KEY*",
+  "*ACCESS_KEY*",
+  "*SIGNING_KEY*",
+  "*ENCRYPTION_KEY*",
+  "*CREDENTIAL*",
+  "*COOKIE*",
+  "*SESSION_SECRET*",
+  "*SESSION_TOKEN*",
+  "*SESSION_KEY*",
+  "*AUTH_SECRET*",
+  "*AUTH_TOKEN*",
+  "*BEARER*",
+  "DATABASE_URL",
+  "*POSTGRES*_URL*",
+  "*REDIS_URL*",
+  "*MONGODB_URI*",
+  "*MYSQL_URL*",
+  "*_DSN",
+];
 /** Shorter values are too likely to collide with ordinary text. */
 const MIN_SECRET_LENGTH = 4;
 const MASK = "•••";
 
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 export class Redactor {
   private readonly nameRes: RegExp[];
+  private readonly valueSet = new Set<string>();
   private values: string[] = [];
+  private pattern: RegExp | null = null;
+  private dirty = false;
 
   constructor(redactGlobs: readonly string[] = []) {
     this.nameRes = [...DEFAULT_SECRET_NAMES, ...redactGlobs].map((g) => new RegExp(globToRegExp(g.toUpperCase()).source, "i"));
@@ -31,19 +63,45 @@ export class Redactor {
     // encoding again would give a new string each time and never stop.
     const encoded = encodeURIComponent(value);
     if (encoded !== value) this.remember(encoded);
+    // If the value is a URI with embedded credentials (DATABASE_URL, REDIS_URL, etc.), mask the password separately too.
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) {
+      try {
+        const parsed = new URL(value);
+        if (parsed.password) {
+          this.remember(parsed.password);
+          try {
+            const decoded = decodeURIComponent(parsed.password);
+            if (decoded !== parsed.password) this.remember(decoded);
+          } catch {}
+        }
+      } catch {}
+    }
   }
 
   private remember(value: string): void {
-    if (value.length < MIN_SECRET_LENGTH || this.values.includes(value)) return;
+    if (value.length < MIN_SECRET_LENGTH || this.valueSet.has(value)) return;
+    this.valueSet.add(value);
     this.values.push(value);
+    this.dirty = true;
+  }
+
+  private compile(): RegExp | null {
+    if (!this.dirty) return this.pattern;
+    this.dirty = false;
+    if (!this.values.length) {
+      this.pattern = null;
+      return null;
+    }
     // Longest first so a secret containing another is masked whole.
     this.values.sort((a, b) => b.length - a.length);
+    this.pattern = new RegExp(this.values.map(escapeRegExp).join("|"), "g");
+    return this.pattern;
   }
 
   redact(text: string): string {
-    let out = text;
-    for (const value of this.values) if (out.includes(value)) out = out.split(value).join(MASK);
-    return out;
+    const re = this.compile();
+    if (!re || !text) return text;
+    return text.replace(re, MASK);
   }
 }
 

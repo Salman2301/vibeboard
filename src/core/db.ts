@@ -137,6 +137,9 @@ const POST_MIGRATION_SQL = [
   "CREATE INDEX IF NOT EXISTS shots_latest ON shots(project_id, device, created_at) WHERE version IS NOT NULL",
   "CREATE INDEX IF NOT EXISTS shots_current ON shots(project_id, screen_id) WHERE state = 'current'",
   "CREATE INDEX IF NOT EXISTS comments_open ON comments(project_id, screen_id) WHERE status = 'open' AND deleted_at IS NULL",
+  "CREATE INDEX IF NOT EXISTS comments_pending ON comments(project_id) WHERE approval = 'pending' AND deleted_at IS NULL",
+  "CREATE INDEX IF NOT EXISTS shots_map_hash ON shots(project_id, map_hash) WHERE map_hash IS NOT NULL",
+  "CREATE INDEX IF NOT EXISTS board_items_attachment ON board_items(project_id, attachment_id) WHERE attachment_id IS NOT NULL AND deleted_at IS NULL",
   "CREATE INDEX IF NOT EXISTS runs_newest ON runs(queued_at)",
 ].join(";\n");
 
@@ -160,6 +163,7 @@ export function openDb(home: string, opts: { migrations?: readonly Migration[] }
     // 32 MB of pages in memory (SQLite's default is 2 MB), and sorts there instead of in temp files.
     db.exec("PRAGMA cache_size = -32768");
     db.exec("PRAGMA temp_store = MEMORY");
+    db.exec("PRAGMA mmap_size = 268435456");
     applySchema(db, opts.migrations ?? MIGRATIONS);
   } catch (err) {
     db.close();

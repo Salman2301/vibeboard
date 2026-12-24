@@ -409,11 +409,11 @@ async function pageHead(ctx: Ctx, project: Project, page: Page): Promise<PageHea
 
 /** The merge base of `head` and the first parent of the merge commit on `base` that brought `head` in, if any. */
 async function mergedFrom(cwd: string, base: string, head: string): Promise<string | null> {
-  const merges = await runGit(cwd, ["rev-list", "--ancestry-path", "--merges", "--reverse", `${head}..${base}`]);
+  // Fetch merge commits and their parents in one git call instead of spawning rev-list per merge.
+  const merges = await runGit(cwd, ["rev-list", "--ancestry-path", "--merges", "--reverse", "--parents", `${head}..${base}`]);
   if (merges.code !== 0) return null;
-  for (const merge of merges.stdout.split("\n").filter(Boolean).slice(0, 200)) {
-    const parents = await runGit(cwd, ["rev-list", "--parents", "-n", "1", merge]);
-    const [, first, ...rest] = parents.stdout.trim().split(" ");
+  for (const line of merges.stdout.split("\n").filter(Boolean).slice(0, 200)) {
+    const [, first, ...rest] = line.trim().split(" ");
     if (!first || !rest.includes(head)) continue;
     const fork = await runGit(cwd, ["merge-base", first, head]);
     return fork.code === 0 ? fork.stdout.trim() || null : null;
@@ -819,6 +819,19 @@ export async function gitRefs(ctx: Ctx, project: Project, query?: string | null)
 // ------------------------------------------------------------------ helpers
 
 /**
+ * True for a path part that is, or that a file system may fold onto, `.git`: any case, Unicode-compatible forms,
+ * ignorable code points (HFS+), trailing dots and spaces, and the 8.3 name `git~1` (NTFS), as git itself refuses.
+ */
+export function isGitName(part: string): boolean {
+  const folded = part
+    .normalize("NFKC")
+    .replace(/\p{Default_Ignorable_Code_Point}/gu, "")
+    .toLowerCase()
+    .replace(/[. ]+$/, "");
+  return folded === ".git" || folded === "git~1";
+}
+
+/**
  * A repo-relative path from a request: no absolute paths, no `..`, no `.git`; "" only when allowRoot.
  * Throws HttpError(400).
  */
@@ -828,7 +841,7 @@ export function safePath(input: string | null | undefined, opts: { allowRoot?: b
   if (raw.startsWith("/") || raw.startsWith("\\") || /^[A-Za-z]:/.test(raw)) throw new HttpError(400, "Give a path relative to the repository.", "invalid_path");
   const parts = raw.split(/[\\/]/).filter((p) => p !== "" && p !== ".");
   if (parts.includes("..")) throw new HttpError(400, "Paths may not leave the repository (..).", "invalid_path");
-  if (parts.includes(".git")) throw new HttpError(400, "vibeboard does not read inside .git.", "invalid_path");
+  if (parts.some(isGitName)) throw new HttpError(400, "vibeboard does not read inside .git.", "invalid_path");
   if (!parts.length && !opts.allowRoot) throw new HttpError(400, "path is required", "invalid_path");
   return parts.join("/");
 }

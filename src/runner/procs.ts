@@ -117,12 +117,49 @@ function signalGroup(pid: number, signal: NodeJS.Signals): void {
   }
 }
 
+class TailBuffer {
+  private readonly max: number;
+  private chunks: string[] = [];
+  private len = 0;
+
+  constructor(max: number) {
+    this.max = max;
+  }
+
+  push(chunk: string): void {
+    if (!chunk) return;
+    if (this.max <= 0) return;
+    if (chunk.length >= this.max) {
+      this.chunks = [chunk.slice(-this.max)];
+      this.len = this.max;
+      return;
+    }
+    this.chunks.push(chunk);
+    this.len += chunk.length;
+    // Compact lazily so noisy builds stay O(N) instead of O(N^2) string copying.
+    while (this.chunks.length > 1 && this.len - this.chunks[0].length >= this.max) {
+      this.len -= this.chunks.shift()!.length;
+    }
+    if (this.len > this.max * 2) {
+      const joined = this.chunks.join("").slice(-this.max);
+      this.chunks = [joined];
+      this.len = joined.length;
+    }
+  }
+
+  value(): string {
+    if (!this.chunks.length) return "";
+    const joined = this.chunks.length === 1 ? this.chunks[0] : this.chunks.join("");
+    return joined.length > this.max ? joined.slice(-this.max) : joined;
+  }
+}
+
 export const realProcesses: ProcessAdapter = {
   exec(file, args, opts = {}) {
     return new Promise((resolve) => {
       const max = opts.maxBuffer ?? 4 * 1024 * 1024;
-      let stdout = "";
-      let stderr = "";
+      const stdout = new TailBuffer(max);
+      const stderr = new TailBuffer(max);
       let settled = false;
       let timedOut = false;
       let killTimer: NodeJS.Timeout | null = null;
@@ -133,7 +170,7 @@ export const realProcesses: ProcessAdapter = {
         if (timeout) clearTimeout(timeout);
         if (killTimer) clearTimeout(killTimer);
         opts.signal?.removeEventListener("abort", onAbort);
-        resolve({ ...result, stdout, stderr, timedOut });
+        resolve({ ...result, stdout: stdout.value(), stderr: stderr.value(), timedOut });
       };
       let child: ReturnType<typeof nodeSpawn>;
       try {
@@ -170,11 +207,11 @@ export const realProcesses: ProcessAdapter = {
       child.stdout?.setEncoding("utf8");
       child.stderr?.setEncoding("utf8");
       child.stdout?.on("data", (chunk: string) => {
-        stdout = (stdout + chunk).slice(-max);
+        stdout.push(chunk);
         outLines.push(chunk);
       });
       child.stderr?.on("data", (chunk: string) => {
-        stderr = (stderr + chunk).slice(-max);
+        stderr.push(chunk);
         errLines.push(chunk);
       });
       if (opts.input !== undefined) {

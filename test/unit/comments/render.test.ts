@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { PNG } from "pngjs";
@@ -95,6 +95,11 @@ test("renderAnnotated draws the comment on its shot and writes it under the proj
     assert.deepEqual(at(60, 50), WHITE, "box inside");
     assert.deepEqual(at(160, 160), [0xc6, 0xf4, 0x32, 255], "pin");
     assert.deepEqual(at(5, 190), WHITE, "untouched");
+
+    const firstStat = statSync(path as string);
+    const secondPath = await f.service.renderAnnotated(comment.id);
+    assert.equal(secondPath, path);
+    assert.equal(statSync(secondPath as string).mtimeMs, firstStat.mtimeMs, "unchanged comment reuses cached render");
 
     const note = f.service.create("p1", { x: 10, y: 10, text: "a note" }, OWNER);
     assert.equal(await f.service.renderAnnotated(note.id), null);

@@ -358,8 +358,8 @@ body.is-dragging-node, body.is-dragging-node * { cursor: grabbing !important; us
 .shot-frame__viewport.has-fold:not(.is-open) .shot-frame__clip::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 56px; background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--board-shot-bg) 85%, transparent)); pointer-events: none; }
 .shot-fold {
   position: absolute; z-index: 4; left: 50%; bottom: 8px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 5px; max-width: calc(100% - 16px);
-  height: 24px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-pill); background: color-mix(in srgb, var(--surface) 94%, transparent);
-  color: var(--text); font: var(--weight-semibold) var(--text-xs) / 1 var(--font-sans); white-space: nowrap; overflow: hidden; box-shadow: var(--shadow-md); backdrop-filter: blur(6px); cursor: pointer;
+  height: 24px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-pill); background: color-mix(in srgb, var(--surface) 97%, transparent);
+  color: var(--text); font: var(--weight-semibold) var(--text-xs) / 1 var(--font-sans); white-space: nowrap; overflow: hidden; box-shadow: var(--shadow-md); cursor: pointer;
 }
 .shot-fold:hover { background: var(--surface); border-color: var(--border-strong); }
 .shot-fold:focus-visible { outline: none; box-shadow: var(--focus-ring-shadow); }
@@ -375,7 +375,7 @@ body.is-dragging-node, body.is-dragging-node * { cursor: grabbing !important; us
 .shot-mark--cut span { bottom: 4px; background: var(--status-error-solid); color: var(--status-error-on-solid); }
 .shot-mark--scroll { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--status-agent-solid) 70%, transparent); border-radius: 3px; }
 .shot-mark--scroll span { bottom: 3px; background: var(--status-agent-solid); color: var(--status-agent-on-solid); }
-.shot-chip { position: absolute; z-index: 4; top: 8px; right: 8px; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: var(--radius-pill); background: rgb(22 22 26 / 0.72); color: var(--brand-white); font: var(--weight-semibold) var(--text-2xs) / 1 var(--font-sans); backdrop-filter: blur(6px); }
+.shot-chip { position: absolute; z-index: 4; top: 8px; right: 8px; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: var(--radius-pill); background: rgb(22 22 26 / 0.82); color: var(--brand-white); font: var(--weight-semibold) var(--text-2xs) / 1 var(--font-sans); }
 /* work pages: below Before | After and Compare */
 .shot-chip--low { top: 42px; }
 /* a role variant that cannot reach the screen: the shot is what that role sees instead (decision 10) */
@@ -388,7 +388,7 @@ body.is-dragging-node, body.is-dragging-node * { cursor: grabbing !important; us
 .shot-bar {
   position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 4; display: flex; align-items: center; gap: 6px;
   padding: 6px 6px 6px 9px; border-radius: 10px; font-size: var(--text-xs); font-weight: var(--weight-semibold);
-  box-shadow: var(--shadow-md); backdrop-filter: blur(6px);
+  box-shadow: var(--shadow-md);
 }
 .shot-bar__text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .screen-node--phone .shot-bar { flex-wrap: wrap; row-gap: 5px; }
@@ -406,7 +406,7 @@ body.is-dragging-node, body.is-dragging-node * { cursor: grabbing !important; us
 
 /* work pages: Before | After on the shot, and Compare */
 .shot-side { position: absolute; z-index: 4; top: 8px; left: 8px; right: 8px; display: flex; align-items: center; justify-content: space-between; gap: 6px; pointer-events: none; }
-.shot-side__seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; background: color-mix(in srgb, var(--surface) 92%, transparent); box-shadow: var(--shadow-md); backdrop-filter: blur(6px); pointer-events: auto; }
+.shot-side__seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; background: color-mix(in srgb, var(--surface) 97%, transparent); box-shadow: var(--shadow-md); pointer-events: auto; }
 .shot-side__btn {
   display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px; border: 0; border-radius: 7px; background: transparent;
   color: var(--text-muted); font: var(--weight-semibold) var(--text-xs) / 1 var(--font-sans); cursor: pointer; pointer-events: auto;
@@ -415,7 +415,7 @@ body.is-dragging-node, body.is-dragging-node * { cursor: grabbing !important; us
 .shot-side__btn.is-on { background: var(--primary-bg); color: var(--primary-fg); }
 .shot-side__btn:disabled { opacity: 0.45; cursor: default; }
 .shot-side__btn:focus-visible { outline: none; box-shadow: var(--focus-ring-shadow); }
-.shot-side__compare { background: color-mix(in srgb, var(--surface) 92%, transparent); color: var(--text); box-shadow: var(--shadow-md); backdrop-filter: blur(6px); }
+.shot-side__compare { background: color-mix(in srgb, var(--surface) 97%, transparent); color: var(--text); box-shadow: var(--shadow-md); }
 .shot-side__compare:hover { background: var(--surface); }
 .board-canvas[data-tier="far"] .shot-side { display: none; }
 

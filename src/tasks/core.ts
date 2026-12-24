@@ -3,7 +3,7 @@
 import { realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { HttpError } from "../core/context.ts";
-import type { Ctx } from "../core/context.ts";
+import type { Ctx, RunnerService } from "../core/context.ts";
 import { now, uuid } from "../core/util.ts";
 import type { TaskStation } from "../shared/station.ts";
 import type { Author, Comment, Id, NotificationKind, Project, Run, Task, TaskContextRef, TaskHeal, TaskState, ThreadInfo } from "../shared/types.ts";
@@ -102,7 +102,9 @@ export class TaskCore {
     }
   }
 
-  toTask(row: TaskRow): Task {
+  toTask(row: TaskRow, cache?: { tables?: ReturnType<RunnerService["tables"]>; warm?: Map<Id, ReturnType<RunnerService["warmStatus"]>> }): Task {
+    const iterations = this.store.iterations(row.id);
+    const tableId = this.#tableOf(row);
     return {
       id: row.id,
       projectId: row.projectId,
@@ -125,7 +127,7 @@ export class TaskCore {
       error: row.error,
       model: row.model,
       runtimeMode: row.runtimeMode,
-      iterations: this.store.iterations(row.id),
+      iterations,
       appliedIteration: row.appliedIteration,
       appliedCommit: row.appliedCommit,
       apply: this.store.latestJournal(row.id),
@@ -133,18 +135,38 @@ export class TaskCore {
       context: this.context(row.id),
       ...this.pageArgs(row.id),
       heal: this.healInfo(row),
-      tableId: this.#tableOf(row),
-      station: this.station(row),
+      tableId,
+      station: this.station(row, { ...cache, tableId, tries: iterations.length }),
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     };
   }
 
   /** The thread's one live line (see ./station.ts); null once it is applied or discarded. */
-  station(row: TaskRow): TaskStation | null {
+  station(
+    row: TaskRow,
+    opts?: {
+      tables?: ReturnType<RunnerService["tables"]>;
+      warm?: Map<Id, ReturnType<RunnerService["warmStatus"]>>;
+      tableId?: Id | null;
+      tries?: number;
+    },
+  ): TaskStation | null {
     if (row.state === "applied" || row.state === "discarded") return null;
     const live = ["sending", "waiting-t3", "preparing", "working", "needs-you", "capturing"].includes(row.state);
     const { runner } = this.services;
+    let tablesView = opts?.tables;
+    const getTables = () => {
+      if (!tablesView) tablesView = runner.tables();
+      return tablesView;
+    };
+    const getWarm = (projectId: Id) => {
+      if (opts?.warm) {
+        if (!opts.warm.has(projectId)) opts.warm.set(projectId, runner.warmStatus(projectId));
+        return opts.warm.get(projectId)!;
+      }
+      return runner.warmStatus(projectId);
+    };
     let runs: Run[] = [];
     let queue: ReturnType<typeof runner.tables>["queue"] = [];
     let warm: TaskStation["warm"] = null;
@@ -152,19 +174,19 @@ export class TaskCore {
       try {
         if (row.state === "capturing") {
           runs = runner.runs(row.projectId, { taskId: row.id, active: true, limit: 20 });
-          queue = runner.tables().queue;
+          queue = getTables().queue;
         }
-        const slot = row.forkSha ? runner.warmStatus(row.projectId).slots.find((s) => s.sha === row.forkSha) : undefined;
+        const slot = row.forkSha ? getWarm(row.projectId).slots.find((s: { sha: string | null }) => s.sha === row.forkSha) : undefined;
         if (slot) warm = { slot: slot.slot, ready: slot.ready, step: slot.step ?? null };
       } catch {
         // The runner is not up (tests, startup): no queue and no warm slot to show.
       }
     }
-    const tableId = this.#tableOf(row);
+    const tableId = opts && "tableId" in opts ? (opts.tableId ?? null) : this.#tableOf(row);
     let table: { id: Id; name: string } | null = null;
     if (tableId) {
       try {
-        const found = runner.tables().tables.find((t) => t.id === tableId);
+        const found = getTables().tables.find((t: { id: Id; name: string }) => t.id === tableId);
         if (found) table = { id: found.id, name: found.name };
       } catch {
         table = null;
@@ -181,7 +203,7 @@ export class TaskCore {
       table,
       warm,
       localEnv: live ? this.#localEnvOf(row.projectId) : "off",
-      tries: this.store.iterations(row.id).length,
+      tries: opts?.tries ?? this.store.iterations(row.id).length,
       desk: this.stationing.desk(row),
     });
   }
@@ -199,8 +221,13 @@ export class TaskCore {
       this.#stationPending.clear();
       try {
         const rows = pending.includes("*") ? this.store.tasks(null).filter((r) => !isFinal(r.state)) : pending.map((id) => this.store.task(id as Id)).filter((r): r is TaskRow => !!r && !isFinal(r.state));
+        let tablesView: ReturnType<typeof this.services.runner.tables> | undefined;
+        try {
+          tablesView = this.services.runner.tables();
+        } catch {}
+        const warmCache = new Map<Id, ReturnType<typeof this.services.runner.warmStatus>>();
         for (const row of rows) {
-          if (JSON.stringify(this.station(row)) !== this.#emittedStation.get(row.id)) this.emit(row.id);
+          if (JSON.stringify(this.station(row, { tables: tablesView, warm: warmCache })) !== this.#emittedStation.get(row.id)) this.emit(row.id);
         }
       } catch (error) {
         this.ctx.log.warn("tasks: station refresh failed", { error: errorText(error) });

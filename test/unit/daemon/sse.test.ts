@@ -92,3 +92,47 @@ test("comment events reach guests with the element only: no components, sources,
   assert.deepEqual(seen.comment.target, { selector: "button", tag: "button", role: "button", name: "Hire", text: "Hire", testId: null, component: [], source: null, box: { x: 1, y: 2, w: 3, h: 4 }, styles: {} });
   assert.deepEqual((eventForViewer(OWNER, event) as typeof seen).comment.target, comment.target);
 });
+
+test("task events fail closed for guests and use taskForViewer", () => {
+  const task = { id: "tsk_1", projectId: "prj_shared", title: "Secret fix", commentIds: ["cmt_1"] } as unknown as Extract<VibeBoardEvent, { type: "task.updated" }>["task"];
+  const updated: VibeBoardEvent = { type: "task.updated", projectId: "prj_shared", task };
+  assert.equal(eventForViewer(GUEST, updated), null, "without taskForViewer, guest gets nothing");
+  assert.equal(eventForViewer(GUEST, updated, () => null), null, "hidden task stays hidden");
+  const projected = { ...task, title: "Filtered" };
+  assert.deepEqual(eventForViewer(GUEST, updated, () => projected), { type: "task.updated", projectId: "prj_shared", task: projected });
+  assert.deepEqual(eventForViewer(OWNER, updated), updated);
+
+  const removed: VibeBoardEvent = { type: "task.removed", projectId: "prj_shared", taskId: "tsk_1" };
+  assert.deepEqual(eventForViewer(GUEST, removed), removed, "opaque taskId only, clears discarded guest tasks");
+  assert.deepEqual(eventForViewer(OWNER, removed), removed);
+});
+
+test("guest run views scrub home paths, taskId, and failure imageUrl consistently", async () => {
+  const { runForViewer } = await import("../../../src/runner/routes.ts");
+  const run = {
+    id: "run_2",
+    projectId: "prj_shared",
+    taskId: "tsk_private",
+    checkout: "/Users/me/repo",
+    git: null,
+    threadId: "thr_1",
+    logTail: [],
+    requestedBy: { kind: "owner", name: "Owner" },
+    error: "failed reading ~/secrets/app.env",
+    retryReasons: [],
+    progress: { flowId: null, flowIndex: 0, flowCount: 1, step: "open ~/private/file.txt", stepIndex: 0, stepCount: 1 },
+    failure: { flowId: "f1", step: "click ~/private/btn.ts", stepIndex: 0, stepCount: 1, imageUrl: "/api/p/x/images/fail.png", message: "boom" },
+  } as unknown as Run;
+  const sseRun = eventForViewer(GUEST, { type: "run.updated", projectId: "prj_shared", run } as VibeBoardEvent);
+  assert.ok(sseRun && sseRun.type === "run.updated");
+  assert.equal(sseRun.run.taskId, null);
+  assert.equal(sseRun.run.failure?.imageUrl, null);
+  assert.equal(sseRun.run.error, "failed reading …");
+  assert.equal(sseRun.run.progress.step, "open …");
+  assert.equal(sseRun.run.failure?.step, "click …");
+
+  const restRun = runForViewer(run, GUEST);
+  assert.equal(restRun.taskId, null);
+  assert.equal(restRun.failure?.imageUrl, null);
+  assert.equal(restRun.failure?.step, "click …");
+});

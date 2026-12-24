@@ -60,12 +60,17 @@ export class DbMemo {
   }
 }
 
-/** The JSON of values that are handed out more than once and never change, written on first use. */
-const texts = new WeakMap<object, { json: string | null }>();
+/** The JSON (and optional gzip copy) of values handed out more than once and never changed. */
+interface SharedEntry {
+  json: string | null;
+  gzip: Promise<Buffer> | null;
+}
+
+const texts = new WeakMap<object, SharedEntry>();
 
 /** Mark a value as never changing from here on, so its JSON is only written once (jsonOf). */
 export function shared<T extends object>(value: T): T {
-  if (!texts.has(value)) texts.set(value, { json: null });
+  if (!texts.has(value)) texts.set(value, { json: null, gzip: null });
   return value;
 }
 
@@ -74,4 +79,19 @@ export function jsonOf(value: unknown): string {
   const kept = typeof value === "object" && value !== null ? texts.get(value) : undefined;
   if (!kept) return JSON.stringify(value) ?? "null";
   return (kept.json ??= JSON.stringify(value));
+}
+
+/** Compressed JSON bytes for a shared value, memoized per encoding; null for unshared values. */
+export function compressedJsonOf(value: unknown, encoding: "gzip", compress: (text: string) => Promise<Buffer>): Promise<Buffer> | null {
+  const kept = typeof value === "object" && value !== null ? texts.get(value) : undefined;
+  if (!kept) return null;
+  const text = (kept.json ??= JSON.stringify(value));
+  const cached = kept[encoding];
+  if (cached) return cached;
+  const promise = compress(text);
+  kept[encoding] = promise;
+  promise.catch(() => {
+    if (kept[encoding] === promise) kept[encoding] = null;
+  });
+  return promise;
 }

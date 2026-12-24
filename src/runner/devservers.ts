@@ -1,9 +1,9 @@
 // Dev servers belong to a checkout: one per (checkout, name), started lazily on an
 // allocated port, verified to be served from that checkout (lsof cwd), stopped when
 // idle or over the warm cap, restarted (with --clear for Metro) when their env changes.
-import { existsSync, mkdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, statSync } from "node:fs";
 import { connect } from "node:net";
-import { join, sep } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import type { Logger } from "../core/context.ts";
 import { yarnFor } from "../core/yarn.ts";
@@ -196,8 +196,8 @@ export function parseEnvFile(text: string): Record<string, string> {
 export function resolveServerEnv(spec: DevServerSpec, vars: Record<string, unknown>, mainRoot: string): { env: Record<string, string>; hash: string } {
   let fileEnv: Record<string, string> = {};
   if (spec.envFile) {
-    const path = join(mainRoot, spec.envFile);
-    if (existsSync(path)) fileEnv = parseEnvFile(readFileSync(path, "utf8"));
+    const path = resolve(mainRoot, spec.envFile);
+    if (isWithin(path, mainRoot) && existsSync(path)) fileEnv = parseEnvFile(readFileSync(path, "utf8"));
   }
   const env: Record<string, string> = { BROWSER: "none", ...fileEnv };
   for (const [k, v] of Object.entries(spec.env ?? {})) env[k] = fillTemplate(String(v), vars);
@@ -209,10 +209,30 @@ export function resolveServerEnv(spec: DevServerSpec, vars: Record<string, unkno
 }
 
 function realOrSelf(path: string): string {
+  const target = resolve(path);
   try {
-    return realpathSync(path);
+    return realpathSync(target);
   } catch {
-    return path;
+    const parent = dirname(target);
+    if (parent === target) return target;
+    return join(realOrSelf(parent), target.slice(parent.length + (parent.endsWith(sep) ? 0 : 1)));
+  }
+}
+
+const TAIL_READ_BYTES = 64 * 1024;
+
+function readTailSlice(file: string, from: number): string {
+  const size = statSync(file).size;
+  const start = Math.max(from, size - TAIL_READ_BYTES);
+  const length = size - start;
+  if (length <= 0) return "";
+  const fd = openSync(file, "r");
+  try {
+    const buf = Buffer.allocUnsafe(length);
+    const bytesRead = readSync(fd, buf, 0, length, start);
+    return buf.subarray(0, bytesRead).toString("utf8");
+  } finally {
+    closeSync(fd);
   }
 }
 
@@ -326,6 +346,9 @@ export class DevServerManager {
   private async start(input: EnsureInput, hash: string, clear: boolean): Promise<DevServerUse> {
     const say = input.log ?? (() => {});
     const { spec } = input;
+    if (!/^[a-z0-9][a-z0-9_-]*$/i.test(input.name)) throw new Error(`Invalid dev server name "${input.name}"`);
+    const cwd = resolve(input.checkout, spec.cwd ?? "");
+    if (!isWithin(cwd, input.checkout)) throw new Error(`${input.name}: cwd "${spec.cwd}" must stay inside the checkout`);
     if (spec.port.fixed != null) await this.takeOverFixedPort(spec.port.fixed, input);
     const id = newId("dev");
     const port = await this.deps.ports.allocate(spec.port, (p) => {
@@ -337,13 +360,13 @@ export class DevServerManager {
     this.changed();
     const vars = { ...input.vars, port };
     const { env } = resolveServerEnv(spec, vars, input.mainRoot);
-    const cwd = join(input.checkout, spec.cwd ?? "");
     // yarn.lock sits next to the package, or at the root of a workspace.
     const start = await yarnFor(fillTemplate(spec.start, vars), input.checkout);
     const command = (spec.cwd ? await yarnFor(start, cwd) : start) + (clear ? " --clear" : "");
     const logDir = join(this.deps.home, "projects", input.projectId, "devservers");
     mkdirSync(logDir, { recursive: true });
-    const logFile = join(logDir, `${input.name}-${port}.log`);
+    const logFile = resolve(logDir, `${input.name}-${port}.log`);
+    if (!isWithin(logFile, logDir)) throw new Error(`Invalid dev server log path for "${input.name}"`);
     say(`${input.name}: starting on port ${port} in ${cwd}`);
     // The log is appended to across starts: the cause of a failed start is looked for in this start's part only.
     const logStart = fileSize(logFile);
@@ -431,7 +454,7 @@ export class DevServerManager {
   /** " <cause>" for the first line of a start error, "" when the log names none. */
   private causeOf(file: string, from: number): string {
     try {
-      const cause = startFailureCause(readFileSync(file).subarray(from).toString("utf8"));
+      const cause = startFailureCause(readTailSlice(file, from));
       return cause ? ` ${cause}` : "";
     } catch {
       return "";
@@ -441,7 +464,7 @@ export class DevServerManager {
   /** The last lines this start wrote (the log file is appended to across starts: earlier ones are not shown). */
   private logTail(file: string, from: number): string {
     try {
-      return tailLines(readFileSync(file).subarray(from).toString("utf8"), 15).join("\n");
+      return tailLines(readTailSlice(file, from), 15).join("\n");
     } catch {
       return "";
     }

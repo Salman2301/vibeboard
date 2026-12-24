@@ -340,3 +340,10 @@ test("unstash after new commits restores files they did not touch and refuses on
     s.cleanup();
   }
 });
+
+test("safePath refuses case-folded and 8.3 .git path segments", () => {
+  for (const bad of [".GIT/config", ".Git/HEAD", "sub/.git./index", "git~1/config"]) {
+    assert.throws(() => safePath(bad), /does not read inside \.git/, bad);
+  }
+  assert.equal(safePath("src/app.ts"), "src/app.ts");
+});

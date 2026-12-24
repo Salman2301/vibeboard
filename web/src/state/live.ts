@@ -44,7 +44,10 @@ function refreshPageBoards(projectId: Id): void {
     if (!slug) return;
     for (const key of Object.keys(getState().pageBoards)) {
       if (!key.startsWith(`${slug}/`)) continue;
-      const [page, ref] = key.slice(slug.length + 1).split("@");
+      const rest = key.slice(slug.length + 1);
+      const at = rest.indexOf("@");
+      const page = at >= 0 ? rest.slice(0, at) : rest;
+      const ref = at >= 0 ? rest.slice(at + 1) : "";
       void loadPageBoard(slug, page, ref || null);
     }
   });
@@ -126,7 +129,8 @@ export function applyEvent(e: VibeBoardEvent): void {
         return;
       }
       setState({ viewer: e.viewer });
-      if (helloCount > 1) revalidateAll();
+      // When the daemon replayed every missed event losslessly (resumed: true), skip refetching everything.
+      if (helloCount > 1 && !e.resumed) revalidateAll();
       return;
     }
     case "projects.changed":

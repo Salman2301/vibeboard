@@ -83,7 +83,30 @@ export class BoardItems {
   }
 
   list(projectId: Id): BoardItem[] {
-    return all<ItemRow>(this.db, "SELECT * FROM board_items WHERE project_id = ? AND deleted_at IS NULL ORDER BY created_at, rowid", projectId).map((r) => this.toItem(r));
+    const rows = all<
+      ItemRow & {
+        att_id: string | null;
+        att_name: string | null;
+        att_mime: string | null;
+        att_hash: string | null;
+        att_width: number | null;
+        att_height: number | null;
+      }
+    >(
+      this.db,
+      `SELECT bi.*, a.id AS att_id, a.name AS att_name, a.mime AS att_mime, a.hash AS att_hash, a.width AS att_width, a.height AS att_height
+       FROM board_items bi
+       LEFT JOIN attachments a ON a.id = bi.attachment_id AND a.project_id = bi.project_id
+       WHERE bi.project_id = ? AND bi.deleted_at IS NULL
+       ORDER BY bi.created_at, bi.rowid`,
+      projectId,
+    );
+    return rows.map((r) => {
+      const attachment: Attachment | null = r.att_id
+        ? { id: r.att_id, name: r.att_name ?? "", mime: r.att_mime ?? "", hash: r.att_hash ?? "", width: r.att_width, height: r.att_height, url: attachmentUrl(projectId, r.att_id) }
+        : null;
+      return this.toItem(r, attachment);
+    });
   }
 
   create(projectId: Id, input: BoardItemInput, by: Author): BoardItem {
@@ -178,7 +201,7 @@ export class BoardItems {
     return r ? { id: r.id, name: r.name, mime: r.mime, hash: r.hash, width: r.width, height: r.height, url: attachmentUrl(projectId, r.id) } : null;
   }
 
-  private toItem(r: ItemRow): BoardItem {
+  private toItem(r: ItemRow, prefetched?: Attachment | null): BoardItem {
     return {
       id: r.id,
       kind: r.kind as BoardItemKind,
@@ -188,7 +211,7 @@ export class BoardItems {
       h: r.h,
       text: r.text,
       color: r.color as BoardItemColor,
-      attachment: r.attachment_id ? this.attachment(r.project_id, r.attachment_id) : null,
+      attachment: prefetched !== undefined ? prefetched : r.attachment_id ? this.attachment(r.project_id, r.attachment_id) : null,
       data: r.data ? parseJson<BoardItemData | null>(r.data, null) : null,
       createdAt: r.created_at,
       updatedAt: r.updated_at,

@@ -5,10 +5,10 @@
 // ensureCheckoutDeps installs into the owner's own checkout too, but only when node_modules is missing and
 // gitignored: a fresh clone captures and seeds without a manual install, and no tracked file is written.
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
-import { copyFile, mkdir, readdir, readFile } from "node:fs/promises";
+import { constants, existsSync } from "node:fs";
+import { copyFile, lstat, mkdir, readdir, readFile, realpath } from "node:fs/promises";
 import { homedir, arch as machineArch } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import type { DatabaseSync } from "node:sqlite";
 import { yarnFor } from "../core/yarn.ts";
@@ -113,14 +113,39 @@ export class WorktreeSetup {
 
   private async copyFiles(mainRoot: string, checkout: string, files: string[]): Promise<string[]> {
     const copied: string[] = [];
+    const mainBase = await realpath(mainRoot).catch(() => resolve(mainRoot));
+    const checkoutBase = await realpath(checkout).catch(() => resolve(checkout));
+    const inside = (path: string, base: string) => path === base || path.startsWith(base.endsWith(sep) ? base : `${base}${sep}`);
+    const hasSymlink = async (base: string, rel: string): Promise<boolean> => {
+      let cur = base;
+      for (const part of rel.split(/[\\/]/).filter((p) => p && p !== ".")) {
+        cur = join(cur, part);
+        const st = await lstat(cur).catch(() => null);
+        if (!st) return false;
+        if (st.isSymbolicLink()) return true;
+      }
+      return false;
+    };
     for (const file of files) {
-      const from = resolve(mainRoot, file);
-      const to = resolve(checkout, file);
-      // Only paths inside both checkouts; never overwrite what the worktree has.
-      if (!from.startsWith(resolve(mainRoot)) || !to.startsWith(resolve(checkout))) continue;
+      if (!file || isAbsolute(file) || file.includes("\0") || file.split(/[\\/]/).includes("..")) continue;
+      const from = resolve(mainBase, file);
+      const to = resolve(checkoutBase, file);
+      // Only paths strictly inside both checkouts; never follow symlinks or overwrite what the worktree has.
+      if (!inside(from, mainBase) || !inside(to, checkoutBase)) continue;
+      if (relative(mainBase, from).startsWith("..") || relative(checkoutBase, to).startsWith("..")) continue;
+      if (await hasSymlink(checkoutBase, file)) continue;
       if (existsSync(to) || !existsSync(from)) continue;
+      const realFrom = await realpath(from).catch(() => null);
+      if (!realFrom || !inside(realFrom, mainBase)) continue;
       await mkdir(dirname(to), { recursive: true });
-      await copyFile(from, to);
+      const realToDir = await realpath(dirname(to)).catch(() => null);
+      if (!realToDir || !inside(realToDir, checkoutBase)) continue;
+      try {
+        await copyFile(realFrom, to, constants.COPYFILE_EXCL);
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === "EEXIST") continue;
+        throw err;
+      }
       copied.push(file);
     }
     return copied;

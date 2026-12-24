@@ -1,7 +1,7 @@
 // HTTP routes for comments, replies and attachments (see web/src/api/client.ts).
 // Guests reach list/create/reply/upload; everything they get back goes through the
 // visibility rules, and the author is always the viewer, never the request body.
-import { createReadStream } from "node:fs";
+import { createReadStream, statSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { pipeline } from "node:stream/promises";
 import { HttpError } from "../core/context.ts";
@@ -133,7 +133,15 @@ async function annotatedPng(rc: RequestCtx, service: CommentsServiceImpl): Promi
   const { comment } = commentIn(rc, service);
   const path = await service.renderAnnotated(comment.id);
   if (!path) throw new HttpError(404, "This comment has no screenshot to draw on", "no_screenshot");
-  await sendFile(rc, path, { "content-type": "image/png", "cache-control": "no-store" });
+  const st = statSync(path);
+  const etag = `W/"${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}"`;
+  const inm = headerValue(rc.req.headers["if-none-match"]);
+  if (inm && inm.split(",").some((t) => t.trim() === "*" || t.trim().replace(/^W\//, "") === etag.replace(/^W\//, ""))) {
+    rc.res.writeHead(304, { etag, "cache-control": "private, no-cache" });
+    rc.res.end();
+    return undefined;
+  }
+  await sendFile(rc, path, { "content-type": "image/png", etag, "cache-control": "private, no-cache" });
   return undefined;
 }
 
@@ -158,13 +166,27 @@ async function getAttachment(rc: RequestCtx, service: CommentsServiceImpl): Prom
   const project = rc.project();
   const { attachment, path } = service.attachment(project.id, rc.params.id);
   if (!service.attachmentVisibleTo(project.id, attachment.id, rc.viewer)) throw new HttpError(404, "Unknown attachment", "unknown_attachment");
+  const etag = `"${attachment.id}"`;
+  const inm = headerValue(rc.req.headers["if-none-match"]);
+  if (inm && inm.split(",").some((t) => t.trim() === "*" || t.trim() === etag)) {
+    rc.res.writeHead(304, { etag, "cache-control": "private, max-age=31536000, immutable" });
+    rc.res.end();
+    return undefined;
+  }
+  const isImage = attachment.mime.startsWith("image/");
   const headers: Record<string, string> = {
     "content-type": attachment.mime,
+    etag,
     // Content-addressed: the bytes behind an id never change.
     "cache-control": "private, max-age=31536000, immutable",
-    "content-disposition": `inline; filename*=UTF-8''${encodeURIComponent(attachment.name)}`,
+    "content-disposition": `${isImage ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(attachment.name)}`,
+    "content-security-policy": "default-src 'none'; sandbox",
   };
-  if (attachment.mime.startsWith("image/")) headers["content-security-policy"] = "default-src 'none'; sandbox";
+  if (rc.req.method === "HEAD") {
+    rc.res.writeHead(200, headers);
+    rc.res.end();
+    return undefined;
+  }
   await sendFile(rc, path, headers);
   return undefined;
 }

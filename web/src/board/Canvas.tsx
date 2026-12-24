@@ -21,6 +21,7 @@ export interface Anchor {
 /** Keeps a panel next to a board point while the camera moves (desktop popovers). */
 export function FloatingPanel({ anchor, children, width = 360, label }: { anchor: Anchor; children: ReactNode; width?: number; label: string }) {
   const ref = useRef<HTMLDivElement>(null);
+  const heightRef = useRef(0);
   const [tx, ty, zoom] = useStore((s) => s.transform);
   const nx = useStore((s) => (anchor.nodeId ? (s.nodeLookup.get(anchor.nodeId)?.internals.positionAbsolute.x ?? 0) : 0));
   const ny = useStore((s) => (anchor.nodeId ? (s.nodeLookup.get(anchor.nodeId)?.internals.positionAbsolute.y ?? 0) : 0));
@@ -28,10 +29,8 @@ export function FloatingPanel({ anchor, children, width = 360, label }: { anchor
   const ch = useStore((s) => s.height);
   const sx = (nx + anchor.dx) * zoom + tx;
   const sy = (ny + anchor.dy) * zoom + ty;
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const h = el.offsetHeight;
+  // Use left/top (not transform) so the board-panel-in keyframe animation on transform doesn't fly in from (0,0).
+  const position = (el: HTMLDivElement, h: number) => {
     let left = sx + 26;
     if (left + width > cw - 12) left = sx - (anchor.flipDx ?? 0) * zoom - 26 - width;
     left = Math.max(12, Math.min(left, cw - width - 12));
@@ -40,7 +39,25 @@ export function FloatingPanel({ anchor, children, width = 360, label }: { anchor
     el.style.left = `${Math.round(left)}px`;
     el.style.top = `${Math.round(top)}px`;
     el.dataset.side = left < sx ? "left" : "right";
-  });
+  };
+  const posRef = useRef(position);
+  posRef.current = position;
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    heightRef.current = el.offsetHeight;
+    posRef.current(el, heightRef.current);
+    const ro = new ResizeObserver(() => {
+      heightRef.current = el.offsetHeight;
+      posRef.current(el, heightRef.current);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (el) position(el, heightRef.current);
+  }, [sx, sy, cw, ch, zoom, width, anchor.flipDx]);
   const offscreen = sx < -40 || sy < -40 || sx > cw + 40 || sy > ch + 40;
   return (
     <div ref={ref} className={cx("float-panel", offscreen && "is-offscreen")} style={{ width, maxHeight: Math.max(240, ch - 24) }} role="dialog" aria-label={label}>

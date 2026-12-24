@@ -138,7 +138,14 @@ export class TasksServiceImpl implements TasksService {
   // ------------------------------------------------------------ reads
 
   list(projectId: Id | null, filter: { state?: TaskState[]; commentId?: Id } = {}): Task[] {
-    return this.core.store.tasks(projectId, { states: filter.state, commentId: filter.commentId }).map((row) => this.core.toTask(row));
+    const rows = this.core.store.tasks(projectId, { states: filter.state, commentId: filter.commentId });
+    if (!rows.length) return [];
+    let tables: ReturnType<typeof this.core.services.runner.tables> | undefined;
+    try {
+      tables = this.core.services.runner.tables();
+    } catch {}
+    const warm = new Map<Id, ReturnType<typeof this.core.services.runner.warmStatus>>();
+    return rows.map((row) => this.core.toTask(row, { tables, warm }));
   }
 
   get(taskId: Id): Task {

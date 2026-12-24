@@ -197,7 +197,7 @@ export function App() {
     );
   return (
     <AppLayout>
-      <PageBoundary key={route.name}>
+      <PageBoundary key={route.name} resetKey={`${"project" in route ? route.project : ""}:${"page" in route ? (route.page ?? "") : ""}`}>
         <RouteView route={route} />
       </PageBoundary>
     </AppLayout>

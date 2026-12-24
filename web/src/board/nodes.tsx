@@ -413,13 +413,14 @@ function ShotColumn({ screen, app, col, role, frame, open, side, toggle, multi }
   const ink = useBoardUi((s) => s.ink);
   const stroke = useBoardUi((s) => s.stroke);
   const crumbHover = useBoardUi((s) => (draft ? s.crumbHover : null));
-  const [loaded, setLoaded] = useState(false);
+  const [loadedId, setLoadedId] = useState<string | null>(null);
   // The element map (scroll containers, hidden selectors) loads on the first hover, as the element overlay's does.
   const [armed, setArmed] = useState(false);
   const picked = useRef(false);
   const view = screenOn(screen, key);
   // Work pages: every column shows the card's side.
   const shot = columnShot(screen, key, side);
+  const loaded = !!shot && loadedId === shot.id;
   const { map } = useShotMap(ctx.slug, shot?.capture ? shot.mapHash : null, armed);
   const flow = ctx.flows.get(screen.flowId);
   const pins = (ctx.pins.get(screen.id) ?? []).filter((c) => (c.device ?? "") === key);
@@ -536,7 +537,7 @@ function ShotColumn({ screen, app, col, role, frame, open, side, toggle, multi }
               loading="lazy"
               decoding="async"
               draggable={false}
-              onLoad={() => setLoaded(true)}
+              onLoad={() => setLoadedId(shot.id)}
               className={cx("shot-frame__img", loaded && "is-loaded")}
             />
           ) : (
