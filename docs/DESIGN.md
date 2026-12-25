@@ -264,6 +264,17 @@ error, failure: {flowId, step, shotUrl}, shotIds, newVersions, timestamps }`
    └─ Discard → (below); the comment stays open with "Try again"
 ```
 
+### Watch live
+
+While a thread works, *Watch live* (the owner's, in the thread's side panel; `?live=n`) shows the commented shot
+next to the same page served by the dev server of the thread's checkout: its station, its worktree, or the main
+checkout for root threads. Edits show as the agent makes them through the app's own hot reload; apps without one
+reload when the turn ends. A line at the bottom goes to the thread ("bigger") without waiting for a try. It is a
+window, not a record: only the turn-end capture makes a try. Web apps only for now. A parked thread has no live
+page until a message brings it back. `GET /api/tasks/:id/live?shot=` starts the dev servers when they are down and
+answers `{ url, from }`; it is owner-only, and the board's CSP allows frames from local ports for it. It has no MCP
+tool on purpose: agents check their work with `capture`.
+
 ### Apply ⚑
 
 Never touches the task branch, the task worktree, or the user's index.

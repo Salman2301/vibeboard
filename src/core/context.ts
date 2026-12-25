@@ -559,6 +559,11 @@ export interface RunnerService {
   threadTurnEnded(threadId: string): void;
   devServers(projectId?: Id): DevServer[];
   stopDevServers(checkout: string): Promise<void>;
+  /**
+   * The URL of a web app's page served live from a checkout: its dev servers are started there when down (as a
+   * capture would), and `path` is resolved against the app's base service. 422 live_unsupported for other apps.
+   */
+  liveUrl?(projectId: Id, input: { checkout: string; app: string; path: string | null }): Promise<{ url: string }>;
   /** PNG thumbnail of a table's device screen (cached a few seconds). */
   tableThumbnail(tableId: Id): Promise<Buffer | null>;
   /** Re-scan flows and sync them to the board. */

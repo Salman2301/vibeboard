@@ -27,6 +27,7 @@ import {
 } from "../shared/types.ts";
 import { flowForScreen, screenOwners } from "../board/owners.ts";
 import { DevServerManager } from "./devservers.ts";
+import { liveUrlAt } from "./live.ts";
 import { appForPath, discoverAll, parseFlowFile } from "./discovery.ts";
 import { accountsFile, blockedFlows, listAccounts, rolesUsedBy, SIGN_IN_STEP, signInBlock, type SignInBlock } from "./accounts.ts";
 import { executeRun, markNeedsSignIn, settleHealth, type ActiveRun, type ExecDeps, type StopReason } from "./execute.ts";
@@ -1511,6 +1512,15 @@ export class RunnerServiceImpl implements RunnerService {
     if (!checkout) throw new HttpError(400, "checkout is required.", "bad_request");
     await this.devServersMgr.stopCheckout(checkout);
     this.tablesChanged();
+  }
+
+  async liveUrl(projectId: Id, input: { checkout: string; app: string; path: string | null }): Promise<{ url: string }> {
+    const project = this.ctx.services.projects.get(projectId);
+    try {
+      return await liveUrlAt({ ctx: this.ctx, devServers: this.devServersMgr }, { project, config: this.config(project), appKey: input.app, checkout: input.checkout, path: input.path });
+    } finally {
+      this.tablesChanged();
+    }
   }
 
   // Worktree setup

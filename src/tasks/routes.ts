@@ -8,6 +8,7 @@ import type { PromptsServiceImpl } from "./prompts-service.ts";
 import { isPromptName } from "./prompts-service.ts";
 import type { TasksServiceImpl } from "./service.ts";
 import { parseContext } from "./context.ts";
+import { liveCheckout } from "./live.ts";
 import { addMemory, listMemory, memoryFile, memorySecrets, removeMemory, updateMemory } from "./memory.ts";
 
 const STATES: readonly TaskState[] = ["waiting-t3", "sending", "preparing", "working", "needs-you", "capturing", "review", "no-changes", "applying", "push-failed", "pr-open", "applied", "discarded", "failed", "answered"];
@@ -295,6 +296,19 @@ export function registerTaskRoutes(router: Router, tasks: TasksServiceImpl, prom
     if (!row) throw new HttpError(404, `Unknown thread #${number}`, "unknown_task");
     await tasks.captureRest(row.id, int(rc.params.try, "try"));
     return tasks.get(row.id);
+  });
+  // The commented page, served live from the thread's checkout (owner only: the URL is a local port).
+  router.get(`${T}/live`, async (rc) => {
+    const task = tasks.get(rc.params.id);
+    const services = tasks.core.services;
+    const shotId = rc.query.get("shot");
+    if (!shotId) throw new HttpError(400, "shot is required", "invalid_query");
+    const shot = services.board.shot(shotId);
+    if (shot.projectId !== task.projectId) throw new HttpError(404, "Unknown shot", "unknown_shot");
+    if (!services.runner.liveUrl) throw new HttpError(422, "Live view is not available here.", "live_unsupported");
+    const { checkout, label } = liveCheckout(task, services.projects.get(task.projectId).root);
+    const { url } = await services.runner.liveUrl(task.projectId, { checkout, app: shot.app, path: shot.urlPath });
+    return { url, from: label };
   });
   router.get(`${T}/diff`, (rc) => {
     const b = rc.query.get("b");

@@ -484,6 +484,8 @@ export const api = {
   tryDiff: (id: Id, a: number, b: number | "fork") => request<{ diff: string; files: { path: string; additions: number; deletions: number }[] }>("GET", `/api/tasks/${enc(id)}/diff${qs({ a, b })}`),
   discardTask: (id: Id) => request<Task>("POST", `/api/tasks/${enc(id)}/discard`),
   sayToTask: (id: Id, text: string) => request<{ ok: true }>("POST", `/api/tasks/${enc(id)}/say`, { text }),
+  /** The shot's page served live from the thread's checkout (its dev server is started when down). */
+  taskLive: (id: Id, shotId: Id) => request<{ url: string; from: string }>("GET", `/api/tasks/${enc(id)}/live${qs({ shot: shotId })}`),
   setTaskModel: (id: Id, model: ModelSelection) => request<Task>("POST", `/api/tasks/${enc(id)}/model`, { model }),
   interruptTask: (id: Id) => request<{ ok: true }>("POST", `/api/tasks/${enc(id)}/interrupt`),
   markIterationSeen: (id: Id, n: number) => request<{ ok: true }>("POST", `/api/tasks/${enc(id)}/iterations/${n}/seen`),

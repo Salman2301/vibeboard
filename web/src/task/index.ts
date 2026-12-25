@@ -2,6 +2,7 @@
 //   <StationLine task={task} /> / <WorkingDot task={task} />      the thread's one live line and its dot
 //   <ResultStrip task={task} slug={slug} onReview={…} />          before/after of the asked screen, Apply, Compare…
 //   <ReviewOverlay project={slug} n={n} onClose={…} />            the tries over the whole canvas (?review=n)
+//   <LiveOverlay task={task} … target={liveTarget(…)} />            the commented page served live from its checkout (?live=n)
 //   <TaskReview task={task} slug={slug} />                         the thread page's body
 //   <ThreadActions task={task} /> / <ThreadDetails task={task} />  Stop, Open in T3, ⋯ (model, access) / Details
 //   <AskAnswer task={task} … />                                    a question's answer above the bottom bar
@@ -18,4 +19,5 @@ export { RichText, plainText } from "./RichText";
 export { StationLine, WorkingDot } from "./Station";
 export { ReviewOverlay } from "./ReviewOverlay";
 export { ResultStrip } from "./ResultStrip";
+export { LiveOverlay, liveTarget, type LiveTarget } from "./LiveOverlay";
 export { AskAnswer } from "./AskAnswer";
