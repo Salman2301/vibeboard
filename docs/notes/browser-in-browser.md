@@ -1,6 +1,6 @@
 # Live screens: the browser-in-a-browser idea
 
-Status: considered, not doing. Written 2026-11-15, from the Twitter demo of hundreds of interactive
+Status: considered, not doing; the cheap option 2 below is built as *Watch live* (DESIGN.md). Written 2026-11-15, from the Twitter demo of hundreds of interactive
 browser windows on a whiteboard.
 
 ## What the demo actually is

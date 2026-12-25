@@ -122,7 +122,7 @@ async function sendFile(req: IncomingMessage, res: ServerResponse, path: string,
     res.setHeader("x-frame-options", "DENY");
     res.setHeader(
       "content-security-policy",
-      "default-src 'self'; script-src 'self' 'sha256-NUJLokX3DiK4rtjAHx5zELKQP1/ksGaOpFurJykhxks='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+      "default-src 'self'; script-src 'self' 'sha256-NUJLokX3DiK4rtjAHx5zELKQP1/ksGaOpFurJykhxks='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob: http://127.0.0.1:* http://localhost:*; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
     );
   }
   if (matchesIfNoneMatch(req.headers["if-none-match"], etag)) {

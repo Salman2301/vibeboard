@@ -3,11 +3,11 @@
 // conversation (or the comments and screens it touched).
 //   <ThreadsPanel selected={n} onOpenTask={…} onOpenComment={…} onBack={…} onReview={(n) => setQuery({ review: n })} />
 import { useRef, useState } from "react";
-import { Conversation, ResultStrip, StationLine, TaskBanners, ThreadActions, WorkingDot } from "../task";
+import { Conversation, LiveOverlay, ResultStrip, StationLine, TaskBanners, ThreadActions, WorkingDot, liveTarget } from "../task";
 import type { Comment, Task } from "../../../src/shared/types";
-import { navigate, paths } from "../router";
+import { navigate, paths, setQuery, useQueryParam } from "../router";
 import { useComments, useTasks, useViewer } from "../state";
-import { Avatar, Badge, EmptyState, ErrorState, Icon, IconButton, RelativeTime, SkeletonText, Tabs, TaskStateChip, cx, plural } from "../ui";
+import { Avatar, Badge, Button, EmptyState, ErrorState, Icon, IconButton, RelativeTime, SkeletonText, Tabs, TaskStateChip, cx, plural } from "../ui";
 import { useBoardCtx } from "./context";
 import { BUSY_TASK_STATES, PIN_STATE_LABEL, isUnread, latestTask, pinState, truncate, type PinState } from "./model";
 import { RichText } from "./RichText";
@@ -208,6 +208,8 @@ function ThreadDetail({ task, comments, onBack, onOpenComment, onReview }: { tas
     setTab("conversation");
     requestAnimationFrame(() => composer.current?.focus());
   };
+  const live = owner ? liveTarget(task, comments, ctx.board, (app) => ctx.apps.get(app)?.platform === "web" && ctx.apps.get(app)?.runner === "playwright") : null;
+  const watching = useQueryParam("live") === String(task.number);
   return (
     <div className="side-panel thread-side">
       <div className="thread-side__head">
@@ -219,6 +221,14 @@ function ThreadDetail({ task, comments, onBack, onOpenComment, onReview }: { tas
         {owner && <ThreadActions task={task} />}
       </div>
       <StationLine task={task} className="thread-side__station" />
+      {live && (
+        <div className="thread-side__live">
+          <Button size="sm" icon="play" onClick={() => setQuery({ live: task.number }, { replace: false })} title={`Open ${live.title} from this thread's dev server and see edits as they land`}>
+            Watch live
+          </Button>
+        </div>
+      )}
+      {live && watching && <LiveOverlay task={task} slug={ctx.slug} board={ctx.board} target={live} onClose={() => setQuery({ live: null })} />}
       {owner && (
         <div className="thread-side__banners">
           <TaskBanners task={task} slug={ctx.slug} />
